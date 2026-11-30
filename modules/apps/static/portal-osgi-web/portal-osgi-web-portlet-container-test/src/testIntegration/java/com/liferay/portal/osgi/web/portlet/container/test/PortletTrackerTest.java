@@ -18,6 +18,7 @@ import com.liferay.portal.kernel.instance.PortalInstancePool;
 import com.liferay.portal.kernel.model.Company;
 import com.liferay.portal.kernel.model.Portlet;
 import com.liferay.portal.kernel.model.PortletCategory;
+import com.liferay.portal.kernel.model.ResourceAction;
 import com.liferay.portal.kernel.portlet.PortletURLFactoryUtil;
 import com.liferay.portal.kernel.security.auth.CompanyThreadLocal;
 import com.liferay.portal.kernel.security.permission.ResourceActionsUtil;
@@ -484,6 +485,8 @@ public class PortletTrackerTest extends BasePortletContainerTestCase {
 
 		Assume.assumeTrue(PropsValues.DATABASE_PARTITION_ENABLED);
 
+		String globalPortletName = RandomTestUtil.randomString();
+
 		try {
 			String portletName = RandomTestUtil.randomString();
 
@@ -501,8 +504,6 @@ public class PortletTrackerTest extends BasePortletContainerTestCase {
 			_assertResourceActionsCount(_company2, portletName, false);
 			_assertResourceActionsCount(company, portletName, false);
 
-			String globalPortletName = RandomTestUtil.randomString();
-
 			setUpPortlet(
 				new TestPortlet(), new HashMapDictionary<>(), globalPortletName,
 				false);
@@ -519,6 +520,14 @@ public class PortletTrackerTest extends BasePortletContainerTestCase {
 			}
 
 			serviceRegistrations.clear();
+
+			for (ResourceAction resourceAction :
+					_resourceActionLocalService.getResourceActions(
+						globalPortletName)) {
+
+				_resourceActionLocalService.deleteResourceAction(
+					resourceAction);
+			}
 		}
 	}
 
