@@ -11,7 +11,7 @@ function main {
 
 	if [[ -z "${UPGRADE_DATA_ARCHIVE_PORTAL_VERSION}" ]]
 	then
-		echo "Unable to generate the upgrade data archive because UPGRADE_DATA_ARCHIVE_PORTAL_VERSION is not set."
+		echo "Unable to generate the upgrade data archive because \"UPGRADE_DATA_ARCHIVE_PORTAL_VERSION\" is not set."
 
 		exit 1
 	fi
@@ -37,8 +37,8 @@ function main {
 	local database_host
 	local database_name
 
-	database_host=$(echo "${jdbc_url}" | sed --regexp-extended "s#.*://([^:/]+).*#\1#")
-	database_name=$(echo "${jdbc_url}" | sed --regexp-extended "s#.*://[^/]+/([^?]+).*#\1#")
+	database_host=$(echo "${jdbc_url}" | sed -E "s#.*://([^:/]+).*#\1#")
+	database_name=$(echo "${jdbc_url}" | sed -E "s#.*://[^/]+/([^?]+).*#\1#")
 
 	if ! docker inspect "${database_host}" > /dev/null 2>&1
 	then
