@@ -71,7 +71,7 @@ test.describe('View CMS upgrade data archive', () => {
 					await expect(
 						page
 							.frameLocator('iframe')
-							.getByLabel('Title (Read Only)')
+							.getByLabel('Title (Read Only)', {exact: true})
 					).toHaveValue(entity.title as string);
 				});
 			}
@@ -99,7 +99,9 @@ test.describe('View CMS upgrade data archive', () => {
 
 					const downloadPromise = page.waitForEvent('download');
 
-					await page.getByRole('link', {name: 'Download'}).click();
+					await page
+						.getByRole('link', {exact: true, name: 'Download'})
+						.click();
 
 					const download = await downloadPromise;
 
