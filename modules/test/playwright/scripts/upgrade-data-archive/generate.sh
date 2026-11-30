@@ -118,8 +118,6 @@ function main {
 
 	combine_properties_files "${liferay_home}/portal-ext.properties" "${_PLAYWRIGHT_BASE_DIR}/env/portal-ext.properties"
 
-	(cd "${_PLAYWRIGHT_BASE_DIR}" && "$(get_gradlew)" npmInstall)
-
 	trap stop_started_app_server EXIT
 
 	start_default_app_server
