@@ -152,6 +152,11 @@ public class ResourceActionLocalServiceTest {
 				_hasActionId(bitwiseValue, TestPropsValues.getCompanyId()));
 		}
 		finally {
+			_resourcePermissionLocalService.deleteResourcePermissions(
+				TestPropsValues.getCompanyId(), _NAME,
+				ResourceConstants.SCOPE_COMPANY,
+				String.valueOf(TestPropsValues.getCompanyId()));
+
 			_companyLocalService.deleteCompany(company2);
 
 			_companyLocalService.deleteCompany(company1);
