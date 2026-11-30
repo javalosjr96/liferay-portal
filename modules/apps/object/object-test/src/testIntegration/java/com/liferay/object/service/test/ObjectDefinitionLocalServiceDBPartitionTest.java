@@ -105,9 +105,12 @@ public class ObjectDefinitionLocalServiceDBPartitionTest {
 
 	@AfterClass
 	public static void tearDownClass() throws Exception {
-		CompanyLocalServiceUtil.deleteCompany(_company2);
-
-		CompanyLocalServiceUtil.deleteCompany(_company1);
+		try {
+			CompanyLocalServiceUtil.deleteCompany(_company2);
+		}
+		finally {
+			CompanyLocalServiceUtil.deleteCompany(_company1);
+		}
 	}
 
 	@Test

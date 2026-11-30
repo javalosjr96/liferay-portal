@@ -20,6 +20,7 @@ import com.liferay.portal.kernel.model.Portlet;
 import com.liferay.portal.kernel.model.PortletCategory;
 import com.liferay.portal.kernel.portlet.PortletURLFactoryUtil;
 import com.liferay.portal.kernel.security.auth.CompanyThreadLocal;
+import com.liferay.portal.kernel.security.permission.ResourceActionsUtil;
 import com.liferay.portal.kernel.service.CompanyLocalService;
 import com.liferay.portal.kernel.service.CompanyLocalServiceUtil;
 import com.liferay.portal.kernel.service.PortletLocalService;
@@ -53,6 +54,7 @@ import java.io.InputStream;
 import java.io.PrintWriter;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.jar.Attributes;
@@ -647,7 +649,16 @@ public class PortletTrackerTest extends BasePortletContainerTestCase {
 			int count = _resourceActionLocalService.getResourceActionsCount(
 				name);
 
-			Assert.assertEquals(exists, count > 0);
+			if (!exists) {
+				Assert.assertEquals(0, count);
+
+				return;
+			}
+
+			List<String> actionIds =
+				ResourceActionsUtil.getPortletResourceActions(name);
+
+			Assert.assertEquals(actionIds.toString(), actionIds.size(), count);
 		}
 	}
 
