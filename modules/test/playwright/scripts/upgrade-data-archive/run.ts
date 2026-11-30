@@ -50,14 +50,7 @@ async function main() {
 		for (const key of upgradeDataArchive.featureFlags) {
 			await apiHelpers.featureFlag.updateFeatureFlag(key, true);
 
-			const {featureFlag} =
-				await apiHelpers.featureFlag.isFeatureFlagEnabled(key);
-
-			if (!featureFlag.enabled) {
-				throw new Error(
-					`Unable to enable feature flag "${key}" because the portal did not apply it`
-				);
-			}
+			console.log(`Enabled feature flag "${key}"`);
 		}
 
 		const portalBuildNumber = await apiHelpers.get(

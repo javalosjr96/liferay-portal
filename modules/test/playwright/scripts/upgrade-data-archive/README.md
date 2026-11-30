@@ -22,7 +22,7 @@ scripts/upgrade-data-archive
 	| Field | Meaning |
 	| --- | --- |
 	| `name` | The archive name. The zip is `data-archive-<name>-<database type>.zip`. |
-	| `featureFlags` | Keys enabled before `populate`. Each one is checked with `is-enabled`, and the run fails if the portal did not apply it. |
+	| `featureFlags` | Keys enabled before `populate` through `set-enabled`, which applies a flag before it responds. The run fails when the portal rejects a key, but it does not read the flag back, so exercise each flag in `populate` through a call that fails while the flag is off. |
 	| `populate(apiHelpers, manifest)` | Creates the data with `ApiHelpers` and records every entity with `manifest.add(kind, {externalReferenceCode, ...})`. Do not clean up: the data is the archive. |
 	| `verify(apiHelpers, manifestData)` | Runs on the upgraded portal and reads every recorded entity back by its external reference code. |
 
