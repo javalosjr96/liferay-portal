@@ -18,12 +18,15 @@ import com.liferay.portal.kernel.instance.PortalInstancePool;
 import com.liferay.portal.kernel.model.Company;
 import com.liferay.portal.kernel.model.Portlet;
 import com.liferay.portal.kernel.model.PortletCategory;
+import com.liferay.portal.kernel.model.ResourceAction;
 import com.liferay.portal.kernel.portlet.PortletURLFactoryUtil;
 import com.liferay.portal.kernel.security.auth.CompanyThreadLocal;
+import com.liferay.portal.kernel.security.permission.ResourceActionsUtil;
 import com.liferay.portal.kernel.service.CompanyLocalService;
 import com.liferay.portal.kernel.service.CompanyLocalServiceUtil;
 import com.liferay.portal.kernel.service.PortletLocalService;
 import com.liferay.portal.kernel.service.PortletLocalServiceUtil;
+import com.liferay.portal.kernel.service.ResourceActionLocalService;
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.util.CompanyTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
@@ -52,6 +55,7 @@ import java.io.InputStream;
 import java.io.PrintWriter;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.jar.Attributes;
@@ -476,6 +480,58 @@ public class PortletTrackerTest extends BasePortletContainerTestCase {
 	}
 
 	@Test
+	public void testPortletTrackerRegistrationCompanyScopeResourceActions()
+		throws Exception {
+
+		Assume.assumeTrue(PropsValues.DATABASE_PARTITION_ENABLED);
+
+		String globalPortletName = RandomTestUtil.randomString();
+
+		try {
+			String portletName = RandomTestUtil.randomString();
+
+			setUpPortlet(
+				_internalClassTestPortlet,
+				HashMapDictionaryBuilder.<String, Object>put(
+					"com.liferay.portlet.company", _company1.getCompanyId()
+				).build(),
+				portletName, false);
+
+			Company company = _companyLocalService.getCompany(
+				PortalInstancePool.getDefaultCompanyId());
+
+			_assertResourceActionsCount(_company1, portletName, true);
+			_assertResourceActionsCount(_company2, portletName, false);
+			_assertResourceActionsCount(company, portletName, false);
+
+			setUpPortlet(
+				new TestPortlet(), new HashMapDictionary<>(), globalPortletName,
+				false);
+
+			_assertResourceActionsCount(_company1, globalPortletName, true);
+			_assertResourceActionsCount(_company2, globalPortletName, true);
+			_assertResourceActionsCount(company, globalPortletName, true);
+		}
+		finally {
+			for (ServiceRegistration<?> serviceRegistration :
+					serviceRegistrations) {
+
+				serviceRegistration.unregister();
+			}
+
+			serviceRegistrations.clear();
+
+			for (ResourceAction resourceAction :
+					_resourceActionLocalService.getResourceActions(
+						globalPortletName)) {
+
+				_resourceActionLocalService.deleteResourceAction(
+					resourceAction);
+			}
+		}
+	}
+
+	@Test
 	public void testPortletTrackerRegistrationUsingPortletClassName()
 		throws Exception {
 
@@ -589,6 +645,29 @@ public class PortletTrackerTest extends BasePortletContainerTestCase {
 				Assert.assertNotNull(
 					_portletLocalService.getPortletById(portletId));
 			}
+		}
+	}
+
+	private void _assertResourceActionsCount(
+		Company company, String name, boolean exists) {
+
+		try (SafeCloseable safeCloseable =
+				CompanyThreadLocal.setCompanyIdWithSafeCloseable(
+					company.getCompanyId())) {
+
+			int count = _resourceActionLocalService.getResourceActionsCount(
+				name);
+
+			if (!exists) {
+				Assert.assertEquals(0, count);
+
+				return;
+			}
+
+			List<String> actionIds =
+				ResourceActionsUtil.getPortletResourceActions(name);
+
+			Assert.assertEquals(actionIds.toString(), actionIds.size(), count);
 		}
 	}
 
@@ -728,6 +807,9 @@ public class PortletTrackerTest extends BasePortletContainerTestCase {
 
 	@Inject
 	private PortletLocalService _portletLocalService;
+
+	@Inject
+	private ResourceActionLocalService _resourceActionLocalService;
 
 	private class InternalClassTestPortlet extends TestPortlet {
 
