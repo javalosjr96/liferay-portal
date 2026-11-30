@@ -10,7 +10,7 @@ import {MANIFEST_FORMAT_VERSION} from '../../../scripts/upgrade-data-archive/run
 import {getZipEntryNames, readFileFromZip} from '../../../utils/zip';
 
 test(
-	'generates an upgrade data archive with the database dump and the manifest',
+	'Generates an upgrade data archive with the database dump and the manifest',
 	{tag: '@LPD-113900'},
 	async () => {
 		const type = process.env.UPGRADE_DATA_ARCHIVE_TYPE || 'cms';
