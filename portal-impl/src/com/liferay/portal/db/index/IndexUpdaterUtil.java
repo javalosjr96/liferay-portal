@@ -24,6 +24,8 @@ import com.liferay.portal.kernel.model.ReleaseConstants;
 import com.liferay.portal.kernel.module.util.BundleUtil;
 import com.liferay.portal.kernel.module.util.SystemBundleUtil;
 import com.liferay.portal.kernel.service.ReleaseLocalServiceUtil;
+import com.liferay.portal.kernel.util.ArrayUtil;
+import com.liferay.portal.kernel.util.ListUtil;
 import com.liferay.portal.kernel.util.LoggingTimer;
 import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.kernel.util.Validator;
@@ -248,44 +250,10 @@ public class IndexUpdaterUtil {
 		_processedServletContextNames.clear();
 	}
 
-	private static boolean _deleteDuplicates(
-			Connection connection, DB db, String tableName, String indexesSQL)
-		throws Exception {
+	private static String _getDuplicateValuesDescription(
+		List<String[]> duplicateColumnValuesList) {
 
-		Matcher matcher = _uniqueIndexPattern.matcher(indexesSQL);
-
-		DBInspector dbInspector = new DBInspector(connection);
-
-		boolean duplicatesDeleted = false;
-
-		while (matcher.find()) {
-			if (dbInspector.hasIndex(tableName, matcher.group(1))) {
-				continue;
-			}
-
-			String indexColumns = matcher.group(2);
-			String orderByColumns = StringUtil.merge(
-				db.getPrimaryKeyColumnNames(connection, tableName),
-				StringPool.COMMA_AND_SPACE);
-
-			DuplicateUniqueFinderRowsCleaner duplicateUniqueFinderRowsCleaner =
-				new DuplicateUniqueFinderRowsCleaner(
-					connection, tableName,
-					StringUtil.split(
-						indexColumns.replaceAll(
-							"\\[\\$COLUMN_LENGTH:(\\d+)\\$\\]",
-							StringPool.BLANK),
-						StringPool.COMMA_AND_SPACE),
-					orderByColumns + " asc");
-
-			if (!duplicateUniqueFinderRowsCleaner.deleteDuplicates()) {
-				continue;
-			}
-
-			duplicatesDeleted = true;
-		}
-
-		return duplicatesDeleted;
+		return duplicateColumnValuesList.size() + " groups of duplicate values";
 	}
 
 	private static Map<String, String> _getTableIndexesSQLMap(
@@ -333,6 +301,66 @@ public class IndexUpdaterUtil {
 		return true;
 	}
 
+	private static void _logMissingUniqueIndexes(
+			Connection connection, String tableName, String indexesSQL)
+		throws Exception {
+
+		Matcher matcher = _uniqueIndexPattern.matcher(indexesSQL);
+
+		DBInspector dbInspector = new DBInspector(connection);
+
+		while (matcher.find()) {
+			String indexName = matcher.group(1);
+
+			if (dbInspector.hasIndex(tableName, indexName)) {
+				continue;
+			}
+
+			String indexColumns = matcher.group(2);
+
+			String[] columnNames = StringUtil.split(
+				indexColumns.replaceAll(
+					"\\[\\$COLUMN_LENGTH:(\\d+)\\$\\]", StringPool.BLANK),
+				StringPool.COMMA_AND_SPACE);
+
+			List<String[]> duplicateColumnValuesList = null;
+
+			try {
+				DuplicateUniqueFinderRowsCleaner
+					duplicateUniqueFinderRowsCleaner =
+						new DuplicateUniqueFinderRowsCleaner(
+							connection, tableName, columnNames, null);
+
+				duplicateColumnValuesList = ListUtil.filter(
+					duplicateUniqueFinderRowsCleaner.
+						getDuplicateColumnValuesList(),
+					duplicateColumnValues -> !ArrayUtil.contains(
+						duplicateColumnValues, null));
+			}
+			catch (Exception exception) {
+				_log.error(
+					StringBundler.concat(
+						"Unable to find duplicate values for unique index ",
+						indexName, " on table ", tableName),
+					exception);
+
+				continue;
+			}
+
+			if (duplicateColumnValuesList.isEmpty()) {
+				continue;
+			}
+
+			_log.error(
+				StringBundler.concat(
+					"Unable to create unique index ", indexName, " on table ",
+					tableName, " because columns ",
+					StringUtil.merge(columnNames, StringPool.COMMA_AND_SPACE),
+					" have ",
+					_getDuplicateValuesDescription(duplicateColumnValuesList)));
+		}
+	}
+
 	private static void _updateIndexes(String tableName, String indexesSQL)
 		throws Exception {
 
@@ -352,24 +380,18 @@ public class IndexUpdaterUtil {
 							throw sqlException;
 						}
 
-						if (_deleteDuplicates(
-								connection, db, tableName, indexesSQL)) {
-
-							if (_log.isWarnEnabled()) {
-								_log.warn(
-									StringBundler.concat(
-										"Deleted duplicate records from table ",
-										tableName,
-										" before retrying unique index ",
-										"creation"));
-							}
-
-							db.updateIndexes(
-								connection, tableName, indexesSQL, true);
+						try {
+							_logMissingUniqueIndexes(
+								connection, tableName, indexesSQL);
 						}
-						else {
-							throw sqlException;
+						catch (Exception exception) {
+							_log.error(
+								"Unable to find duplicate values in table " +
+									tableName,
+								exception);
 						}
+
+						throw sqlException;
 					}
 				}
 				catch (Exception exception) {
