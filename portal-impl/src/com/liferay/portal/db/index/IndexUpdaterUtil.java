@@ -7,12 +7,13 @@ package com.liferay.portal.db.index;
 
 import com.liferay.petra.string.StringBundler;
 import com.liferay.petra.string.StringPool;
-import com.liferay.portal.events.StartupHelperUtil;
 import com.liferay.portal.kernel.dao.db.DB;
 import com.liferay.portal.kernel.dao.db.DBInspector;
 import com.liferay.portal.kernel.dao.db.DBManagerUtil;
 import com.liferay.portal.kernel.dao.db.DBType;
 import com.liferay.portal.kernel.dao.db.DuplicateUniqueFinderRowsCleaner;
+import com.liferay.portal.kernel.dao.db.IndexMetadata;
+import com.liferay.portal.kernel.dao.db.IndexMetadataFactoryUtil;
 import com.liferay.portal.kernel.dao.jdbc.DataAccess;
 import com.liferay.portal.kernel.db.DBResourceUtil;
 import com.liferay.portal.kernel.db.UpgradeExecutorServiceUtil;
@@ -42,8 +43,6 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
 import java.util.concurrent.FutureTask;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleEvent;
@@ -251,9 +250,22 @@ public class IndexUpdaterUtil {
 	}
 
 	private static String _getDuplicateValuesDescription(
-		List<String[]> duplicateColumnValuesList) {
+		String[] columnNames, List<String[]> duplicateColumnValuesList) {
 
-		return duplicateColumnValuesList.size() + " groups of duplicate values";
+		if (duplicateColumnValuesList.isEmpty()) {
+			return StringPool.BLANK;
+		}
+
+		String groups = " groups";
+
+		if (duplicateColumnValuesList.size() == 1) {
+			groups = " group";
+		}
+
+		return StringBundler.concat(
+			" because columns ",
+			StringUtil.merge(columnNames, StringPool.COMMA_AND_SPACE), " have ",
+			duplicateColumnValuesList.size(), groups, " of duplicate values");
 	}
 
 	private static Map<String, String> _getTableIndexesSQLMap(
@@ -302,62 +314,56 @@ public class IndexUpdaterUtil {
 	}
 
 	private static void _logMissingUniqueIndexes(
-			Connection connection, String tableName, String indexesSQL)
-		throws Exception {
-
-		Matcher matcher = _uniqueIndexPattern.matcher(indexesSQL);
+		Connection connection, String tableName, String indexesSQL) {
 
 		DBInspector dbInspector = new DBInspector(connection);
 
-		while (matcher.find()) {
-			String indexName = matcher.group(1);
-
-			if (dbInspector.hasIndex(tableName, indexName)) {
+		for (String line : StringUtil.splitLines(indexesSQL)) {
+			if (Validator.isNull(line)) {
 				continue;
 			}
 
-			String indexColumns = matcher.group(2);
+			IndexMetadata indexMetadata =
+				IndexMetadataFactoryUtil.createIndexMetadata(line);
 
-			String[] columnNames = StringUtil.split(
-				indexColumns.replaceAll(
-					"\\[\\$COLUMN_LENGTH:(\\d+)\\$\\]", StringPool.BLANK),
-				StringPool.COMMA_AND_SPACE);
+			if (!indexMetadata.isUnique()) {
+				continue;
+			}
 
-			List<String[]> duplicateColumnValuesList = null;
+			String indexName = indexMetadata.getIndexName();
 
 			try {
+				if (dbInspector.hasIndex(tableName, indexName)) {
+					continue;
+				}
+
+				String[] columnNames = indexMetadata.getColumnNames();
+
 				DuplicateUniqueFinderRowsCleaner
 					duplicateUniqueFinderRowsCleaner =
 						new DuplicateUniqueFinderRowsCleaner(
 							connection, tableName, columnNames, null);
 
-				duplicateColumnValuesList = ListUtil.filter(
+				List<String[]> duplicateColumnValuesList = ListUtil.filter(
 					duplicateUniqueFinderRowsCleaner.
 						getDuplicateColumnValuesList(),
 					duplicateColumnValues -> !ArrayUtil.contains(
 						duplicateColumnValues, null));
+
+				_log.error(
+					StringBundler.concat(
+						"Unable to create unique index ", indexName,
+						" on table ", tableName,
+						_getDuplicateValuesDescription(
+							columnNames, duplicateColumnValuesList)));
 			}
 			catch (Exception exception) {
 				_log.error(
 					StringBundler.concat(
-						"Unable to find duplicate values for unique index ",
-						indexName, " on table ", tableName),
+						"Unable to create unique index ", indexName,
+						" on table ", tableName),
 					exception);
-
-				continue;
 			}
-
-			if (duplicateColumnValuesList.isEmpty()) {
-				continue;
-			}
-
-			_log.error(
-				StringBundler.concat(
-					"Unable to create unique index ", indexName, " on table ",
-					tableName, " because columns ",
-					StringUtil.merge(columnNames, StringPool.COMMA_AND_SPACE),
-					" have ",
-					_getDuplicateValuesDescription(duplicateColumnValuesList)));
 		}
 	}
 
@@ -374,21 +380,9 @@ public class IndexUpdaterUtil {
 							connection, tableName, indexesSQL, true);
 					}
 					catch (SQLException sqlException) {
-						if (!StartupHelperUtil.isUpgrading() ||
-							!indexesSQL.contains("unique index")) {
-
-							throw sqlException;
-						}
-
-						try {
+						if (indexesSQL.contains("unique index")) {
 							_logMissingUniqueIndexes(
 								connection, tableName, indexesSQL);
-						}
-						catch (Exception exception) {
-							_log.error(
-								"Unable to find duplicate values in table " +
-									tableName,
-								exception);
 						}
 
 						throw sqlException;
@@ -414,7 +408,5 @@ public class IndexUpdaterUtil {
 		new CopyOnWriteArrayList<>();
 	private static final Set<String> _processedServletContextNames =
 		ConcurrentHashMap.newKeySet();
-	private static final Pattern _uniqueIndexPattern = Pattern.compile(
-		"create\\s+unique\\s+index\\s+(\\w+)\\s+on\\s+\\w+\\s*\\(([^)]+)\\)");
 
 }
