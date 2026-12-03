@@ -41,13 +41,13 @@ public class MBDataCleanupPreupgradeProcess
 				null, null, "threadId", "MBThreadFlag", "threadId",
 				"MBThread"));
 		upgrade(
-			new FilterableAllTablesOrphanReferencesDataCleanupPreupgradeProcess(
+			new TableOrphanReferencesDataCleanupPreupgradeProcess(
+				null,
 				StringBundler.concat(
 					"[$SOURCE_TABLE_ALIAS$].classNameId = (select classNameId ",
 					"from ClassName_ where value = 'com.liferay.message.",
 					"boards.model.MBDiscussion')"),
-				new String[] {"classNameId"}, "classPK",
-				new String[] {"discussionId"}, "MBDiscussion"));
+				"classPK", "ChangesetEntry", "discussionId", "MBDiscussion"));
 		upgrade(
 			new FilterableAllTablesOrphanReferencesDataCleanupPreupgradeProcess(
 				StringBundler.concat(
