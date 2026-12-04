@@ -6,8 +6,10 @@
 package com.liferay.portal.upgrade.data.cleanup.test;
 
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
+import com.liferay.asset.kernel.model.AssetEntry;
 import com.liferay.asset.kernel.service.AssetEntryLocalService;
 import com.liferay.changeset.model.ChangesetCollection;
+import com.liferay.changeset.model.ChangesetEntry;
 import com.liferay.changeset.service.ChangesetCollectionLocalService;
 import com.liferay.changeset.service.ChangesetEntryLocalService;
 import com.liferay.dynamic.data.mapping.service.DDMFieldLocalService;
@@ -20,11 +22,12 @@ import com.liferay.journal.test.util.JournalTestUtil;
 import com.liferay.message.boards.model.MBDiscussion;
 import com.liferay.message.boards.model.MBMessage;
 import com.liferay.message.boards.model.MBThread;
+import com.liferay.message.boards.model.MBThreadFlag;
 import com.liferay.message.boards.service.MBDiscussionLocalService;
 import com.liferay.message.boards.service.MBMessageLocalService;
+import com.liferay.message.boards.service.MBThreadFlagLocalService;
 import com.liferay.message.boards.service.MBThreadLocalService;
 import com.liferay.petra.lang.SafeCloseable;
-import com.liferay.portal.kernel.cache.CacheRegistryUtil;
 import com.liferay.portal.kernel.comment.CommentManagerUtil;
 import com.liferay.portal.kernel.dao.orm.EntityCacheUtil;
 import com.liferay.portal.kernel.dao.orm.FinderCacheUtil;
@@ -38,10 +41,12 @@ import com.liferay.portal.kernel.test.util.GroupTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
+import com.liferay.portal.kernel.upgrade.data.cleanup.DataCleanupPreupgradeProcess;
 import com.liferay.portal.test.rule.Inject;
 import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
 import com.liferay.portal.upgrade.data.cleanup.JournalDataCleanupPreupgradeProcess;
 import com.liferay.portal.upgrade.data.cleanup.MBDataCleanupPreupgradeProcess;
+import com.liferay.ratings.kernel.model.RatingsStats;
 import com.liferay.ratings.kernel.service.RatingsEntryLocalService;
 import com.liferay.ratings.kernel.service.RatingsStatsLocalService;
 
@@ -77,20 +82,49 @@ public class MBDataCleanupPreupgradeProcessTest
 
 	@After
 	public void tearDown() throws Exception {
-		if (_changesetCollection != null) {
-			_changesetCollectionLocalService.deleteChangesetCollection(
-				_changesetCollection.getChangesetCollectionId());
+		try {
+			if (_group != null) {
+				GroupTestUtil.deleteGroupAndSystemEvent(_group);
+			}
 		}
-
-		if (_group != null) {
-			GroupTestUtil.deleteGroupAndSystemEvent(_group);
+		finally {
+			_classNamesSavepointSafeCloseable.close();
 		}
-
-		_classNamesSavepointSafeCloseable.close();
 	}
 
 	@Test
 	public void testUpgrade() throws Exception {
+		_changesetCollection =
+			_changesetCollectionLocalService.fetchOrAddChangesetCollection(
+				_group.getGroupId(),
+				StagingConstants.RANGE_FROM_LAST_PUBLISH_DATE_CHANGESET_NAME);
+
+		JournalArticle deletedJournalArticle = JournalTestUtil.addArticle(
+			_group.getGroupId(),
+			JournalFolderConstants.DEFAULT_PARENT_FOLDER_ID,
+			Collections.emptyMap());
+
+		MBMessage deletedMBMessage = _addComment(deletedJournalArticle);
+
+		MBDiscussion deletedMBDiscussion =
+			_mbDiscussionLocalService.getThreadDiscussion(
+				deletedMBMessage.getThreadId());
+
+		_addChangesetEntry(
+			deletedMBDiscussion.getDiscussionId(), MBDiscussion.class);
+
+		_addChangesetEntry(deletedMBMessage.getMessageId(), MBMessage.class);
+		_addChangesetEntry(deletedMBMessage.getThreadId(), MBThread.class);
+
+		MBThreadFlag deletedMBThreadFlag =
+			_mbThreadFlagLocalService.addThreadFlag(
+				TestPropsValues.getUserId(),
+				_mbThreadLocalService.getThread(deletedMBMessage.getThreadId()),
+				ServiceContextTestUtil.getServiceContext(_group.getGroupId()));
+
+		_addChangesetEntry(
+			deletedMBThreadFlag.getThreadFlagId(), MBThreadFlag.class);
+
 		JournalArticle journalArticle = JournalTestUtil.addArticle(
 			_group.getGroupId(),
 			JournalFolderConstants.DEFAULT_PARENT_FOLDER_ID,
@@ -102,73 +136,89 @@ public class MBDataCleanupPreupgradeProcessTest
 			_mbDiscussionLocalService.getThreadDiscussion(
 				mbMessage.getThreadId());
 
-		_changesetCollection =
-			_changesetCollectionLocalService.fetchOrAddChangesetCollection(
-				_group.getGroupId(),
-				StagingConstants.RANGE_FROM_LAST_PUBLISH_DATE_CHANGESET_NAME);
+		_addChangesetEntry(mbDiscussion.getDiscussionId(), MBDiscussion.class);
 
-		_addChangesetEntry(MBDiscussion.class, mbDiscussion.getDiscussionId());
-		_addChangesetEntry(MBMessage.class, mbMessage.getMessageId());
-		_addChangesetEntry(MBThread.class, mbMessage.getThreadId());
-
-		runSQL(
-			"delete from JournalArticle where articleId = '" +
-				journalArticle.getArticleId() + "'");
-
-		upgrade(new JournalDataCleanupPreupgradeProcess());
-
-		upgrade();
-
-		CacheRegistryUtil.clear();
-		EntityCacheUtil.clearCache();
-		FinderCacheUtil.clearCache();
-
-		_assertNoChangesetEntry(
-			MBDiscussion.class, mbDiscussion.getDiscussionId());
-		_assertNoChangesetEntry(MBMessage.class, mbMessage.getMessageId());
-		_assertNoChangesetEntry(MBThread.class, mbMessage.getThreadId());
-
-		Assert.assertNull(
-			_mbThreadLocalService.fetchMBThread(mbMessage.getThreadId()));
-
-		_ddmTemplateLocalService.deleteTemplate(
-			journalArticle.getDDMTemplate());
-
-		_ddmFieldLocalService.deleteDDMFormValues(journalArticle.getId());
-
-		_ddmStructureLocalService.deleteStructure(
-			journalArticle.getDDMStructure());
-	}
-
-	@Test
-	public void testUpgradeWithLiveComment() throws Exception {
-		JournalArticle journalArticle = JournalTestUtil.addArticle(
-			_group.getGroupId(),
-			JournalFolderConstants.DEFAULT_PARENT_FOLDER_ID,
-			Collections.emptyMap());
-
-		MBMessage mbMessage = _addComment(journalArticle);
+		_addChangesetEntry(mbMessage.getMessageId(), MBMessage.class);
 
 		_ratingsEntryLocalService.updateEntry(
 			TestPropsValues.getUserId(), MBDiscussion.class.getName(),
 			mbMessage.getMessageId(), RandomTestUtil.randomDouble(),
 			ServiceContextTestUtil.getServiceContext(_group.getGroupId()));
 
-		upgrade();
+		AssetEntry assetEntry = _assetEntryLocalService.getEntry(
+			MBDiscussion.class.getName(), mbMessage.getMessageId());
+		RatingsStats ratingsStats = _ratingsStatsLocalService.getStats(
+			MBDiscussion.class.getName(), mbMessage.getMessageId());
 
-		CacheRegistryUtil.clear();
-		EntityCacheUtil.clearCache();
-		FinderCacheUtil.clearCache();
+		runSQL(
+			"delete from JournalArticle where articleId = '" +
+				deletedJournalArticle.getArticleId() + "'");
 
-		Assert.assertNotNull(
-			_assetEntryLocalService.fetchEntry(
-				MBDiscussion.class.getName(), mbMessage.getMessageId()));
-		Assert.assertNotNull(
-			_ratingsStatsLocalService.fetchStats(
-				MBDiscussion.class.getName(), mbMessage.getMessageId()));
+		try {
+			DataCleanupPreupgradeProcess dataCleanupPreupgradeProcess =
+				new JournalDataCleanupPreupgradeProcess();
+
+			dataCleanupPreupgradeProcess.upgrade();
+
+			upgrade();
+
+			EntityCacheUtil.clearCache();
+			FinderCacheUtil.clearCache();
+
+			Assert.assertNull(
+				_fetchChangesetEntry(
+					deletedMBDiscussion.getDiscussionId(), MBDiscussion.class));
+			Assert.assertNull(
+				_fetchChangesetEntry(
+					deletedMBMessage.getMessageId(), MBMessage.class));
+			Assert.assertNull(
+				_fetchChangesetEntry(
+					deletedMBMessage.getThreadId(), MBThread.class));
+			Assert.assertNull(
+				_fetchChangesetEntry(
+					deletedMBThreadFlag.getThreadFlagId(), MBThreadFlag.class));
+			Assert.assertNotNull(
+				_fetchChangesetEntry(
+					mbDiscussion.getDiscussionId(), MBDiscussion.class));
+			Assert.assertNotNull(
+				_fetchChangesetEntry(
+					mbMessage.getMessageId(), MBMessage.class));
+
+			Assert.assertNull(
+				_mbThreadLocalService.fetchMBThread(
+					deletedMBMessage.getThreadId()));
+			Assert.assertNull(
+				_mbThreadFlagLocalService.fetchMBThreadFlag(
+					deletedMBThreadFlag.getThreadFlagId()));
+
+			Assert.assertEquals(
+				assetEntry,
+				_assetEntryLocalService.fetchEntry(
+					MBDiscussion.class.getName(), mbMessage.getMessageId()));
+			Assert.assertNotNull(
+				_mbThreadLocalService.fetchMBThread(mbMessage.getThreadId()));
+
+			RatingsStats retainedRatingsStats =
+				_ratingsStatsLocalService.fetchStats(
+					MBDiscussion.class.getName(), mbMessage.getMessageId());
+
+			Assert.assertEquals(
+				ratingsStats.getTotalScore(),
+				retainedRatingsStats.getTotalScore(), 0);
+		}
+		finally {
+			_ddmTemplateLocalService.deleteTemplate(
+				deletedJournalArticle.getDDMTemplate());
+
+			_ddmFieldLocalService.deleteDDMFormValues(
+				deletedJournalArticle.getId());
+
+			_ddmStructureLocalService.deleteStructure(
+				deletedJournalArticle.getDDMStructure());
+		}
 	}
 
-	private void _addChangesetEntry(Class<?> clazz, long classPK)
+	private void _addChangesetEntry(long classPK, Class<?> clazz)
 		throws Exception {
 
 		_changesetEntryLocalService.fetchOrAddChangesetEntry(
@@ -190,11 +240,10 @@ public class MBDataCleanupPreupgradeProcessTest
 		return _mbMessageLocalService.getMessage(commentId);
 	}
 
-	private void _assertNoChangesetEntry(Class<?> clazz, long classPK) {
-		Assert.assertNull(
-			_changesetEntryLocalService.fetchChangesetEntry(
-				_changesetCollection.getChangesetCollectionId(),
-				_classNameLocalService.getClassNameId(clazz), classPK));
+	private ChangesetEntry _fetchChangesetEntry(long classPK, Class<?> clazz) {
+		return _changesetEntryLocalService.fetchChangesetEntry(
+			_changesetCollection.getChangesetCollectionId(),
+			_classNameLocalService.getClassNameId(clazz), classPK);
 	}
 
 	@Inject
@@ -229,6 +278,9 @@ public class MBDataCleanupPreupgradeProcessTest
 
 	@Inject
 	private MBMessageLocalService _mbMessageLocalService;
+
+	@Inject
+	private MBThreadFlagLocalService _mbThreadFlagLocalService;
 
 	@Inject
 	private MBThreadLocalService _mbThreadLocalService;
