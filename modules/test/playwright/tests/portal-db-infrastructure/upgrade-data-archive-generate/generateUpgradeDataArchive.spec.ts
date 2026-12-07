@@ -58,19 +58,21 @@ test(
 		);
 
 		expect(manifest.formatVersion).toBe(MANIFEST_FORMAT_VERSION);
-		expect(Object.keys(manifest.entities)).not.toHaveLength(0);
+
+		const externalReferenceCodes = Object.values(manifest.entities)
+			.flat()
+			.map((entity) => entity.externalReferenceCode);
+
+		expect(externalReferenceCodes).not.toHaveLength(0);
 
 		const sql = await readFileFromZip(
 			'postgresql.sql',
 			upgradeDataArchiveFile
 		);
 
-		const missingExternalReferenceCodes = Object.values(manifest.entities)
-			.flat()
-			.map((entity) => entity.externalReferenceCode)
-			.filter(
-				(externalReferenceCode) => !sql.includes(externalReferenceCode)
-			);
+		const missingExternalReferenceCodes = externalReferenceCodes.filter(
+			(externalReferenceCode) => !sql.includes(externalReferenceCode)
+		);
 
 		expect(missingExternalReferenceCodes).toEqual([]);
 	}
