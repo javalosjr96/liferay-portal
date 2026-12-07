@@ -25,7 +25,9 @@ test(
 		const upgradeDataArchiveFileNames = readdirSync(upgradeDataArchiveDir, {
 			encoding: 'utf8',
 			recursive: true,
-		}).filter((fileName) => /data-archive-.+-postgresql\.zip$/.test(fileName));
+		}).filter((fileName) =>
+			/data-archive-.+-postgresql\.zip$/.test(fileName)
+		);
 
 		expect(upgradeDataArchiveFileNames).toHaveLength(1);
 
@@ -34,7 +36,9 @@ test(
 			upgradeDataArchiveFileNames[0]
 		);
 
-		const upgradeDataArchiveFileName = path.basename(upgradeDataArchiveFile);
+		const upgradeDataArchiveFileName = path.basename(
+			upgradeDataArchiveFile
+		);
 
 		const name = upgradeDataArchiveFileName.replace(
 			/^data-archive-(.+)-postgresql\.zip$/,
