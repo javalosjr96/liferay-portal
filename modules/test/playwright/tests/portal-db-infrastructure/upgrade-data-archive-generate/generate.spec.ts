@@ -13,20 +13,20 @@ test(
 	'Generates an upgrade data archive with the database dump and the manifest',
 	{tag: '@LPD-113900'},
 	async () => {
-		const type = process.env.UPGRADE_DATA_ARCHIVE_TYPE || 'cms';
+		const name = process.env.UPGRADE_DATA_ARCHIVE_NAME || 'cms';
 
 		const upgradeDataArchiveFile = path.resolve(
 			__dirname,
 			'../../../../../../build/upgrade-data-archive',
 			process.env.UPGRADE_DATA_ARCHIVE_PORTAL_VERSION,
-			`data-archive-${type}-postgresql.zip`
+			`data-archive-${name}-postgresql.zip`
 		);
 
 		const entryNames = await getZipEntryNames(upgradeDataArchiveFile);
 
 		expect(entryNames).toContain('postgresql.sql');
 
-		const manifestFileName = `data/upgrade-data-archive/${type}.json`;
+		const manifestFileName = `data/upgrade-data-archive/${name}.json`;
 
 		expect(entryNames).toContain(manifestFileName);
 

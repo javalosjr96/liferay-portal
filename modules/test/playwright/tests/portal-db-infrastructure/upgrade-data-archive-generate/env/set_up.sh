@@ -48,16 +48,16 @@ function main {
 	fi
 
 	local archive_dir="${_PORTAL_PROJECT_DIR}/build/upgrade-data-archive/${UPGRADE_DATA_ARCHIVE_PORTAL_VERSION}"
-	local archive_type="${UPGRADE_DATA_ARCHIVE_TYPE:-cms}"
+	local archive_name="${UPGRADE_DATA_ARCHIVE_NAME:-cms}"
 
-	rm -f "${archive_dir}/data-archive-${archive_type}-postgresql.zip"
+	rm -f "${archive_dir}/data-archive-${archive_name}-postgresql.zip"
 
 	"${_PLAYWRIGHT_BASE_DIR}/scripts/upgrade-data-archive/generate.sh" \
 		--database-container "${database_host}" \
 		--database-name "${database_name}" \
 		--database-type postgresql \
-		--out "${archive_dir}" \
-		--type "${archive_type}"
+		--name "${archive_name}" \
+		--out "${archive_dir}"
 }
 
 main "${@}"
