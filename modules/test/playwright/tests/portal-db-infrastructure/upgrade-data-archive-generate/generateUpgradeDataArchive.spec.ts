@@ -48,7 +48,9 @@ test(
 		const missingExternalReferenceCodes = Object.values(manifest.entities)
 			.flat()
 			.map((entity) => entity.externalReferenceCode)
-			.filter((externalReferenceCode) => !sql.includes(externalReferenceCode));
+			.filter(
+				(externalReferenceCode) => !sql.includes(externalReferenceCode)
+			);
 
 		expect(missingExternalReferenceCodes).toEqual([]);
 	}
