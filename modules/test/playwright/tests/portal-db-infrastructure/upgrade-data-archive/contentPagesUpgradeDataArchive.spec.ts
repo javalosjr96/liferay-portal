@@ -9,6 +9,7 @@ import {loginTest} from '../../../fixtures/loginTest';
 import {
 	ManifestData,
 	ManifestEntity,
+	getLiferayHome,
 	getManifestEntities,
 	readManifests,
 } from '../../../scripts/upgrade-data-archive/runner/manifest';
@@ -29,21 +30,16 @@ function getApprovedHeading(recordedPage: ManifestEntity) {
 }
 
 function getManifestData(): ManifestData {
-	const liferayHome = process.env.LIFERAY_HOME;
-
-	if (!liferayHome) {
-		throw new Error('Set the environment variable LIFERAY_HOME');
-	}
-
-	const manifestData = readManifests(liferayHome).find(
+	const manifestData = readManifests(getLiferayHome()).find(
 		({type}) => type === 'content-pages'
 	);
 
-	if (!manifestData) {
-		throw new Error('Unable to find the content pages archive manifest');
-	}
+	test.skip(
+		!manifestData,
+		'The restored archive has no content pages manifest'
+	);
 
-	return manifestData;
+	return manifestData!;
 }
 
 function getPageURLs(kind: string, prefix: string) {

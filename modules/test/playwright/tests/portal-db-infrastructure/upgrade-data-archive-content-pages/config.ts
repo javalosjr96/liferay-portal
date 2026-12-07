@@ -5,11 +5,7 @@
 
 export const config = {
 	name: 'portal-db-infrastructure.upgrade-data-archive-content-pages',
-	testDir: 'tests/portal-db-infrastructure',
-	testMatch: [
-		'upgrade-data-archive/*.spec.ts',
-		'upgrade-data-archive-content-pages/*.spec.ts',
-	],
+	testDir: 'tests/portal-db-infrastructure/upgrade-data-archive',
 	timeout: 480 * 1000,
 	use: {
 		testIdAttribute: 'data-qa-id',
