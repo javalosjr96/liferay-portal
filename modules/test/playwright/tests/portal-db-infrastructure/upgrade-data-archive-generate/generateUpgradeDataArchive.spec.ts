@@ -70,8 +70,11 @@ test(
 			upgradeDataArchiveFile
 		);
 
+		const dumpedFieldValues = new Set(sql.split(/[\t\n]/));
+
 		const missingExternalReferenceCodes = externalReferenceCodes.filter(
-			(externalReferenceCode) => !sql.includes(externalReferenceCode)
+			(externalReferenceCode) =>
+				!dumpedFieldValues.has(externalReferenceCode)
 		);
 
 		expect(missingExternalReferenceCodes).toEqual([]);
