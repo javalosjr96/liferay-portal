@@ -6,7 +6,10 @@
 import {expect, test} from '@playwright/test';
 import path from 'path';
 
-import {MANIFEST_FORMAT_VERSION} from '../../../scripts/upgrade-data-archive/runner/manifest';
+import {
+	MANIFEST_FORMAT_VERSION,
+	ManifestData,
+} from '../../../scripts/upgrade-data-archive/runner/manifest';
 import {getZipEntryNames, readFileFromZip} from '../../../utils/zip';
 
 test(
@@ -30,11 +33,23 @@ test(
 
 		expect(entryNames).toContain(manifestFileName);
 
-		const manifest = JSON.parse(
+		const manifest: ManifestData = JSON.parse(
 			await readFileFromZip(manifestFileName, upgradeDataArchiveFile)
 		);
 
 		expect(manifest.formatVersion).toBe(MANIFEST_FORMAT_VERSION);
 		expect(Object.keys(manifest.entities)).not.toHaveLength(0);
+
+		const sql = await readFileFromZip(
+			'postgresql.sql',
+			upgradeDataArchiveFile
+		);
+
+		const missingExternalReferenceCodes = Object.values(manifest.entities)
+			.flat()
+			.map((entity) => entity.externalReferenceCode)
+			.filter((externalReferenceCode) => !sql.includes(externalReferenceCode));
+
+		expect(missingExternalReferenceCodes).toEqual([]);
 	}
 );
