@@ -40,9 +40,11 @@ function main {
 	database_host=$(echo "${jdbc_url}" | sed -E "s#.*://([^:/]+).*#\1#")
 	database_name=$(echo "${jdbc_url}" | sed -E "s#.*://[^/]+/([^?]+).*#\1#")
 
-	if ! docker inspect "${database_host}" > /dev/null 2>&1
+	local database_container="${UPGRADE_DATA_ARCHIVE_DATABASE_CONTAINER:-${database_host}}"
+
+	if ! docker inspect "${database_container}" > /dev/null 2>&1
 	then
-		echo "Unable to generate the upgrade data archive because the database \"${database_host}\" is not a Docker container."
+		echo "Unable to generate the upgrade data archive because the database \"${database_container}\" is not a Docker container."
 
 		exit 1
 	fi
@@ -53,7 +55,7 @@ function main {
 	rm -f "${archive_dir}/data-archive-${archive_name}-postgresql.zip"
 
 	"${_PLAYWRIGHT_BASE_DIR}/scripts/upgrade-data-archive/generate.sh" \
-		--database-container "${database_host}" \
+		--database-container "${database_container}" \
 		--database-name "${database_name}" \
 		--database-type postgresql \
 		--name "${archive_name}" \
