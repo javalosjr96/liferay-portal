@@ -15354,6 +15354,9 @@ cluster.link.bind.addr["cluster-link-udp"]=127.0.0.1</echo>
 
 		<delete dir="${liferay.home}/data" />
 
+		<local name="data.archive.zip.file" />
+		<local name="import.database.zip.entry" />
+
 		<if>
 			<isset property="legacy.database.file" />
 			<then>
@@ -15499,17 +15502,42 @@ cluster.link.bind.addr["cluster-link-udp"]=127.0.0.1</echo>
 			<elseif>
 				<contains string="${data.archive.type}" substring="partition-large" />
 				<then>
-					<mirrors-get
-						dest="${liferay.home}"
-						src="http://files.liferay.com/mirrors/data-archive-portal-partition-large.zip"
-					/>
+					<property location="${mirrors.cache.dir}/files.liferay.com/mirrors/data-archive-portal-partition-large.zip" name="data.archive.zip.file" />
+
+					<if>
+						<not>
+							<available file="${data.archive.zip.file}" />
+						</not>
+						<then>
+							<mirrors-get
+								dest="${liferay.home}"
+								src="http://files.liferay.com/mirrors/data-archive-portal-partition-large.zip"
+							/>
+
+							<delete file="${liferay.home}/data-archive-portal-partition-large.zip" />
+						</then>
+					</if>
+
+					<get-testcase-property property.name="database.partition.enabled" />
+
+					<if>
+						<and>
+							<equals arg1="${database.partition.enabled}" arg2="true" />
+							<equals arg1="${database.type}" arg2="mysql" />
+						</and>
+						<then>
+							<property name="import.database.zip.entry" value="${database.type}.sql" />
+						</then>
+					</if>
 
 					<unzip
 						dest="${liferay.home}"
-						src="${liferay.home}/data-archive-portal-partition-large.zip"
-					/>
-
-					<delete file="${liferay.home}/data-archive-portal-partition-large.zip" />
+						src="${data.archive.zip.file}"
+					>
+						<patternset>
+							<exclude if="import.database.zip.entry" name="${import.database.zip.entry}" />
+						</patternset>
+					</unzip>
 				</then>
 			</elseif>
 			<else>
@@ -15539,7 +15567,6 @@ cluster.link.bind.addr["cluster-link-udp"]=127.0.0.1</echo>
 		</if>
 
 		<local name="create.bare.mysql.sql.file" />
-		<local name="import.database.stdin.enabled" />
 
 		<if>
 			<or>
@@ -15549,13 +15576,24 @@ cluster.link.bind.addr["cluster-link-udp"]=127.0.0.1</echo>
 			<then>
 				<local name="grep.utf8mb3.exit" />
 
-				<exec executable="grep" failonerror="false" resultproperty="grep.utf8mb3.exit">
-					<arg value="-iE" />
-					<arg value="-m" />
-					<arg value="1" />
-					<arg value="DEFAULT CHARSET\s*=\s*utf8(mb3)?([^mb4]|$)" />
-					<arg value="${liferay.home}/${database.type}.sql" />
-				</exec>
+				<if>
+					<isset property="import.database.zip.entry" />
+					<then>
+						<exec executable="/bin/bash" failonerror="false" resultproperty="grep.utf8mb3.exit">
+							<arg value="-c" />
+							<arg value="unzip -p ${data.archive.zip.file} ${import.database.zip.entry} | grep --extended-regexp --ignore-case --max-count 1 'DEFAULT CHARSET\s*=\s*utf8(mb3)?([^mb4]|$)'" />
+						</exec>
+					</then>
+					<else>
+						<exec executable="grep" failonerror="false" resultproperty="grep.utf8mb3.exit">
+							<arg value="-iE" />
+							<arg value="-m" />
+							<arg value="1" />
+							<arg value="DEFAULT CHARSET\s*=\s*utf8(mb3)?([^mb4]|$)" />
+							<arg value="${liferay.home}/${database.type}.sql" />
+						</exec>
+					</else>
+				</if>
 
 				<condition property="found.utf8mb3.line">
 					<equals arg1="${grep.utf8mb3.exit}" arg2="0" />
@@ -15585,7 +15623,12 @@ cluster.link.bind.addr["cluster-link-udp"]=127.0.0.1</echo>
 				<get-testcase-property property.name="database.partition.enabled" />
 
 				<if>
-					<equals arg1="${database.partition.enabled}" arg2="true" />
+					<and>
+						<equals arg1="${database.partition.enabled}" arg2="true" />
+						<not>
+							<isset property="import.database.zip.entry" />
+						</not>
+					</and>
 					<then>
 						<replaceregexp
 							byline="true"
@@ -15702,11 +15745,7 @@ cluster.link.bind.addr["cluster-link-udp"]=127.0.0.1</echo>
 						</then>
 					</elseif>
 					<elseif>
-						<and>
-							<contains string="${data.archive.type}" substring="partition-large" />
-							<equals arg1="${database.partition.enabled}" arg2="true" />
-							<equals arg1="${database.type}" arg2="mysql" />
-						</and>
+						<isset property="import.database.zip.entry" />
 						<then>
 							<is-less-than arg1="${database.version}" arg2="8.0" property.name="mysql.upgrade" />
 
@@ -15722,9 +15761,6 @@ cluster.link.bind.addr["cluster-link-udp"]=127.0.0.1</echo>
 									fi
 								]]>
 							</echo>
-
-							<property name="import.database.src.path" value="${liferay.home}/${database.type}.sql" />
-							<property name="import.database.stdin.enabled" value="true" />
 
 							<property location="defer-secondary-keys.awk" name="defer.secondary.keys.awk.file.path" />
 
@@ -15951,20 +15987,14 @@ cluster.link.bind.addr["cluster-link-udp"]=127.0.0.1</echo>
 				</execute>
 
 				<if>
-					<isset property="import.database.stdin.enabled" />
+					<isset property="import.database.zip.entry" />
 					<then>
-						<exec executable="gzip" failonerror="true">
-							<arg value="--fast" />
-							<arg value="${import.database.src.path}" />
-						</exec>
-
 						<exec executable="/bin/bash" failonerror="true">
 							<arg value="-c" />
-							<arg value="set -o pipefail; gzip --decompress --stdout ${import.database.src.path}.gz | LC_ALL=C awk -f ${defer.secondary.keys.awk.file.path} | docker exec --interactive ${database.host} /bin/bash /tmp/import-database.sh" />
+							<arg value="set -o pipefail; unzip -p ${data.archive.zip.file} ${import.database.zip.entry} | sed -E 's/create database[^`]*`([^`]+)`/drop database if exists `\1`;\ncreate database if not exists `\1`/gI' | LC_ALL=C awk -f ${defer.secondary.keys.awk.file.path} | docker exec --interactive ${database.host} /bin/bash /tmp/import-database.sh" />
 						</exec>
 
 						<delete file="${defer.secondary.keys.awk.file.path}" />
-						<delete file="${import.database.src.path}.gz" />
 					</then>
 					<else>
 						<execute>
