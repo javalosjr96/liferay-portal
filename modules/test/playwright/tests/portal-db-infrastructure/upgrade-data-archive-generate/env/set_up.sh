@@ -25,7 +25,7 @@ function main {
 
 	local jdbc_url
 
-	jdbc_url=$(grep "^jdbc\.default\.url=" "${_PORTAL_PROJECT_DIR}/portal-impl/src/portal-ext.properties" | tail --lines=1)
+	jdbc_url=$(grep "^jdbc\.default\.url=" "${_PORTAL_PROJECT_DIR}/portal-impl/src/portal-ext.properties" | tail -n 1)
 
 	if [[ -z "${jdbc_url}" ]]
 	then
