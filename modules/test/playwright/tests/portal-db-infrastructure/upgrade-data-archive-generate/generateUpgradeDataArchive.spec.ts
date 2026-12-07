@@ -4,6 +4,7 @@
  */
 
 import {expect, test} from '@playwright/test';
+import {readdirSync} from 'fs';
 import path from 'path';
 
 import {
@@ -16,13 +17,28 @@ test(
 	'Generates an upgrade data archive with the database dump and the manifest',
 	{tag: '@LPD-113900'},
 	async () => {
-		const name = process.env.UPGRADE_DATA_ARCHIVE_NAME || 'cms';
-
-		const upgradeDataArchiveFile = path.resolve(
+		const upgradeDataArchiveDir = path.resolve(
 			__dirname,
-			'../../../../../../build/upgrade-data-archive',
-			process.env.UPGRADE_DATA_ARCHIVE_PORTAL_VERSION,
-			`data-archive-${name}-postgresql.zip`
+			'../../../../../../build/upgrade-data-archive'
+		);
+
+		const upgradeDataArchiveFileNames = readdirSync(upgradeDataArchiveDir, {
+			encoding: 'utf8',
+			recursive: true,
+		}).filter((fileName) => /data-archive-.+-postgresql\.zip$/.test(fileName));
+
+		expect(upgradeDataArchiveFileNames).toHaveLength(1);
+
+		const upgradeDataArchiveFile = path.join(
+			upgradeDataArchiveDir,
+			upgradeDataArchiveFileNames[0]
+		);
+
+		const upgradeDataArchiveFileName = path.basename(upgradeDataArchiveFile);
+
+		const name = upgradeDataArchiveFileName.replace(
+			/^data-archive-(.+)-postgresql\.zip$/,
+			'$1'
 		);
 
 		const entryNames = await getZipEntryNames(upgradeDataArchiveFile);
