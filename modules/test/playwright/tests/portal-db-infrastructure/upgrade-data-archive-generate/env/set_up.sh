@@ -25,6 +25,8 @@ function main {
 
 	local jdbc_url
 
+	set +x
+
 	jdbc_url=$(grep "^jdbc\.default\.url=" "${_PORTAL_PROJECT_DIR}/portal-impl/src/portal-ext.properties" | tail -n 1)
 
 	if [[ -z "${jdbc_url}" ]]
@@ -39,6 +41,8 @@ function main {
 
 	database_host=$(echo "${jdbc_url}" | sed -E "s#.*://([^:/]+).*#\1#")
 	database_name=$(echo "${jdbc_url}" | sed -E "s#.*://[^/]+/([^?]+).*#\1#")
+
+	set -x
 
 	local database_container="${UPGRADE_DATA_ARCHIVE_DATABASE_CONTAINER:-${database_host}}"
 
