@@ -21,6 +21,7 @@ import com.liferay.portal.kernel.exception.SystemException;
 import com.liferay.portal.kernel.log.Log;
 import com.liferay.portal.kernel.log.LogFactoryUtil;
 import com.liferay.portal.kernel.model.ReleaseConstants;
+import com.liferay.portal.kernel.upgrade.util.UpgradeProcessUtil;
 import com.liferay.portal.kernel.util.DateUtil;
 import com.liferay.portal.kernel.util.GetterUtil;
 import com.liferay.portal.kernel.util.InfrastructureUtil;
@@ -212,6 +213,16 @@ public class DBInitUtil {
 
 		if (_checkDefaultRelease(connection)) {
 			_setSupportsStringCaseSensitiveQuery(db, connection);
+
+			return;
+		}
+
+		if (UpgradeProcessUtil.isDescribe()) {
+			if (_log.isWarnEnabled()) {
+				_log.warn(
+					"Unable to read the portal release without altering " +
+						"Release_");
+			}
 
 			return;
 		}
