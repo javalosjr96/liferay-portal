@@ -281,6 +281,14 @@ public class ClassNameLocalServiceImpl
 		ClassNamePool.invalidate();
 	}
 
+	private static long _getCompanyId() {
+		if (PropsValues.DATABASE_PARTITION_ENABLED) {
+			return CompanyThreadLocal.getNonsystemCompanyId();
+		}
+
+		return CompanyConstants.SYSTEM;
+	}
+
 	private ClassName _addDescribeClassName(String value) {
 		Map<String, ClassName> classNames = _getDescribeClassNames();
 
@@ -308,17 +316,9 @@ public class ClassNameLocalServiceImpl
 		return null;
 	}
 
-	private static Map<String, ClassName> _getDescribeClassNames() {
+	private Map<String, ClassName> _getDescribeClassNames() {
 		return _describeClassNamesMap.computeIfAbsent(
 			_getCompanyId(), companyId -> new ConcurrentHashMap<>());
-	}
-
-	private static long _getCompanyId() {
-		if (PropsValues.DATABASE_PARTITION_ENABLED) {
-			return CompanyThreadLocal.getNonsystemCompanyId();
-		}
-
-		return CompanyConstants.SYSTEM;
 	}
 
 	private static final Log _log = LogFactoryUtil.getLog(
