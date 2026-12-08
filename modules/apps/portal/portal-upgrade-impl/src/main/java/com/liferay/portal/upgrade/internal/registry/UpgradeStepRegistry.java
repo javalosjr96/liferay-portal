@@ -23,6 +23,7 @@ import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleContext;
 import org.osgi.framework.ServiceReference;
 import org.osgi.framework.Version;
+import org.osgi.service.component.ComponentConstants;
 
 /**
  * @author Preston Crary
@@ -188,7 +189,8 @@ public class UpgradeStepRegistry implements UpgradeStepRegistrator.Registry {
 		if (upgradeStepRegistrator == null) {
 			throw new IllegalStateException(
 				"Unable to activate upgrade step registrator " +
-					_serviceReference.getProperty("component.name"));
+					_serviceReference.getProperty(
+						ComponentConstants.COMPONENT_NAME));
 		}
 
 		Class<?> clazz = upgradeStepRegistrator.getClass();
