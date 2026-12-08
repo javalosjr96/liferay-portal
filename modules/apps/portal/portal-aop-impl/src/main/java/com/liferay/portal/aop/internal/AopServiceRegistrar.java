@@ -148,14 +148,14 @@ public class AopServiceRegistrar {
 		try {
 			_aopService.setAopProxy(aopProxy);
 		}
-		catch (RuntimeException runtimeException) {
+		catch (Exception exception) {
 			if (!UpgradeProcessUtil.isDescribe()) {
-				throw runtimeException;
+				throw exception;
 			}
 
 			_log.error(
 				"Unable to set the AOP proxy of " + aopServiceClass.getName(),
-				runtimeException);
+				exception);
 		}
 
 		return aopProxy;
