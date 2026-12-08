@@ -93,14 +93,13 @@ public class ConfigurationUpgradeStepFactoryTest {
 
 	@Test
 	public void testCreateUpgradeStep() {
-		String newPid = RandomTestUtil.randomString();
 		String oldPid = RandomTestUtil.randomString();
-
-		UpgradeStep upgradeStep =
-			_configurationUpgradeStepFactory.createUpgradeStep(oldPid, newPid);
+		String newPid = RandomTestUtil.randomString();
 
 		DescribableUpgradeStep describableUpgradeStep =
-			(DescribableUpgradeStep)upgradeStep;
+			(DescribableUpgradeStep)
+				_configurationUpgradeStepFactory.createUpgradeStep(
+					oldPid, newPid);
 
 		Assert.assertEquals(
 			Collections.singletonList(
