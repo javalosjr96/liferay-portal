@@ -142,6 +142,22 @@ public class UpgradeOSGiCommandsTest {
 				"com.liferay.portal.kernel.upgrade.UpgradeProcessFactory#" +
 					"dropTables",
 				stepJSONObject.getString("className"));
+
+			JSONArray operationsJSONArray = stepJSONObject.getJSONArray(
+				"operations");
+
+			JSONObject operationJSONObject =
+				operationsJSONArray.getJSONObject(0);
+
+			Assert.assertEquals(
+				"dropTable", operationJSONObject.getString("op"));
+			Assert.assertEquals(
+				testUpgradeProcess.getTableName(),
+				operationJSONObject.getString("tableName"));
+
+			Assert.assertEquals(
+				operationsJSONArray.toString(), 1,
+				operationsJSONArray.length());
 			Assert.assertEquals(2, stepJSONObject.getInt("position"));
 
 			_assertSourceJSONObject(
@@ -791,6 +807,10 @@ public class UpgradeOSGiCommandsTest {
 
 	private static class TestUpgradeProcess extends UpgradeProcess {
 
+		public String getTableName() {
+			return _tableName;
+		}
+
 		public int getUpgradesCount() {
 			return _upgradesCount.get();
 		}
@@ -803,7 +823,7 @@ public class UpgradeOSGiCommandsTest {
 		@Override
 		protected UpgradeStep[] getPostUpgradeSteps() {
 			return new UpgradeStep[] {
-				UpgradeProcessFactory.dropTables(RandomTestUtil.randomString())
+				UpgradeProcessFactory.dropTables(_tableName)
 			};
 		}
 
@@ -812,6 +832,7 @@ public class UpgradeOSGiCommandsTest {
 			return new UpgradeStep[] {new TestPreUpgradeStep(_upgradesCount)};
 		}
 
+		private final String _tableName = RandomTestUtil.randomString();
 		private final AtomicInteger _upgradesCount = new AtomicInteger();
 
 	}
