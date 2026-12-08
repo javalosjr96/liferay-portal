@@ -7,6 +7,7 @@ package com.liferay.portal.classname.test;
 
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
 import com.liferay.petra.reflect.ReflectionUtil;
+import com.liferay.portal.kernel.cache.CacheRegistryUtil;
 import com.liferay.portal.kernel.dao.jdbc.DataAccess;
 import com.liferay.portal.kernel.model.BaseModelListener;
 import com.liferay.portal.kernel.model.ClassName;
@@ -16,9 +17,11 @@ import com.liferay.portal.kernel.security.auth.CompanyInheritableThreadLocalCall
 import com.liferay.portal.kernel.security.auth.CompanyThreadLocal;
 import com.liferay.portal.kernel.service.ClassNameLocalService;
 import com.liferay.portal.kernel.test.ReflectionTestUtil;
+import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.transaction.Propagation;
 import com.liferay.portal.kernel.transaction.TransactionConfig;
 import com.liferay.portal.kernel.transaction.TransactionInvokerUtil;
+import com.liferay.portal.kernel.upgrade.util.UpgradeProcessUtil;
 import com.liferay.portal.kernel.util.PortalClassLoaderUtil;
 import com.liferay.portal.kernel.util.PropsValues;
 import com.liferay.portal.kernel.util.ProxyUtil;
@@ -66,6 +69,46 @@ public class ClassNameLocalServiceTest {
 	public void testGetClassName() throws Throwable {
 		_testGetClassName(true);
 		_testGetClassName(false);
+	}
+
+	@Test
+	public void testGetClassNameWithDescribe() throws Exception {
+		String value = RandomTestUtil.randomString();
+
+		UpgradeProcessUtil.setDescribe(true);
+
+		try {
+			long classNameId = _classNameLocalService.getClassNameId(value);
+
+			CacheRegistryUtil.clear();
+
+			Assert.assertEquals(
+				classNameId, _classNameLocalService.getClassNameId(value));
+
+			ClassName className = _classNameLocalService.getClassName(
+				classNameId);
+
+			Assert.assertEquals(value, className.getValue());
+
+			className = _classNameLocalService.fetchByClassNameId(classNameId);
+
+			Assert.assertEquals(value, className.getValue());
+
+			className = _classNameLocalService.fetchClassName(classNameId);
+
+			Assert.assertEquals(value, className.getValue());
+
+			className = _classNameLocalService.fetchClassName(value);
+
+			Assert.assertEquals(classNameId, className.getClassNameId());
+
+			Assert.assertFalse(_hasClassName(classNameId));
+		}
+		finally {
+			UpgradeProcessUtil.setDescribe(false);
+
+			CacheRegistryUtil.clear();
+		}
 	}
 
 	private void _deleteClassName(String value) {
