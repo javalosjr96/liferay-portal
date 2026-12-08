@@ -11,6 +11,7 @@ import com.liferay.portal.kernel.dao.db.DB;
 import com.liferay.portal.kernel.dao.db.DBManagerUtil;
 import com.liferay.portal.kernel.dao.db.DBType;
 import com.liferay.portal.kernel.json.JSONArray;
+import com.liferay.portal.kernel.json.JSONFactoryUtil;
 import com.liferay.portal.kernel.json.JSONObject;
 import com.liferay.portal.kernel.json.JSONUtil;
 import com.liferay.portal.kernel.log.Log;
@@ -18,6 +19,7 @@ import com.liferay.portal.kernel.log.LogFactoryUtil;
 import com.liferay.portal.kernel.model.Release;
 import com.liferay.portal.kernel.model.ReleaseConstants;
 import com.liferay.portal.kernel.service.ReleaseLocalService;
+import com.liferay.portal.kernel.upgrade.DescribableUpgradeStep;
 import com.liferay.portal.kernel.upgrade.UpgradeStep;
 import com.liferay.portal.kernel.util.ReleaseInfo;
 import com.liferay.portal.kernel.util.Validator;
@@ -293,6 +295,18 @@ public class UpgradeDescriber {
 		);
 	}
 
+	private Object _getOperationsJSONArray(UpgradeStep upgradeStep) {
+		if (!(upgradeStep instanceof DescribableUpgradeStep)) {
+			return _NULL;
+		}
+
+		DescribableUpgradeStep describableUpgradeStep =
+			(DescribableUpgradeStep)upgradeStep;
+
+		return JSONFactoryUtil.createJSONArray(
+			describableUpgradeStep.getOperations());
+	}
+
 	private Object _getStateLabel(int state) {
 		if (state == ReleaseConstants.STATE_GOOD) {
 			return "good";
@@ -320,10 +334,12 @@ public class UpgradeDescriber {
 		JSONArray jsonArray = JSONUtil.putAll();
 
 		for (int index = 0; index < upgradeSteps.size(); index++) {
+			UpgradeStep upgradeStep = upgradeSteps.get(index);
+
 			JSONObject jsonObject = JSONUtil.put(
-				"className", _getClassName(upgradeSteps.get(index))
+				"className", _getClassName(upgradeStep)
 			).put(
-				"operations", _NULL
+				"operations", _getOperationsJSONArray(upgradeStep)
 			).put(
 				"position", index
 			).put(
