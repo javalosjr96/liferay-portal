@@ -95,12 +95,10 @@ public class ClassNameLocalServiceImpl
 			return className;
 		}
 
-		if (UpgradeProcessUtil.isDescribe()) {
-			className = _fetchDescribeClassName(classNameId);
+		className = _fetchDescribeClassName(classNameId);
 
-			if (className != null) {
-				return className;
-			}
+		if (className != null) {
+			return className;
 		}
 
 		className = classNamePersistence.fetchByPrimaryKey(classNameId);
@@ -112,12 +110,10 @@ public class ClassNameLocalServiceImpl
 
 	@Override
 	public ClassName fetchClassName(long classNameId) {
-		if (UpgradeProcessUtil.isDescribe()) {
-			ClassName className = _fetchDescribeClassName(classNameId);
+		ClassName className = _fetchDescribeClassName(classNameId);
 
-			if (className != null) {
-				return className;
-			}
+		if (className != null) {
+			return className;
 		}
 
 		return super.fetchClassName(classNameId);
@@ -135,14 +131,10 @@ public class ClassNameLocalServiceImpl
 			return className;
 		}
 
-		if (UpgradeProcessUtil.isDescribe()) {
-			Map<String, ClassName> classNames = _getDescribeClassNames();
+		className = _fetchDescribeClassName(value);
 
-			className = classNames.get(value);
-
-			if (className != null) {
-				return className;
-			}
+		if (className != null) {
+			return className;
 		}
 
 		className = classNamePersistence.fetchByValue(value);
@@ -158,12 +150,10 @@ public class ClassNameLocalServiceImpl
 
 	@Override
 	public ClassName getClassName(long classNameId) throws PortalException {
-		if (UpgradeProcessUtil.isDescribe()) {
-			ClassName className = _fetchDescribeClassName(classNameId);
+		ClassName describeClassName = _fetchDescribeClassName(classNameId);
 
-			if (className != null) {
-				return className;
-			}
+		if (describeClassName != null) {
+			return describeClassName;
 		}
 
 		try {
@@ -305,6 +295,10 @@ public class ClassNameLocalServiceImpl
 	}
 
 	private ClassName _fetchDescribeClassName(long classNameId) {
+		if (!UpgradeProcessUtil.isDescribe()) {
+			return null;
+		}
+
 		Map<String, ClassName> classNames = _getDescribeClassNames();
 
 		for (ClassName className : classNames.values()) {
@@ -314,6 +308,16 @@ public class ClassNameLocalServiceImpl
 		}
 
 		return null;
+	}
+
+	private ClassName _fetchDescribeClassName(String value) {
+		if (!UpgradeProcessUtil.isDescribe()) {
+			return null;
+		}
+
+		Map<String, ClassName> classNames = _getDescribeClassNames();
+
+		return classNames.get(value);
 	}
 
 	private Map<String, ClassName> _getDescribeClassNames() {
