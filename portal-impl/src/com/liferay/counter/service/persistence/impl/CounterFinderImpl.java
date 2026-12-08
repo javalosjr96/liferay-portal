@@ -26,6 +26,7 @@ import com.liferay.portal.kernel.log.Log;
 import com.liferay.portal.kernel.log.LogFactoryUtil;
 import com.liferay.portal.kernel.model.CompanyConstants;
 import com.liferay.portal.kernel.security.auth.CompanyThreadLocal;
+import com.liferay.portal.kernel.upgrade.util.UpgradeProcessUtil;
 import com.liferay.portal.kernel.util.GetterUtil;
 import com.liferay.portal.kernel.util.PropsKeys;
 import com.liferay.portal.kernel.util.PropsUtil;
@@ -54,6 +55,18 @@ public class CounterFinderImpl implements CacheRegistryItem, CounterFinder {
 
 	@Override
 	public long getCurrentId(String name) {
+		if (UpgradeProcessUtil.isDescribe()) {
+			CounterRegister counterRegister = _counterRegisterMap.get(
+				DBPartitionUtil.getPartitionKey(name));
+
+			if (counterRegister != null) {
+				CounterHolder counterHolder =
+					counterRegister.getCounterHolder();
+
+				return counterHolder.getCurrentValue();
+			}
+		}
+
 		try (Connection connection = getConnection();
 
 			PreparedStatement preparedStatement = connection.prepareStatement(
@@ -122,6 +135,10 @@ public class CounterFinderImpl implements CacheRegistryItem, CounterFinder {
 
 	@Override
 	public void invalidate() {
+		if (UpgradeProcessUtil.isDescribe()) {
+			return;
+		}
+
 		if (!PropsValues.DATABASE_PARTITION_ENABLED ||
 			(CompanyThreadLocal.getCompanyId() == CompanyConstants.SYSTEM)) {
 
@@ -235,6 +252,17 @@ public class CounterFinderImpl implements CacheRegistryItem, CounterFinder {
 	}
 
 	protected CounterRegister createCounterRegister(String name, long size) {
+		if (UpgradeProcessUtil.isDescribe()) {
+			long currentId = getCurrentId(name);
+
+			if (size > currentId) {
+				currentId = size;
+			}
+
+			return new CounterRegister(
+				name, currentId, Long.MAX_VALUE, getRangeSize(name));
+		}
+
 		long rangeMin = -1;
 
 		try (Connection connection = getConnection();
