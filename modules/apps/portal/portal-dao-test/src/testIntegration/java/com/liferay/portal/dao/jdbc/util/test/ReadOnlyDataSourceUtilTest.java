@@ -71,9 +71,11 @@ public class ReadOnlyDataSourceUtilTest {
 			for (String tableName :
 					new String[] {_tableName, _tableName + "Copy"}) {
 
-				if (dbInspector.hasTable(tableName)) {
-					_db.runSQL("drop table " + tableName);
+				if (!dbInspector.hasTable(tableName)) {
+					continue;
 				}
+
+				_db.runSQL("drop table " + tableName);
 			}
 		}
 	}
@@ -84,12 +86,13 @@ public class ReadOnlyDataSourceUtilTest {
 
 		String createTableSQL =
 			"create table " + copyTableName + " (id bigint)";
+		String selectIntoSQL = StringBundler.concat(
+			"select * into ", copyTableName, " from ", _tableName);
+
 		String deleteSQL = "delete from " + _tableName;
 		String insertReturningSQL =
 			"insert into " + _tableName + " values (2) returning id";
 		String insertSQL = "insert into " + _tableName + " values (3)";
-		String selectIntoSQL =
-			"select * into " + copyTableName + " from " + _tableName;
 		String updateSQL = "update " + _tableName + " set id = 4";
 		String withDeleteSQL = StringBundler.concat(
 			"with deleted as (delete from ", _tableName,
@@ -124,18 +127,21 @@ public class ReadOnlyDataSourceUtilTest {
 			_assertRejected(statement::executeBatch);
 		}
 
-		try (Connection connection = DataAccess.getConnection();
-			PreparedStatement preparedStatement = connection.prepareStatement(
-				"select id from " + _tableName);
-			ResultSet resultSet = preparedStatement.executeQuery()) {
-
-			Assert.assertTrue(resultSet.next());
-			Assert.assertEquals(1, resultSet.getLong(1));
-			Assert.assertFalse(resultSet.next());
-
+		try (Connection connection = DataAccess.getConnection()) {
 			DBInspector dbInspector = new DBInspector(connection);
 
 			Assert.assertFalse(dbInspector.hasTable(copyTableName));
+
+			try (PreparedStatement preparedStatement =
+					connection.prepareStatement(
+						"select id from " + _tableName)) {
+
+				try (ResultSet resultSet = preparedStatement.executeQuery()) {
+					Assert.assertTrue(resultSet.next());
+					Assert.assertEquals(1, resultSet.getLong("id"));
+					Assert.assertFalse(resultSet.next());
+				}
+			}
 		}
 
 		List<String> rejectedSQLs = TransformUtil.transform(

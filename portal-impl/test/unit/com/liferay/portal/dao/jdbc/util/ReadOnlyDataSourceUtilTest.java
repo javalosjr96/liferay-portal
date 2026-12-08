@@ -133,8 +133,6 @@ public class ReadOnlyDataSourceUtilTest {
 
 			Assert.assertSame(
 				readOnlyConnection, readOnlyPreparedStatement.getConnection());
-			Assert.assertArrayEquals(
-				new int[0], readOnlyPreparedStatement.executeBatch());
 
 			readOnlyPreparedStatement.executeQuery();
 
@@ -153,7 +151,11 @@ public class ReadOnlyDataSourceUtilTest {
 
 			Statement readOnlyStatement = readOnlyConnection.createStatement();
 
-			_assertRejected(() -> readOnlyStatement.executeLargeUpdate(insertSQL));
+			Assert.assertArrayEquals(
+				new int[0], readOnlyStatement.executeBatch());
+
+			_assertRejected(
+				() -> readOnlyStatement.executeLargeUpdate(insertSQL));
 
 			readOnlyStatement.addBatch(insertSQL);
 
