@@ -159,7 +159,7 @@ public class UpgradeGapsDescriber {
 				));
 		}
 
-		return _toJSONArray(jsonObjects.values());
+		return _toJSONArray(jsonObjects);
 	}
 
 	private String _getBundleStateLabel(int state) {
@@ -249,6 +249,43 @@ public class UpgradeGapsDescriber {
 		}
 	}
 
+	private JSONObject _getInactiveBundleJSONObject(
+		Bundle bundle, String serviceComponent, int state) {
+
+		JSONObject jsonObject = JSONUtil.put(
+			"bundleSymbolicName", bundle.getSymbolicName()
+		).put(
+			"state", _getBundleStateLabel(state)
+		);
+
+		try {
+			List<String> registratorClassNames = _getRegistratorClassNames(
+				bundle, serviceComponent);
+
+			if (registratorClassNames.isEmpty()) {
+				return null;
+			}
+
+			return jsonObject.put(
+				"registratorClassNames",
+				JSONFactoryUtil.createJSONArray(registratorClassNames));
+		}
+		catch (Exception exception) {
+			if (_log.isWarnEnabled()) {
+				_log.warn(
+					"Unable to read the components of bundle " +
+						bundle.getSymbolicName(),
+					exception);
+			}
+
+			return jsonObject.put(
+				"error", exception.toString()
+			).put(
+				"registratorClassNames", _NULL
+			);
+		}
+	}
+
 	private JSONArray _getInactiveBundlesJSONArray(
 		Set<String> bundleSymbolicNames) {
 
@@ -275,37 +312,11 @@ public class UpgradeGapsDescriber {
 				continue;
 			}
 
-			JSONObject jsonObject = JSONUtil.put(
-				"bundleSymbolicName", bundle.getSymbolicName()
-			).put(
-				"state", _getBundleStateLabel(state)
-			);
+			JSONObject jsonObject = _getInactiveBundleJSONObject(
+				bundle, serviceComponent, state);
 
-			try {
-				List<String> registratorClassNames = _getRegistratorClassNames(
-					bundle, serviceComponent);
-
-				if (registratorClassNames.isEmpty()) {
-					continue;
-				}
-
-				jsonObject.put(
-					"registratorClassNames",
-					JSONFactoryUtil.createJSONArray(registratorClassNames));
-			}
-			catch (Exception exception) {
-				if (_log.isWarnEnabled()) {
-					_log.warn(
-						"Unable to read the components of bundle " +
-							bundle.getSymbolicName(),
-						exception);
-				}
-
-				jsonObject.put(
-					"error", exception.toString()
-				).put(
-					"registratorClassNames", _NULL
-				);
+			if (jsonObject == null) {
+				continue;
 			}
 
 			jsonObjects.put(
@@ -314,7 +325,7 @@ public class UpgradeGapsDescriber {
 				jsonObject);
 		}
 
-		return _toJSONArray(jsonObjects.values());
+		return _toJSONArray(jsonObjects);
 	}
 
 	private List<String> _getRegistratorClassNames(
@@ -438,22 +449,6 @@ public class UpgradeGapsDescriber {
 					continue;
 				}
 
-				JSONArray unsatisfiedReferencesJSONArray = JSONUtil.putAll();
-
-				if (componentConfigurationDTO.unsatisfiedReferences != null) {
-					for (UnsatisfiedReferenceDTO unsatisfiedReferenceDTO :
-							componentConfigurationDTO.unsatisfiedReferences) {
-
-						unsatisfiedReferencesJSONArray.put(
-							JSONUtil.put(
-								"name", unsatisfiedReferenceDTO.name
-							).put(
-								"target",
-								_getValue(unsatisfiedReferenceDTO.target)
-							));
-					}
-				}
-
 				jsonObjects.put(
 					StringBundler.concat(
 						bundleDTO.symbolicName, StringPool.POUND,
@@ -467,12 +462,37 @@ public class UpgradeGapsDescriber {
 						"registratorClassName",
 						componentDescriptionDTO.implementationClass
 					).put(
-						"unsatisfiedReferences", unsatisfiedReferencesJSONArray
+						"unsatisfiedReferences",
+						_getUnsatisfiedReferencesJSONArray(
+							componentConfigurationDTO.unsatisfiedReferences)
 					));
 			}
 		}
 
-		return _toJSONArray(jsonObjects.values());
+		return _toJSONArray(jsonObjects);
+	}
+
+	private JSONArray _getUnsatisfiedReferencesJSONArray(
+		UnsatisfiedReferenceDTO[] unsatisfiedReferenceDTOs) {
+
+		JSONArray jsonArray = JSONUtil.putAll();
+
+		if (unsatisfiedReferenceDTOs == null) {
+			return jsonArray;
+		}
+
+		for (UnsatisfiedReferenceDTO unsatisfiedReferenceDTO :
+				unsatisfiedReferenceDTOs) {
+
+			jsonArray.put(
+				JSONUtil.put(
+					"name", unsatisfiedReferenceDTO.name
+				).put(
+					"target", _getValue(unsatisfiedReferenceDTO.target)
+				));
+		}
+
+		return jsonArray;
 	}
 
 	private Object _getValue(Object value) {
@@ -495,8 +515,10 @@ public class UpgradeGapsDescriber {
 		return false;
 	}
 
-	private JSONArray _toJSONArray(Collection<JSONObject> jsonObjects) {
-		return JSONUtil.putAll(jsonObjects.toArray());
+	private JSONArray _toJSONArray(Map<String, JSONObject> jsonObjects) {
+		Collection<JSONObject> values = jsonObjects.values();
+
+		return JSONUtil.putAll(values.toArray());
 	}
 
 	private static final String _BUNDLE_BLACKLIST_CONFIGURATION_PID =
