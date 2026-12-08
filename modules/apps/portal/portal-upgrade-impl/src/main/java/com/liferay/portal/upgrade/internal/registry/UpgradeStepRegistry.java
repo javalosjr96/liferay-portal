@@ -185,6 +185,12 @@ public class UpgradeStepRegistry implements UpgradeStepRegistrator.Registry {
 		UpgradeStepRegistrator upgradeStepRegistrator =
 			_bundleContext.getService(_serviceReference);
 
+		if (upgradeStepRegistrator == null) {
+			throw new IllegalStateException(
+				"Unable to activate upgrade step registrator " +
+					_serviceReference.getProperty("component.name"));
+		}
+
 		Class<?> clazz = upgradeStepRegistrator.getClass();
 
 		_upgradeStepRegistratorClassName = clazz.getName();
