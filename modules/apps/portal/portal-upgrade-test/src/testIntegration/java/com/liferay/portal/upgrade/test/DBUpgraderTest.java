@@ -248,6 +248,7 @@ public class DBUpgraderTest {
 
 	@Test
 	public void testIsUpgradeDatabaseAutoRunEnabled() {
+		boolean describe = UpgradeProcessUtil.isDescribe();
 		boolean upgradeClient = UpgradeProcessUtil.isUpgradeClient();
 
 		try {
@@ -260,7 +261,7 @@ public class DBUpgraderTest {
 			Assert.assertFalse(DBUpgrader.isUpgradeDatabaseAutoRunEnabled());
 		}
 		finally {
-			UpgradeProcessUtil.setDescribe(false);
+			UpgradeProcessUtil.setDescribe(describe);
 			UpgradeProcessUtil.setUpgradeClient(upgradeClient);
 		}
 	}
