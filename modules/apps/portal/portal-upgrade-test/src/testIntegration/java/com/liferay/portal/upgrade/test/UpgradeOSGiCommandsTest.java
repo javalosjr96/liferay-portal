@@ -6,8 +6,13 @@
 package com.liferay.portal.upgrade.test;
 
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
+import com.liferay.petra.io.StreamUtil;
+import com.liferay.petra.io.unsync.UnsyncByteArrayInputStream;
+import com.liferay.petra.io.unsync.UnsyncByteArrayOutputStream;
 import com.liferay.petra.lang.SafeCloseable;
+import com.liferay.petra.string.CharPool;
 import com.liferay.petra.string.StringBundler;
+import com.liferay.portal.configuration.test.util.ConfigurationTestUtil;
 import com.liferay.portal.kernel.dao.db.DB;
 import com.liferay.portal.kernel.dao.db.DBManagerUtil;
 import com.liferay.portal.kernel.dao.db.DBType;
@@ -24,16 +29,26 @@ import com.liferay.portal.kernel.upgrade.DummyUpgradeStep;
 import com.liferay.portal.kernel.upgrade.UpgradeProcess;
 import com.liferay.portal.kernel.upgrade.UpgradeProcessFactory;
 import com.liferay.portal.kernel.upgrade.UpgradeStep;
+import com.liferay.portal.kernel.util.HashMapDictionaryBuilder;
+import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.test.log.LogCapture;
 import com.liferay.portal.test.log.LogEntry;
 import com.liferay.portal.test.log.LoggerTestUtil;
 import com.liferay.portal.test.rule.Inject;
 import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
 import com.liferay.portal.upgrade.registry.UpgradeStepRegistrator;
+import com.liferay.portal.upgrade.test.component.UpgradeOSGiCommandsTestComponent;
+import com.liferay.portal.upgrade.test.component.UpgradeRecorderTestComponent;
+import com.liferay.portal.upgrade.test.reference.UpgradeRecorderTestReference;
 
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.jar.Attributes;
+import java.util.jar.JarFile;
+import java.util.jar.JarOutputStream;
+import java.util.jar.Manifest;
+import java.util.zip.ZipEntry;
 
 import org.junit.After;
 import org.junit.Assert;
@@ -44,8 +59,12 @@ import org.junit.runner.RunWith;
 
 import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleContext;
+import org.osgi.framework.Constants;
 import org.osgi.framework.FrameworkUtil;
 import org.osgi.framework.ServiceRegistration;
+import org.osgi.service.component.runtime.ServiceComponentRuntime;
+import org.osgi.service.component.runtime.dto.ComponentDescriptionDTO;
+import org.osgi.util.promise.Promise;
 
 /**
  * @author István András Dézsi
@@ -90,7 +109,11 @@ public class UpgradeOSGiCommandsTest {
 				_getDBTypeName(), databaseJSONObject.getString("dbType"));
 
 			Assert.assertEquals(1, jsonObject.getInt("formatVersion"));
-			Assert.assertTrue(jsonObject.isNull("gaps"));
+
+			JSONObject gapsJSONObject = jsonObject.getJSONObject("gaps");
+
+			Assert.assertTrue(gapsJSONObject.isNull("unclaimedReleases"));
+
 			Assert.assertEquals("pending", jsonObject.getString("mode"));
 
 			JSONArray releaseChangesJSONArray = jsonObject.getJSONArray(
@@ -165,6 +188,149 @@ public class UpgradeOSGiCommandsTest {
 		}
 		finally {
 			_releaseLocalService.deleteRelease(release);
+		}
+	}
+
+	@Test
+	public void testDescribeWithBlacklistedBundle() throws Exception {
+		String bundleSymbolicName = RandomTestUtil.randomString();
+
+		ConfigurationTestUtil.saveConfiguration(
+			_BUNDLE_BLACKLIST_CONFIGURATION_PID,
+			HashMapDictionaryBuilder.<String, Object>put(
+				"blacklistBundleSymbolicNames",
+				new String[] {bundleSymbolicName}
+			).build());
+
+		try {
+			JSONObject gapsJSONObject = _getGapsJSONObject(
+				_describe(bundleSymbolicName));
+
+			JSONArray jsonArray = gapsJSONObject.getJSONArray(
+				"blacklistedBundles");
+
+			Assert.assertEquals(jsonArray.toString(), 1, jsonArray.length());
+
+			JSONObject jsonObject = jsonArray.getJSONObject(0);
+
+			Assert.assertEquals(
+				bundleSymbolicName, jsonObject.getString("bundleSymbolicName"));
+			Assert.assertEquals(
+				_BUNDLE_BLACKLIST_CONFIGURATION_PID,
+				jsonObject.getString("configurationPid"));
+		}
+		finally {
+			ConfigurationTestUtil.deleteConfiguration(
+				_BUNDLE_BLACKLIST_CONFIGURATION_PID);
+		}
+	}
+
+	@Test
+	public void testDescribeWithBlacklistedRegistrator() throws Exception {
+		Bundle bundle = _installBundle(
+			_UPGRADE_RECORDER_TEST_COMPONENT_FILE_NAME, null,
+			"OSGI-INF/" + _UPGRADE_RECORDER_TEST_COMPONENT_FILE_NAME,
+			UpgradeRecorderTestComponent.class,
+			UpgradeRecorderTestReference.class);
+
+		String componentName = UpgradeRecorderTestComponent.class.getName();
+
+		try {
+			bundle.start();
+
+			ConfigurationTestUtil.saveConfiguration(
+				_COMPONENT_BLACKLIST_CONFIGURATION_PID,
+				HashMapDictionaryBuilder.<String, Object>put(
+					"blacklistComponentNames", new String[] {componentName}
+				).build());
+
+			ComponentDescriptionDTO componentDescriptionDTO =
+				_serviceComponentRuntime.getComponentDescriptionDTO(
+					bundle, componentName);
+
+			Promise<Void> promise = _serviceComponentRuntime.disableComponent(
+				componentDescriptionDTO);
+
+			promise.getValue();
+
+			JSONObject gapsJSONObject = _getGapsJSONObject(
+				_describe(bundle.getSymbolicName()));
+
+			JSONArray jsonArray = gapsJSONObject.getJSONArray(
+				"blacklistedRegistrators");
+
+			Assert.assertEquals(jsonArray.toString(), 1, jsonArray.length());
+
+			JSONObject jsonObject = jsonArray.getJSONObject(0);
+
+			Assert.assertEquals(
+				bundle.getSymbolicName(),
+				jsonObject.getString("bundleSymbolicName"));
+			Assert.assertEquals(
+				_COMPONENT_BLACKLIST_CONFIGURATION_PID,
+				jsonObject.getString("configurationPid"));
+			Assert.assertEquals(
+				componentName, jsonObject.getString("registratorClassName"));
+
+			jsonArray = gapsJSONObject.getJSONArray("unsatisfiedRegistrators");
+
+			Assert.assertEquals(jsonArray.toString(), 0, jsonArray.length());
+		}
+		finally {
+			ConfigurationTestUtil.deleteConfiguration(
+				_COMPONENT_BLACKLIST_CONFIGURATION_PID);
+
+			bundle.uninstall();
+		}
+	}
+
+	@Test
+	public void testDescribeWithFailedActivation() throws Exception {
+		Bundle bundle = _installBundle(
+			_UPGRADE_OSGI_COMMANDS_TEST_COMPONENT_FILE_NAME,
+			"com.liferay.portal.upgrade.registry",
+			"OSGI-INF/" + _UPGRADE_OSGI_COMMANDS_TEST_COMPONENT_FILE_NAME,
+			UpgradeOSGiCommandsTestComponent.class);
+
+		String componentName = UpgradeOSGiCommandsTestComponent.class.getName();
+
+		try (LogCapture logCapture = LoggerTestUtil.configureLog4JLogger(
+				"com.liferay.portal.upgrade.internal", LoggerTestUtil.OFF)) {
+
+			bundle.start();
+
+			JSONObject jsonObject = _describe(bundle.getSymbolicName());
+
+			JSONObject moduleJSONObject = _getModuleJSONObject(jsonObject);
+
+			Assert.assertEquals(
+				"Unable to activate upgrade step registrator " + componentName,
+				moduleJSONObject.getString("error"));
+
+			JSONObject gapsJSONObject = _getGapsJSONObject(jsonObject);
+
+			JSONArray jsonArray = gapsJSONObject.getJSONArray(
+				"unsatisfiedRegistrators");
+
+			Assert.assertEquals(jsonArray.toString(), 1, jsonArray.length());
+
+			JSONObject unsatisfiedRegistratorJSONObject =
+				jsonArray.getJSONObject(0);
+
+			String error = unsatisfiedRegistratorJSONObject.getString("error");
+
+			Assert.assertTrue(
+				error,
+				error.contains(
+					UpgradeOSGiCommandsTestComponent.ACTIVATION_ERROR_MESSAGE));
+
+			Assert.assertEquals(
+				componentName,
+				unsatisfiedRegistratorJSONObject.getString(
+					"registratorClassName"));
+		}
+		finally {
+			bundle.uninstall();
 		}
 	}
 
@@ -265,6 +431,46 @@ public class UpgradeOSGiCommandsTest {
 	}
 
 	@Test
+	public void testDescribeWithInactiveBundle() throws Exception {
+		Bundle bundle = _installBundle(
+			_UPGRADE_RECORDER_TEST_COMPONENT_FILE_NAME,
+			"com.liferay.portal.upgrade.test." + RandomTestUtil.randomString(),
+			"OSGI-INF/*.xml", UpgradeRecorderTestComponent.class,
+			UpgradeRecorderTestReference.class);
+
+		try {
+			JSONObject gapsJSONObject = _getGapsJSONObject(
+				_describe(bundle.getSymbolicName()));
+
+			JSONArray jsonArray = gapsJSONObject.getJSONArray(
+				"inactiveBundles");
+
+			Assert.assertEquals(jsonArray.toString(), 1, jsonArray.length());
+
+			JSONObject jsonObject = jsonArray.getJSONObject(0);
+
+			Assert.assertEquals(
+				bundle.getSymbolicName(),
+				jsonObject.getString("bundleSymbolicName"));
+
+			JSONArray registratorClassNamesJSONArray = jsonObject.getJSONArray(
+				"registratorClassNames");
+
+			Assert.assertEquals(
+				registratorClassNamesJSONArray.toString(), 1,
+				registratorClassNamesJSONArray.length());
+			Assert.assertEquals(
+				UpgradeRecorderTestComponent.class.getName(),
+				registratorClassNamesJSONArray.getString(0));
+
+			Assert.assertEquals("INSTALLED", jsonObject.getString("state"));
+		}
+		finally {
+			bundle.uninstall();
+		}
+	}
+
+	@Test
 	public void testDescribeWithMultipleEndNodes() throws Exception {
 		Bundle bundle = FrameworkUtil.getBundle(UpgradeOSGiCommandsTest.class);
 
@@ -328,6 +534,58 @@ public class UpgradeOSGiCommandsTest {
 
 		Assert.assertEquals(
 			modulesJSONArray.toString(), 0, modulesJSONArray.length());
+	}
+
+	@Test
+	public void testDescribeWithUnsatisfiedRegistrator() throws Exception {
+		Bundle bundle = _installBundle(
+			_UPGRADE_RECORDER_TEST_COMPONENT_FILE_NAME, null,
+			"OSGI-INF/" + _UPGRADE_RECORDER_TEST_COMPONENT_FILE_NAME,
+			UpgradeRecorderTestComponent.class,
+			UpgradeRecorderTestReference.class);
+
+		try {
+			bundle.start();
+
+			JSONObject gapsJSONObject = _getGapsJSONObject(
+				_describe(bundle.getSymbolicName()));
+
+			JSONArray jsonArray = gapsJSONObject.getJSONArray(
+				"unsatisfiedRegistrators");
+
+			Assert.assertEquals(jsonArray.toString(), 1, jsonArray.length());
+
+			JSONObject jsonObject = jsonArray.getJSONObject(0);
+
+			Assert.assertEquals(
+				bundle.getSymbolicName(),
+				jsonObject.getString("bundleSymbolicName"));
+			Assert.assertTrue(jsonObject.isNull("error"));
+			Assert.assertEquals(
+				UpgradeRecorderTestComponent.class.getName(),
+				jsonObject.getString("registratorClassName"));
+
+			JSONArray unsatisfiedReferencesJSONArray = jsonObject.getJSONArray(
+				"unsatisfiedReferences");
+
+			Assert.assertEquals(
+				unsatisfiedReferencesJSONArray.toString(), 1,
+				unsatisfiedReferencesJSONArray.length());
+
+			JSONObject unsatisfiedReferenceJSONObject =
+				unsatisfiedReferencesJSONArray.getJSONObject(0);
+
+			Assert.assertEquals(
+				"upgradeRecorderTestReference",
+				unsatisfiedReferenceJSONObject.getString("name"));
+
+			jsonArray = gapsJSONObject.getJSONArray("inactiveBundles");
+
+			Assert.assertEquals(jsonArray.toString(), 0, jsonArray.length());
+		}
+		finally {
+			bundle.uninstall();
+		}
 	}
 
 	@Test
@@ -678,6 +936,10 @@ public class UpgradeOSGiCommandsTest {
 		return dbType.getName();
 	}
 
+	private JSONObject _getGapsJSONObject(JSONObject jsonObject) {
+		return jsonObject.getJSONObject("gaps");
+	}
+
 	private JSONObject _getModuleJSONObject(JSONObject jsonObject) {
 		JSONArray modulesJSONArray = jsonObject.getJSONArray("modules");
 
@@ -685,6 +947,88 @@ public class UpgradeOSGiCommandsTest {
 			modulesJSONArray.toString(), 1, modulesJSONArray.length());
 
 		return modulesJSONArray.getJSONObject(0);
+	}
+
+	private Bundle _installBundle(
+			String componentFileName, String importPackage,
+			String serviceComponent, Class<?>... classes)
+		throws Exception {
+
+		try (UnsyncByteArrayOutputStream unsyncByteArrayOutputStream =
+				new UnsyncByteArrayOutputStream()) {
+
+			try (JarOutputStream jarOutputStream = new JarOutputStream(
+					unsyncByteArrayOutputStream)) {
+
+				Manifest manifest = new Manifest();
+
+				Attributes attributes = manifest.getMainAttributes();
+
+				attributes.putValue(Constants.BUNDLE_MANIFESTVERSION, "2");
+				attributes.putValue(
+					Constants.BUNDLE_SYMBOLICNAME,
+					"com.liferay.portal.upgrade.test." +
+						RandomTestUtil.randomString());
+				attributes.putValue(Constants.BUNDLE_VERSION, "1.0.0");
+
+				if (importPackage != null) {
+					attributes.putValue(Constants.IMPORT_PACKAGE, importPackage);
+				}
+
+				attributes.putValue("Manifest-Version", "1.0");
+				attributes.putValue("Service-Component", serviceComponent);
+
+				jarOutputStream.putNextEntry(
+					new ZipEntry(JarFile.MANIFEST_NAME));
+
+				manifest.write(jarOutputStream);
+
+				jarOutputStream.closeEntry();
+
+				for (Class<?> clazz : classes) {
+					String path = StringUtil.replace(
+						clazz.getName(), CharPool.PERIOD, CharPool.SLASH);
+
+					String resourcePath = path.concat(".class");
+
+					jarOutputStream.putNextEntry(new ZipEntry(resourcePath));
+
+					ClassLoader classLoader = clazz.getClassLoader();
+
+					StreamUtil.transfer(
+						classLoader.getResourceAsStream(resourcePath),
+						jarOutputStream, false);
+
+					jarOutputStream.closeEntry();
+				}
+
+				jarOutputStream.putNextEntry(
+					new ZipEntry("OSGI-INF/" + componentFileName));
+
+				Class<?> clazz = getClass();
+
+				ClassLoader classLoader = clazz.getClassLoader();
+
+				StreamUtil.transfer(
+					classLoader.getResourceAsStream(
+						"com/liferay/portal/upgrade/test/dependencies/" +
+							componentFileName),
+					jarOutputStream, false);
+
+				jarOutputStream.closeEntry();
+			}
+
+			Bundle bundle = FrameworkUtil.getBundle(
+				UpgradeOSGiCommandsTest.class);
+
+			BundleContext bundleContext = bundle.getBundleContext();
+
+			return bundleContext.installBundle(
+				RandomTestUtil.randomString(),
+				new UnsyncByteArrayInputStream(
+					unsyncByteArrayOutputStream.unsafeGetByteArray(), 0,
+					unsyncByteArrayOutputStream.size()));
+		}
 	}
 
 	private JSONObject _invokeDescribe(
@@ -757,8 +1101,26 @@ public class UpgradeOSGiCommandsTest {
 		}
 	}
 
+	private static final String _BUNDLE_BLACKLIST_CONFIGURATION_PID =
+		"com.liferay.portal.bundle.blacklist.internal.configuration." +
+			"BundleBlacklistConfiguration";
+
+	private static final String _COMPONENT_BLACKLIST_CONFIGURATION_PID =
+		"com.liferay.portal.component.blacklist.internal.configuration." +
+			"ComponentBlacklistConfiguration";
+
+	private static final String
+		_UPGRADE_OSGI_COMMANDS_TEST_COMPONENT_FILE_NAME =
+			"UpgradeOSGiCommandsTestComponent.xml";
+
+	private static final String _UPGRADE_RECORDER_TEST_COMPONENT_FILE_NAME =
+		"UpgradeRecorderTestComponent.xml";
+
 	@Inject
 	private ReleaseLocalService _releaseLocalService;
+
+	@Inject
+	private ServiceComponentRuntime _serviceComponentRuntime;
 
 	private ServiceRegistration<UpgradeStepRegistrator> _serviceRegistration;
 

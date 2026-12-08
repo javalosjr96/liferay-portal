@@ -1,0 +1,8 @@
+<?xml version="1.0"?>
+
+<scr:component activate="activate" immediate="false" name="com.liferay.portal.upgrade.test.component.UpgradeOSGiCommandsTestComponent" xmlns:scr="http://www.osgi.org/xmlns/scr/v1.3.0">
+	<implementation class="com.liferay.portal.upgrade.test.component.UpgradeOSGiCommandsTestComponent" />
+	<service>
+		<provide interface="com.liferay.portal.upgrade.registry.UpgradeStepRegistrator" />
+	</service>
+</scr:component>
