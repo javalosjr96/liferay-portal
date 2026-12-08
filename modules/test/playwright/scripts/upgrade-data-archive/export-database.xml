@@ -4,9 +4,9 @@
 	<import file="../../../../../build-test.xml" />
 
 	<target name="export-upgrade-data-archive">
-		<fail message="Please set the property ${data.archive.type}" unless="data.archive.type" />
-		<fail message="Please set the property ${out.dir}" unless="out.dir" />
-		<fail message="Please set the property ${portal.legacy.dir}" unless="portal.legacy.dir" />
+		<fail message="Please set the property &quot;data.archive.type&quot;" unless="data.archive.type" />
+		<fail message="Please set the property &quot;out.dir&quot;" unless="out.dir" />
+		<fail message="Please set the property &quot;portal.legacy.dir&quot;" unless="portal.legacy.dir" />
 
 		<delete dir="${portal.legacy.dir}/data-archive" />
 
