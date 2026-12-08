@@ -177,7 +177,7 @@ function stop_started_app_server {
 
 		sleep ${sleep_interval}
 
-		total_duration=$((total_duration + sleep_interval))
+		((total_duration += sleep_interval))
 	done
 
 	echo "Stopped the app server this run started"
