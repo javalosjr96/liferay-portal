@@ -543,6 +543,14 @@ public class ReleaseManagerImpl implements ReleaseManager {
 				StringUtil.equals("0.0.0", release.getSchemaVersion())) {
 
 				if (UpgradeProcessUtil.isDescribe()) {
+					Release unsavedRelease =
+						_releasePublisher.fetchUnsavedRelease(
+							bundleSymbolicName);
+
+					if (unsavedRelease != null) {
+						return unsavedRelease;
+					}
+
 					return _releasePublisher.publishUnsavedRelease(
 						bundleSymbolicName, true,
 						schemaCreator.getSchemaVersion());

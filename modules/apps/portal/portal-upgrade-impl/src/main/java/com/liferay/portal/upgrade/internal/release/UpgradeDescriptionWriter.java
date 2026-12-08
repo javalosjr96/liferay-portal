@@ -49,8 +49,8 @@ public class UpgradeDescriptionWriter {
 
 			Files.createDirectories(parentFile.toPath());
 
-			JSONObject jsonObject = _upgradeDescriber.describe(
-				Collections.emptySet(), false);
+			JSONObject jsonObject = _upgradeDescriber.describeUpgradePlans(
+				Collections.emptySet());
 
 			path = Files.createTempFile(
 				parentFile.toPath(), file.getName(), ".tmp");

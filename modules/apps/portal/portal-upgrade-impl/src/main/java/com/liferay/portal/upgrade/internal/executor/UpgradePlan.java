@@ -6,6 +6,7 @@
 package com.liferay.portal.upgrade.internal.executor;
 
 import com.liferay.portal.kernel.upgrade.UpgradeStep;
+import com.liferay.portal.kernel.util.Validator;
 import com.liferay.portal.upgrade.internal.registry.UpgradeInfo;
 
 import java.util.ArrayList;
@@ -40,8 +41,17 @@ public class UpgradePlan {
 		_error = null;
 	}
 
-	public UpgradePlan(String bundleSymbolicName, String error) {
+	public UpgradePlan(String bundleSymbolicName, Throwable throwable) {
 		_bundleSymbolicName = bundleSymbolicName;
+
+		String error = throwable.getMessage();
+
+		if (Validator.isNull(error)) {
+			Class<?> clazz = throwable.getClass();
+
+			error = clazz.getName();
+		}
+
 		_error = error;
 
 		_releaseCreationSourceStackTraceElements = Collections.emptyList();

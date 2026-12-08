@@ -126,6 +126,8 @@ public class ReleasePublisher {
 					_serviceConfiguratorRegistrations.remove(
 						release.getServletContextName());
 
+				_unsavedReleases.remove(release.getServletContextName());
+
 				if (serviceRegistration != null) {
 					serviceRegistration.unregister();
 				}
@@ -162,6 +164,8 @@ public class ReleasePublisher {
 
 			serviceRegistration.unregister();
 		}
+
+		_unsavedReleases.clear();
 	}
 
 	private static final Log _log = LogFactoryUtil.getLog(

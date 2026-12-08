@@ -335,12 +335,21 @@ public class UpgradeExecutor {
 	private void _recordUpgradePlan(
 		String bundleSymbolicName, UpgradeStepRegistry upgradeStepRegistry) {
 
+		UpgradePlan recordedUpgradePlan = _upgradePlans.get(
+			bundleSymbolicName);
+
+		if ((recordedUpgradePlan != null) &&
+			(recordedUpgradePlan.getError() == null)) {
+
+			return;
+		}
+
 		try {
-			Release release = _releaseLocalService.fetchRelease(
+			Release release = _releasePublisher.fetchUnsavedRelease(
 				bundleSymbolicName);
 
 			if (release == null) {
-				release = _releasePublisher.fetchUnsavedRelease(
+				release = _releaseLocalService.fetchRelease(
 					bundleSymbolicName);
 			}
 
@@ -351,7 +360,7 @@ public class UpgradeExecutor {
 				upgradeStepRegistry.getBundle(),
 				upgradePlan.getTargetSchemaVersion());
 
-			UpgradePlan recordedUpgradePlan = _upgradePlans.compute(
+			UpgradePlan currentUpgradePlan = _upgradePlans.compute(
 				bundleSymbolicName,
 				(key, existingUpgradePlan) -> {
 					if ((existingUpgradePlan == null) ||
@@ -363,7 +372,7 @@ public class UpgradeExecutor {
 					return existingUpgradePlan;
 				});
 
-			if (recordedUpgradePlan != upgradePlan) {
+			if (currentUpgradePlan != upgradePlan) {
 				return;
 			}
 
@@ -386,16 +395,9 @@ public class UpgradeExecutor {
 				ReleaseManagerUtil.getFailedModuleMessage(bundleSymbolicName),
 				throwable);
 
-			String error = throwable.getMessage();
-
-			if (Validator.isNull(error)) {
-				Class<?> clazz = throwable.getClass();
-
-				error = clazz.getName();
-			}
-
 			_upgradePlans.putIfAbsent(
-				bundleSymbolicName, new UpgradePlan(bundleSymbolicName, error));
+				bundleSymbolicName,
+				new UpgradePlan(bundleSymbolicName, throwable));
 		}
 	}
 

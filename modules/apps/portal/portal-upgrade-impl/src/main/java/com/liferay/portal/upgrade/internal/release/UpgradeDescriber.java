@@ -18,9 +18,7 @@ import com.liferay.portal.kernel.log.LogFactoryUtil;
 import com.liferay.portal.kernel.model.ReleaseConstants;
 import com.liferay.portal.kernel.service.ReleaseLocalService;
 import com.liferay.portal.kernel.upgrade.UpgradeStep;
-import com.liferay.portal.kernel.upgrade.util.UpgradeProcessUtil;
 import com.liferay.portal.kernel.util.ReleaseInfo;
-import com.liferay.portal.kernel.util.Validator;
 import com.liferay.portal.upgrade.internal.executor.UpgradeExecutor;
 import com.liferay.portal.upgrade.internal.executor.UpgradePlan;
 import com.liferay.portal.upgrade.internal.graph.ReleaseGraphManager;
@@ -51,15 +49,73 @@ import org.osgi.service.component.annotations.Reference;
 public class UpgradeDescriber {
 
 	public JSONObject describe(Set<String> bundleSymbolicNames, boolean full) {
-		JSONArray modulesJSONArray = null;
+		return _getJSONObject(
+			full, _getModulesJSONArray(bundleSymbolicNames, full));
+	}
 
-		if (UpgradeProcessUtil.isDescribe()) {
-			modulesJSONArray = _getRecordedModulesJSONArray(
-				bundleSymbolicNames);
+	public JSONObject describeUpgradePlans(Set<String> bundleSymbolicNames) {
+		return _getJSONObject(
+			false, _getUpgradePlansJSONArray(bundleSymbolicNames));
+	}
+
+	private String _getClassName(UpgradeStep upgradeStep) {
+		Class<?> clazz = upgradeStep.getClass();
+
+		if (!clazz.isAnonymousClass()) {
+			return clazz.getName();
 		}
-		else {
-			modulesJSONArray = _getModulesJSONArray(bundleSymbolicNames, full);
+
+		Method enclosingMethod = clazz.getEnclosingMethod();
+
+		if ((enclosingMethod == null) ||
+			!Modifier.isStatic(enclosingMethod.getModifiers())) {
+
+			return clazz.getName();
 		}
+
+		Class<?> enclosingClass = clazz.getEnclosingClass();
+
+		return StringBundler.concat(
+			enclosingClass.getName(), StringPool.POUND,
+			enclosingMethod.getName());
+	}
+
+	private JSONArray _getEdgesJSONArray(
+		List<UpgradeInfo> upgradeInfos,
+		String upgradeStepRegistratorClassName) {
+
+		JSONArray jsonArray = JSONUtil.putAll();
+
+		for (UpgradeInfo upgradeInfo : upgradeInfos) {
+			Object origin = _NULL;
+
+			if (upgradeInfo.isInitialization()) {
+				origin = "initialization";
+			}
+
+			jsonArray.put(
+				JSONUtil.put(
+					"fromSchemaVersion",
+					upgradeInfo.getFromSchemaVersionString()
+				).put(
+					"origin", origin
+				).put(
+					"registratorClassName", upgradeStepRegistratorClassName
+				).put(
+					"steps",
+					_getStepsJSONArray(
+						upgradeInfo.getSourceStackTraceElements(),
+						upgradeInfo.getUpgradeSteps())
+				).put(
+					"toSchemaVersion", upgradeInfo.getToSchemaVersionString()
+				));
+		}
+
+		return jsonArray;
+	}
+
+	private JSONObject _getJSONObject(
+		boolean full, JSONArray modulesJSONArray) {
 
 		Instant instant = Instant.now();
 
@@ -124,62 +180,6 @@ public class UpgradeDescriber {
 		).put(
 			"releaseChanges", JSONUtil.putAll()
 		);
-	}
-
-	private String _getClassName(UpgradeStep upgradeStep) {
-		Class<?> clazz = upgradeStep.getClass();
-
-		if (!clazz.isAnonymousClass()) {
-			return clazz.getName();
-		}
-
-		Method enclosingMethod = clazz.getEnclosingMethod();
-
-		if ((enclosingMethod == null) ||
-			!Modifier.isStatic(enclosingMethod.getModifiers())) {
-
-			return clazz.getName();
-		}
-
-		Class<?> enclosingClass = clazz.getEnclosingClass();
-
-		return StringBundler.concat(
-			enclosingClass.getName(), StringPool.POUND,
-			enclosingMethod.getName());
-	}
-
-	private JSONArray _getEdgesJSONArray(
-		List<UpgradeInfo> upgradeInfos,
-		String upgradeStepRegistratorClassName) {
-
-		JSONArray jsonArray = JSONUtil.putAll();
-
-		for (UpgradeInfo upgradeInfo : upgradeInfos) {
-			Object origin = _NULL;
-
-			if (upgradeInfo.isInitialization()) {
-				origin = "initialization";
-			}
-
-			jsonArray.put(
-				JSONUtil.put(
-					"fromSchemaVersion",
-					upgradeInfo.getFromSchemaVersionString()
-				).put(
-					"origin", origin
-				).put(
-					"registratorClassName", upgradeStepRegistratorClassName
-				).put(
-					"steps",
-					_getStepsJSONArray(
-						upgradeInfo.getSourceStackTraceElements(),
-						upgradeInfo.getUpgradeSteps())
-				).put(
-					"toSchemaVersion", upgradeInfo.getToSchemaVersionString()
-				));
-		}
-
-		return jsonArray;
 	}
 
 	private JSONObject _getModuleJSONObject(
@@ -289,46 +289,10 @@ public class UpgradeDescriber {
 						throwable);
 				}
 
-				String error = throwable.getMessage();
-
-				if (Validator.isNull(error)) {
-					Class<?> clazz = throwable.getClass();
-
-					error = clazz.getName();
-				}
-
 				modulesJSONArray.put(
-					JSONUtil.put(
-						"bundleSymbolicName", bundleSymbolicName
-					).put(
-						"error", error
-					));
+					_getModuleJSONObject(
+						new UpgradePlan(bundleSymbolicName, throwable)));
 			}
-		}
-
-		return modulesJSONArray;
-	}
-
-	private JSONArray _getRecordedModulesJSONArray(
-		Set<String> bundleSymbolicNames) {
-
-		JSONArray modulesJSONArray = JSONUtil.putAll();
-
-		List<UpgradePlan> upgradePlans = new ArrayList<>(
-			_upgradeExecutor.getUpgradePlans());
-
-		upgradePlans.sort(
-			Comparator.comparing(UpgradePlan::getBundleSymbolicName));
-
-		for (UpgradePlan upgradePlan : upgradePlans) {
-			if (!bundleSymbolicNames.isEmpty() &&
-				!bundleSymbolicNames.contains(
-					upgradePlan.getBundleSymbolicName())) {
-
-				continue;
-			}
-
-			modulesJSONArray.put(_getModuleJSONObject(upgradePlan));
 		}
 
 		return modulesJSONArray;
@@ -390,6 +354,31 @@ public class UpgradeDescriber {
 		}
 
 		return jsonArray;
+	}
+
+	private JSONArray _getUpgradePlansJSONArray(
+		Set<String> bundleSymbolicNames) {
+
+		JSONArray modulesJSONArray = JSONUtil.putAll();
+
+		List<UpgradePlan> upgradePlans = new ArrayList<>(
+			_upgradeExecutor.getUpgradePlans());
+
+		upgradePlans.sort(
+			Comparator.comparing(UpgradePlan::getBundleSymbolicName));
+
+		for (UpgradePlan upgradePlan : upgradePlans) {
+			if (!bundleSymbolicNames.isEmpty() &&
+				!bundleSymbolicNames.contains(
+					upgradePlan.getBundleSymbolicName())) {
+
+				continue;
+			}
+
+			modulesJSONArray.put(_getModuleJSONObject(upgradePlan));
+		}
+
+		return modulesJSONArray;
 	}
 
 	private Object _getValue(Object value) {
