@@ -130,6 +130,10 @@ public class UpgradeProcessUtil {
 		return false;
 	}
 
+	public static boolean isDescribe() {
+		return _describe;
+	}
+
 	public static boolean isUpgradeClient() {
 		return _upgradeClient;
 	}
@@ -138,6 +142,10 @@ public class UpgradeProcessUtil {
 		boolean createIGImageDocumentType) {
 
 		_createIGImageDocumentType = createIGImageDocumentType;
+	}
+
+	public static void setDescribe(boolean describe) {
+		_describe = describe;
 	}
 
 	public static void setUpgradeClient(boolean upgradeClient) {
@@ -201,6 +209,7 @@ public class UpgradeProcessUtil {
 		UpgradeProcessUtil.class);
 
 	private static boolean _createIGImageDocumentType;
+	private static boolean _describe;
 	private static final Map<Long, String> _languageIds = new HashMap<>();
 	private static boolean _upgradeClient;
 
