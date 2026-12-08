@@ -154,7 +154,9 @@ public class AopServiceRegistrar {
 			}
 
 			_log.error(
-				"Unable to set the AOP proxy of " + aopServiceClass.getName(),
+				StringBundler.concat(
+					"Unable to set the AOP proxy of \"",
+					aopServiceClass.getName(), "\""),
 				exception);
 		}
 
