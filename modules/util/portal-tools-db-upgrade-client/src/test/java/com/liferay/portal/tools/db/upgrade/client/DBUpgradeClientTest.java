@@ -165,7 +165,7 @@ public class DBUpgradeClientTest {
 	}
 
 	@Test
-	public void testDescribeWithShell() throws Exception {
+	public void testDescribe() throws Exception {
 		_testHelp(
 			Arrays.asList("--describe", "--shell"),
 			"The describe and shell options cannot be used together", 2,
