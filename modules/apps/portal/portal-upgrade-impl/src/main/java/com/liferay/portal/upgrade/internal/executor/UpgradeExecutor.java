@@ -394,7 +394,7 @@ public class UpgradeExecutor {
 				ReleaseManagerUtil.getFailedModuleMessage(bundleSymbolicName),
 				throwable);
 
-			_upgradePlans.putIfAbsent(
+			_upgradePlans.put(
 				bundleSymbolicName,
 				new UpgradePlan(bundleSymbolicName, throwable));
 		}
