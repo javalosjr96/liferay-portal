@@ -89,18 +89,18 @@ public class ClassNameLocalServiceImpl
 
 	@Override
 	public ClassName fetchByClassNameId(long classNameId) {
-		if (UpgradeProcessUtil.isDescribe()) {
-			ClassName className = _fetchDescribeClassName(classNameId);
-
-			if (className != null) {
-				return className;
-			}
-		}
-
 		ClassName className = ClassNamePool.fetchByClassNameId(classNameId);
 
 		if (className != null) {
 			return className;
+		}
+
+		if (UpgradeProcessUtil.isDescribe()) {
+			className = _fetchDescribeClassName(classNameId);
+
+			if (className != null) {
+				return className;
+			}
 		}
 
 		className = classNamePersistence.fetchByPrimaryKey(classNameId);
