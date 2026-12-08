@@ -29,7 +29,7 @@ function main {
 
 	if [[ ${APP_SERVER_TYPE} != "tomcat" ]]
 	then
-		echo "Set \"APP_SERVER_TYPE\" to \"tomcat\"."
+		echo "Set \"APP_SERVER_TYPE\" to \"tomcat\""
 
 		exit 1
 	fi
@@ -40,7 +40,7 @@ function main {
 
 	if [[ -n $(get_listener_pid "${portal_port}") ]] || curl --fail --output /dev/null --silent "${LIFERAY_PORTAL_URL}"
 	then
-		echo "Stop the portal on port ${portal_port} before generating a data archive."
+		echo "Stop the portal on port ${portal_port} before generating a data archive"
 
 		exit 1
 	fi
@@ -51,7 +51,7 @@ function main {
 
 	if [[ -z ${liferay_home} ]] || [[ ! -d ${liferay_home}/osgi ]]
 	then
-		echo "Set \"LIFERAY_HOME\" to an existing bundle."
+		echo "Set \"LIFERAY_HOME\" to an existing bundle"
 
 		exit 1
 	fi
@@ -62,7 +62,7 @@ function main {
 
 	if [[ -z ${_APP_SERVER_DIR} ]] || [[ ! -f ${_APP_SERVER_DIR}/bin/catalina.sh ]]
 	then
-		echo "Unable to find a Tomcat in ${liferay_home}."
+		echo "Unable to find a Tomcat in ${liferay_home}"
 
 		exit 1
 	fi
@@ -124,7 +124,7 @@ function main {
 
 	if [[ -z ${app_server_pid} ]] || [[ $(get_listener_pid "${portal_port}") != "${app_server_pid}" ]]
 	then
-		echo "The portal on port ${portal_port} is not the one this run started."
+		echo "The portal on port ${portal_port} is not the one this run started"
 
 		exit 1
 	fi
@@ -153,7 +153,7 @@ function stop_started_app_server {
 
 	if [[ -z ${app_server_pid} ]] || ! tr '\0' '\n' 2>/dev/null < "/proc/${app_server_pid}/cmdline" | grep --fixed-strings --line-regexp --quiet --regexp="-Dcatalina.base=${_APP_SERVER_DIR}"
 	then
-		echo "Skipping the app server stop because this run did not start one."
+		echo "Skipping the app server stop because this run did not start one"
 
 		return
 	fi
@@ -180,7 +180,7 @@ function stop_started_app_server {
 		total_duration=$((total_duration + sleep_interval))
 	done
 
-	echo "Stopped the app server this run started."
+	echo "Stopped the app server this run started"
 }
 
 main "${@}"
