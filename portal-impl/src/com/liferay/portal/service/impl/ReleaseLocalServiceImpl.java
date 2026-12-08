@@ -201,59 +201,48 @@ public class ReleaseLocalServiceImpl extends ReleaseLocalServiceBaseImpl {
 
 	private List<Release> _getDescribeReleases(String servletContextName) {
 		try (Connection connection = DataAccess.getConnection()) {
-			List<Object[]> tableColumns = _getDescribeTableColumns(connection);
+			Map<String, Integer> columns = _getDescribeColumns(connection);
 
-			if (tableColumns.isEmpty()) {
+			if (columns.isEmpty()) {
 				return new ArrayList<>();
 			}
 
-			StringBundler sb = new StringBundler((tableColumns.size() * 2) + 3);
+			StringBundler sb = new StringBundler(5);
 
 			sb.append("select ");
-
-			for (Object[] tableColumn : tableColumns) {
-				if (sb.index() > 1) {
-					sb.append(", ");
-				}
-
-				sb.append(tableColumn[0]);
-			}
-
+			sb.append(StringUtil.merge(columns.keySet(), ", "));
 			sb.append(" from ");
 			sb.append(ReleaseModelImpl.TABLE_NAME);
+
+			Object parameter = null;
 
 			if (servletContextName != null) {
 				if (servletContextName.equals(
 						ReleaseConstants.DEFAULT_SERVLET_CONTEXT_NAME)) {
 
 					sb.append(" where releaseId = ?");
+
+					parameter = ReleaseConstants.DEFAULT_ID;
 				}
 				else {
 					sb.append(" where lower(servletContextName) = ?");
+
+					parameter = StringUtil.toLowerCase(servletContextName);
 				}
 			}
 
 			try (PreparedStatement preparedStatement =
 					connection.prepareStatement(sb.toString())) {
 
-				if (servletContextName != null) {
-					if (servletContextName.equals(
-							ReleaseConstants.DEFAULT_SERVLET_CONTEXT_NAME)) {
-
-						preparedStatement.setLong(
-							1, ReleaseConstants.DEFAULT_ID);
-					}
-					else {
-						preparedStatement.setString(
-							1, StringUtil.toLowerCase(servletContextName));
-					}
+				if (parameter != null) {
+					preparedStatement.setObject(1, parameter);
 				}
 
 				List<Release> releases = new ArrayList<>();
 
 				try (ResultSet resultSet = preparedStatement.executeQuery()) {
 					while (resultSet.next()) {
-						releases.add(_toRelease(resultSet, tableColumns));
+						releases.add(_toRelease(columns, resultSet));
 					}
 				}
 
@@ -265,43 +254,47 @@ public class ReleaseLocalServiceImpl extends ReleaseLocalServiceBaseImpl {
 		}
 	}
 
-	private List<Object[]> _getDescribeTableColumns(Connection connection) {
-		List<Object[]> tableColumns = _describeTableColumns;
+	private Map<String, Integer> _getDescribeColumns(Connection connection) {
+		Map<String, Integer> columns = _describeColumns;
 
-		if (tableColumns != null) {
-			return tableColumns;
+		if (columns != null) {
+			return columns;
 		}
 
-		tableColumns = new ArrayList<>();
+		columns = new HashMap<>();
 
 		DBInspector dbInspector = new DBInspector(connection);
 
-		for (Object[] tableColumn : ReleaseModelImpl.TABLE_COLUMNS) {
-			try {
-				if (dbInspector.hasColumn(
-						ReleaseModelImpl.TABLE_NAME, (String)tableColumn[0])) {
+		try {
+			for (Map.Entry<String, Integer> entry :
+					ReleaseModelImpl.TABLE_COLUMNS_MAP.entrySet()) {
 
-					tableColumns.add(tableColumn);
+				String columnName = entry.getKey();
+
+				if (dbInspector.hasColumn(
+						ReleaseModelImpl.TABLE_NAME, columnName)) {
+
+					columns.put(columnName, entry.getValue());
 				}
 				else if (_log.isDebugEnabled()) {
 					_log.debug(
 						StringBundler.concat(
-							"Unable to read column ", tableColumn[0],
-							" because ", ReleaseModelImpl.TABLE_NAME,
-							" does not have it"));
+							"Unable to read column ", columnName, " because ",
+							ReleaseModelImpl.TABLE_NAME, " does not have it"));
 				}
 			}
-			catch (Exception exception) {
-				throw new SystemException(exception);
-			}
+		}
+		catch (Exception exception) {
+			throw new SystemException(exception);
 		}
 
-		_describeTableColumns = tableColumns;
+		_describeColumns = columns;
 
-		return tableColumns;
+		return columns;
 	}
 
-	private Release _toRelease(ResultSet resultSet, List<Object[]> tableColumns)
+	private Release _toRelease(
+			Map<String, Integer> columns, ResultSet resultSet)
 		throws SQLException {
 
 		Release release = new ReleaseImpl();
@@ -310,27 +303,30 @@ public class ReleaseLocalServiceImpl extends ReleaseLocalServiceBaseImpl {
 
 		Map<String, Object> attributes = new HashMap<>();
 
-		for (Object[] tableColumn : tableColumns) {
-			String columnName = (String)tableColumn[0];
+		for (Map.Entry<String, Integer> entry : columns.entrySet()) {
+			String columnName = entry.getKey();
 
 			Object value = null;
 
-			int type = (Integer)tableColumn[1];
+			switch (entry.getValue()) {
+				case Types.BIGINT:
+					value = resultSet.getLong(columnName);
 
-			if (type == Types.BIGINT) {
-				value = resultSet.getLong(columnName);
-			}
-			else if (type == Types.BOOLEAN) {
-				value = resultSet.getBoolean(columnName);
-			}
-			else if (type == Types.INTEGER) {
-				value = resultSet.getInt(columnName);
-			}
-			else if (type == Types.TIMESTAMP) {
-				value = resultSet.getTimestamp(columnName);
-			}
-			else {
-				value = resultSet.getString(columnName);
+					break;
+				case Types.BOOLEAN:
+					value = resultSet.getBoolean(columnName);
+
+					break;
+				case Types.INTEGER:
+					value = resultSet.getInt(columnName);
+
+					break;
+				case Types.TIMESTAMP:
+					value = resultSet.getTimestamp(columnName);
+
+					break;
+				default:
+					value = resultSet.getString(columnName);
 			}
 
 			if (columnName.equals("state_")) {
@@ -351,6 +347,6 @@ public class ReleaseLocalServiceImpl extends ReleaseLocalServiceBaseImpl {
 	private static final Log _log = LogFactoryUtil.getLog(
 		ReleaseLocalServiceImpl.class);
 
-	private volatile List<Object[]> _describeTableColumns;
+	private volatile Map<String, Integer> _describeColumns;
 
 }
