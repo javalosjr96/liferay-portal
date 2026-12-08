@@ -310,32 +310,4 @@ public class UpgradeProcessFactory {
 		"delete", "insert", "update"
 	};
 
-	private abstract static class DescribableUpgradeProcess
-		extends UpgradeProcess implements DescribableUpgradeStep {
-
-		@Override
-		public List<Map<String, Object>> getOperations() {
-			return _operations;
-		}
-
-		private DescribableUpgradeProcess(
-			List<Map<String, Object>> operations, String upgradeInfo) {
-
-			super(upgradeInfo);
-
-			List<Map<String, Object>> unmodifiableOperations =
-				new ArrayList<>();
-
-			for (Map<String, Object> operation : operations) {
-				unmodifiableOperations.add(
-					Collections.unmodifiableMap(operation));
-			}
-
-			_operations = Collections.unmodifiableList(unmodifiableOperations);
-		}
-
-		private final List<Map<String, Object>> _operations;
-
-	}
-
 }
