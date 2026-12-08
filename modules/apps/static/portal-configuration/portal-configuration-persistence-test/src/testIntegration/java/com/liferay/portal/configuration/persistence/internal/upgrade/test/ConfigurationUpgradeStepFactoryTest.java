@@ -13,7 +13,9 @@ import com.liferay.portal.file.install.constants.FileInstallConstants;
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.util.BundleContextTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
+import com.liferay.portal.kernel.upgrade.DescribableUpgradeStep;
 import com.liferay.portal.kernel.upgrade.UpgradeStep;
+import com.liferay.portal.kernel.util.HashMapBuilder;
 import com.liferay.portal.kernel.util.HashMapDictionary;
 import com.liferay.portal.kernel.util.MapUtil;
 import com.liferay.portal.kernel.util.PropsKeys;
@@ -27,6 +29,7 @@ import java.io.File;
 import java.net.URI;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Dictionary;
 import java.util.List;
 
@@ -86,6 +89,29 @@ public class ConfigurationUpgradeStepFactoryTest {
 		for (Configuration configuration : configurations) {
 			ConfigurationTestUtil.deleteConfiguration(configuration);
 		}
+	}
+
+	@Test
+	public void testCreateUpgradeStep() {
+		String newPid = RandomTestUtil.randomString();
+		String oldPid = RandomTestUtil.randomString();
+
+		UpgradeStep upgradeStep =
+			_configurationUpgradeStepFactory.createUpgradeStep(oldPid, newPid);
+
+		DescribableUpgradeStep describableUpgradeStep =
+			(DescribableUpgradeStep)upgradeStep;
+
+		Assert.assertEquals(
+			Collections.singletonList(
+				HashMapBuilder.<String, Object>put(
+					"newPid", newPid
+				).put(
+					"oldPid", oldPid
+				).put(
+					"op", "configurationUpgrade"
+				).build()),
+			describableUpgradeStep.getOperations());
 	}
 
 	@Test

@@ -8,6 +8,7 @@ package com.liferay.portal.upgrade.test;
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
 import com.liferay.petra.lang.SafeCloseable;
 import com.liferay.petra.string.StringBundler;
+import com.liferay.portal.configuration.persistence.upgrade.ConfigurationUpgradeStepFactory;
 import com.liferay.portal.kernel.dao.db.DB;
 import com.liferay.portal.kernel.dao.db.DBManagerUtil;
 import com.liferay.portal.kernel.dao.db.DBType;
@@ -178,6 +179,65 @@ public class UpgradeOSGiCommandsTest {
 			release = _releaseLocalService.fetchRelease(bundleSymbolicName);
 
 			Assert.assertEquals("1.0.0", release.getSchemaVersion());
+		}
+		finally {
+			_releaseLocalService.deleteRelease(release);
+		}
+	}
+
+	@Test
+	public void testDescribeWithConfigurationUpgradeStep() throws Exception {
+		Bundle bundle = FrameworkUtil.getBundle(UpgradeOSGiCommandsTest.class);
+
+		String bundleSymbolicName = bundle.getSymbolicName();
+
+		Release release = _releaseLocalService.addRelease(
+			bundleSymbolicName, "1.0.0");
+
+		try {
+			String newPid = RandomTestUtil.randomString();
+			String oldPid = RandomTestUtil.randomString();
+
+			_registerDescribedUpgradeStepRegistrator(
+				bundle,
+				_configurationUpgradeStepFactory.createUpgradeStep(
+					oldPid, newPid));
+
+			JSONObject jsonObject = _describe(bundleSymbolicName);
+
+			JSONObject moduleJSONObject = _getModuleJSONObject(jsonObject);
+
+			JSONArray edgesJSONArray = moduleJSONObject.getJSONArray("edges");
+
+			JSONObject edgeJSONObject = edgesJSONArray.getJSONObject(0);
+
+			JSONArray stepsJSONArray = edgeJSONObject.getJSONArray("steps");
+
+			JSONObject stepJSONObject = stepsJSONArray.getJSONObject(0);
+
+			Assert.assertEquals(
+				"com.liferay.portal.configuration.persistence.internal." +
+					"upgrade.ConfigurationUpgradeStepFactoryImpl$1",
+				stepJSONObject.getString("className"));
+
+			JSONArray operationsJSONArray = stepJSONObject.getJSONArray(
+				"operations");
+
+			JSONObject operationJSONObject = operationsJSONArray.getJSONObject(
+				0);
+
+			Assert.assertEquals(
+				newPid, operationJSONObject.getString("newPid"));
+			Assert.assertEquals(
+				oldPid, operationJSONObject.getString("oldPid"));
+			Assert.assertEquals(
+				"configurationUpgrade", operationJSONObject.getString("op"));
+
+			Assert.assertEquals(
+				operationsJSONArray.toString(), 1,
+				operationsJSONArray.length());
+			Assert.assertEquals(
+				stepsJSONArray.toString(), 1, stepsJSONArray.length());
 		}
 		finally {
 			_releaseLocalService.deleteRelease(release);
@@ -715,12 +775,12 @@ public class UpgradeOSGiCommandsTest {
 	}
 
 	private UpgradeStepRegistrator _registerDescribedUpgradeStepRegistrator(
-		Bundle bundle, TestUpgradeProcess testUpgradeProcess) {
+		Bundle bundle, UpgradeStep upgradeStep) {
 
 		UpgradeStepRegistrator upgradeStepRegistrator = upgradeStepRegistry -> {
 			upgradeStepRegistry.register(
 				"0.0.0", "1.0.0", new DummyUpgradeStep());
-			upgradeStepRegistry.register("1.0.0", "2.0.0", testUpgradeProcess);
+			upgradeStepRegistry.register("1.0.0", "2.0.0", upgradeStep);
 		};
 
 		try (SafeCloseable safeCloseable =
@@ -772,6 +832,9 @@ public class UpgradeOSGiCommandsTest {
 				UpgradeStepRegistrator.class, upgradeStepRegistrator, null);
 		}
 	}
+
+	@Inject
+	private ConfigurationUpgradeStepFactory _configurationUpgradeStepFactory;
 
 	@Inject
 	private ReleaseLocalService _releaseLocalService;
