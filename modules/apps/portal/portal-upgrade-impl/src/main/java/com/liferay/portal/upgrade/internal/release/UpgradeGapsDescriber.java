@@ -90,24 +90,61 @@ public class UpgradeGapsDescriber {
 		_bundleContext = bundleContext;
 	}
 
+	private JSONObject _fetchInactiveBundleJSONObject(
+		Bundle bundle, String serviceComponent, int state) {
+
+		JSONObject jsonObject = JSONUtil.put(
+			"bundleSymbolicName", bundle.getSymbolicName()
+		).put(
+			"state", _getBundleStateLabel(state)
+		);
+
+		try {
+			List<String> registratorClassNames = _getRegistratorClassNames(
+				bundle, serviceComponent);
+
+			if (registratorClassNames.isEmpty()) {
+				return null;
+			}
+
+			return jsonObject.put(
+				"registratorClassNames",
+				JSONUtil.putAll(registratorClassNames.toArray()));
+		}
+		catch (Exception exception) {
+			if (_log.isWarnEnabled()) {
+				_log.warn(
+					"Unable to read the components of bundle " +
+						bundle.getSymbolicName(),
+					exception);
+			}
+
+			return jsonObject.put(
+				"error", exception.toString()
+			).put(
+				"registratorClassNames", _NULL
+			);
+		}
+	}
+
 	private JSONArray _getBlacklistedBundlesJSONArray(
 			Set<String> bundleSymbolicNames)
 		throws Exception {
 
 		JSONArray jsonArray = JSONUtil.putAll();
 
-		for (String blacklistBundleSymbolicName :
+		for (String bundleSymbolicName :
 				_getConfigurationValues(
 					"blacklistBundleSymbolicNames",
 					_BUNDLE_BLACKLIST_CONFIGURATION_PID)) {
 
-			if (_isExcluded(blacklistBundleSymbolicName, bundleSymbolicNames)) {
+			if (_isExcluded(bundleSymbolicName, bundleSymbolicNames)) {
 				continue;
 			}
 
 			jsonArray.put(
 				JSONUtil.put(
-					"bundleSymbolicName", blacklistBundleSymbolicName
+					"bundleSymbolicName", bundleSymbolicName
 				).put(
 					"configurationPid", _BUNDLE_BLACKLIST_CONFIGURATION_PID
 				));
@@ -247,43 +284,6 @@ public class UpgradeGapsDescriber {
 		}
 	}
 
-	private JSONObject _getInactiveBundleJSONObject(
-		Bundle bundle, String serviceComponent, int state) {
-
-		JSONObject jsonObject = JSONUtil.put(
-			"bundleSymbolicName", bundle.getSymbolicName()
-		).put(
-			"state", _getBundleStateLabel(state)
-		);
-
-		try {
-			List<String> registratorClassNames = _getRegistratorClassNames(
-				bundle, serviceComponent);
-
-			if (registratorClassNames.isEmpty()) {
-				return null;
-			}
-
-			return jsonObject.put(
-				"registratorClassNames",
-				JSONUtil.putAll(registratorClassNames.toArray()));
-		}
-		catch (Exception exception) {
-			if (_log.isWarnEnabled()) {
-				_log.warn(
-					"Unable to read the components of bundle " +
-						bundle.getSymbolicName(),
-					exception);
-			}
-
-			return jsonObject.put(
-				"error", exception.toString()
-			).put(
-				"registratorClassNames", _NULL
-			);
-		}
-	}
-
 	private JSONArray _getInactiveBundlesJSONArray(
 		Set<String> bundleSymbolicNames) {
 
@@ -310,7 +310,7 @@ public class UpgradeGapsDescriber {
 				continue;
 			}
 
-			JSONObject jsonObject = _getInactiveBundleJSONObject(
+			JSONObject jsonObject = _fetchInactiveBundleJSONObject(
 				bundle, serviceComponent, state);
 
 			if (jsonObject == null) {
