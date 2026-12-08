@@ -163,43 +163,6 @@ public class AopServiceManagerTest {
 	}
 
 	@Test
-	public void testAopServiceWithDescribe() {
-		UpgradeProcessUtil.setDescribe(true);
-
-		ServiceRegistration<AopService> aopServiceServiceRegistration = null;
-
-		try (LogCapture logCapture = LoggerTestUtil.configureLog4JLogger(
-				"com.liferay.portal.aop.internal.AopServiceRegistrar",
-				LoggerTestUtil.ERROR)) {
-
-			aopServiceServiceRegistration = _bundleContext.registerService(
-				AopService.class, new FailingTestServiceImpl(), null);
-
-			Assert.assertNotNull(
-				_bundleContext.getServiceReference(TestService.class));
-
-			List<LogEntry> logEntries = logCapture.getLogEntries();
-
-			Assert.assertEquals(logEntries.toString(), 1, logEntries.size());
-
-			LogEntry logEntry = logEntries.get(0);
-
-			Assert.assertEquals(
-				StringBundler.concat(
-					"Unable to set the AOP proxy of \"",
-					FailingTestServiceImpl.class.getName(), "\""),
-				logEntry.getMessage());
-		}
-		finally {
-			UpgradeProcessUtil.setDescribe(false);
-
-			if (aopServiceServiceRegistration != null) {
-				aopServiceServiceRegistration.unregister();
-			}
-		}
-	}
-
-	@Test
 	public void testAopServiceFactory() throws Exception {
 		ServiceRegistration<?> aopServiceServiceRegistration =
 			_bundleContext.registerService(
@@ -264,6 +227,43 @@ public class AopServiceManagerTest {
 		_bundleContext.ungetService(serviceReference);
 
 		aopServiceServiceRegistration.unregister();
+	}
+
+	@Test
+	public void testAopServiceWithDescribe() {
+		UpgradeProcessUtil.setDescribe(true);
+
+		ServiceRegistration<AopService> aopServiceServiceRegistration = null;
+
+		try (LogCapture logCapture = LoggerTestUtil.configureLog4JLogger(
+				"com.liferay.portal.aop.internal.AopServiceRegistrar",
+				LoggerTestUtil.ERROR)) {
+
+			aopServiceServiceRegistration = _bundleContext.registerService(
+				AopService.class, new FailingTestServiceImpl(), null);
+
+			Assert.assertNotNull(
+				_bundleContext.getServiceReference(TestService.class));
+
+			List<LogEntry> logEntries = logCapture.getLogEntries();
+
+			Assert.assertEquals(logEntries.toString(), 1, logEntries.size());
+
+			LogEntry logEntry = logEntries.get(0);
+
+			Assert.assertEquals(
+				StringBundler.concat(
+					"Unable to set the AOP proxy of \"",
+					FailingTestServiceImpl.class.getName(), "\""),
+				logEntry.getMessage());
+		}
+		finally {
+			UpgradeProcessUtil.setDescribe(false);
+
+			if (aopServiceServiceRegistration != null) {
+				aopServiceServiceRegistration.unregister();
+			}
+		}
 	}
 
 	@Test
@@ -386,25 +386,6 @@ public class AopServiceManagerTest {
 
 	private Method _ungetServiceMethod;
 
-	private static class TestPrototypeServiceFactory
-		implements PrototypeServiceFactory<AopService> {
-
-		@Override
-		public AopService getService(
-			Bundle bundle,
-			ServiceRegistration<AopService> serviceRegistration) {
-
-			return new TestServiceImpl();
-		}
-
-		@Override
-		public void ungetService(
-			Bundle bundle, ServiceRegistration<AopService> serviceRegistration,
-			AopService aopService) {
-		}
-
-	}
-
 	private static class FailingTestServiceImpl
 		implements AopService, TestService {
 
@@ -421,6 +402,25 @@ public class AopServiceManagerTest {
 		@Override
 		public void setAopProxy(Object aopProxy) {
 			throw new IllegalStateException();
+		}
+
+	}
+
+	private static class TestPrototypeServiceFactory
+		implements PrototypeServiceFactory<AopService> {
+
+		@Override
+		public AopService getService(
+			Bundle bundle,
+			ServiceRegistration<AopService> serviceRegistration) {
+
+			return new TestServiceImpl();
+		}
+
+		@Override
+		public void ungetService(
+			Bundle bundle, ServiceRegistration<AopService> serviceRegistration,
+			AopService aopService) {
 		}
 
 	}
