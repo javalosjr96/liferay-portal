@@ -251,8 +251,6 @@ public class ReleaseLocalServiceImplTest {
 			List<Release> releases = releaseLocalServiceImpl.getReleases(
 				QueryUtil.ALL_POS, QueryUtil.ALL_POS);
 
-			Assert.assertEquals(releases.toString(), 1, releases.size());
-
 			Release release = releases.get(0);
 
 			Assert.assertEquals(_SCHEMA_VERSION, release.getSchemaVersion());
@@ -260,6 +258,8 @@ public class ReleaseLocalServiceImplTest {
 				servletContextName, release.getServletContextName());
 			Assert.assertEquals(
 				ReleaseConstants.STATE_GOOD, release.getState());
+
+			Assert.assertEquals(releases.toString(), 1, releases.size());
 
 			String sql = _getSQL(connection);
 
