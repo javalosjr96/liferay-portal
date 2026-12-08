@@ -235,8 +235,7 @@ public class UpgradeExecutorTest {
 			JSONObject moduleJSONObject = _getModuleJSONObject(
 				bundleSymbolicName);
 
-			_assertEdges(
-				moduleJSONObject, "1.0.0", "2.0.0", "2.0.0", "3.0.0");
+			_assertEdges(moduleJSONObject, "1.0.0", "2.0.0", "2.0.0", "3.0.0");
 
 			Assert.assertEquals(
 				"1.0.0", moduleJSONObject.getString("schemaVersion"));
@@ -385,10 +384,6 @@ public class UpgradeExecutorTest {
 
 		JSONArray edgesJSONArray = moduleJSONObject.getJSONArray("edges");
 
-		Assert.assertEquals(
-			edgesJSONArray.toString(), schemaVersions.length / 2,
-			edgesJSONArray.length());
-
 		for (int i = 0; i < edgesJSONArray.length(); i++) {
 			JSONObject edgeJSONObject = edgesJSONArray.getJSONObject(i);
 
@@ -399,6 +394,10 @@ public class UpgradeExecutorTest {
 				schemaVersions[(i * 2) + 1],
 				edgeJSONObject.getString("toSchemaVersion"));
 		}
+
+		Assert.assertEquals(
+			edgesJSONArray.toString(), schemaVersions.length / 2,
+			edgesJSONArray.length());
 	}
 
 	private void _assertReleaseRow(
@@ -406,6 +405,7 @@ public class UpgradeExecutorTest {
 		throws Exception {
 
 		try (Connection connection = DataAccess.getConnection();
+
 			PreparedStatement preparedStatement = connection.prepareStatement(
 				"select schemaVersion, state_ from Release_ where " +
 					"servletContextName = ?")) {
@@ -510,8 +510,7 @@ public class UpgradeExecutorTest {
 				unsavedRelease);
 		}
 
-		Release release = _releaseLocalService.fetchRelease(
-			bundleSymbolicName);
+		Release release = _releaseLocalService.fetchRelease(bundleSymbolicName);
 
 		if (release != null) {
 			_releaseLocalService.deleteRelease(release);
