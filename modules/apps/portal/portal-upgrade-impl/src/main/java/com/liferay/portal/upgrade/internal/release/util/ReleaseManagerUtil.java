@@ -43,27 +43,6 @@ public class ReleaseManagerUtil {
 		return "0.0.0";
 	}
 
-	public static List<ComponentDescriptionDTO>
-		getUpgradeStepRegistratorComponentDescriptionDTOs(
-			ServiceComponentRuntime serviceComponentRuntime) {
-
-		List<ComponentDescriptionDTO> componentDescriptionDTOs =
-			new ArrayList<>();
-
-		for (ComponentDescriptionDTO componentDescriptionDTO :
-				serviceComponentRuntime.getComponentDescriptionDTOs()) {
-
-			if (ArrayUtil.contains(
-					componentDescriptionDTO.serviceInterfaces,
-					UpgradeStepRegistrator.class.getName())) {
-
-				componentDescriptionDTOs.add(componentDescriptionDTO);
-			}
-		}
-
-		return componentDescriptionDTOs;
-	}
-
 	public static Set<String> getUpgradableBundleSymbolicNames(
 		Set<String> bundleSymbolicNames,
 		ReleaseLocalService releaseLocalService,
@@ -82,6 +61,29 @@ public class ReleaseManagerUtil {
 		}
 
 		return upgradableBundleSymbolicNames;
+	}
+
+	public static List<ComponentDescriptionDTO>
+		getUpgradeStepRegistratorComponentDescriptionDTOs(
+			ServiceComponentRuntime serviceComponentRuntime) {
+
+		List<ComponentDescriptionDTO> componentDescriptionDTOs =
+			new ArrayList<>();
+
+		for (ComponentDescriptionDTO componentDescriptionDTO :
+				serviceComponentRuntime.getComponentDescriptionDTOs()) {
+
+			if (!ArrayUtil.contains(
+					componentDescriptionDTO.serviceInterfaces,
+					UpgradeStepRegistrator.class.getName())) {
+
+				continue;
+			}
+
+			componentDescriptionDTOs.add(componentDescriptionDTO);
+		}
+
+		return componentDescriptionDTOs;
 	}
 
 	public static boolean isUpgradable(

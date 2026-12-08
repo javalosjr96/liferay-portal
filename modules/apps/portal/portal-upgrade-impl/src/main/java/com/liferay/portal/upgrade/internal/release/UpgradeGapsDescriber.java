@@ -10,7 +10,6 @@ import com.liferay.petra.string.CharPool;
 import com.liferay.petra.string.StringBundler;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.kernel.json.JSONArray;
-import com.liferay.portal.kernel.json.JSONFactoryUtil;
 import com.liferay.portal.kernel.json.JSONObject;
 import com.liferay.portal.kernel.json.JSONUtil;
 import com.liferay.portal.kernel.log.Log;
@@ -28,7 +27,6 @@ import com.liferay.portal.upgrade.registry.UpgradeStepRegistrator;
 import java.net.URL;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Dictionary;
@@ -222,11 +220,11 @@ public class UpgradeGapsDescriber {
 			}
 		}
 		else if (value instanceof String) {
-			values.addAll(
-				Arrays.asList(StringUtil.split((String)value, CharPool.PIPE)));
+			Collections.addAll(
+				values, StringUtil.split((String)value, CharPool.PIPE));
 		}
 		else if (value != null) {
-			values.addAll(Arrays.asList(GetterUtil.getStringValues(value)));
+			Collections.addAll(values, GetterUtil.getStringValues(value));
 		}
 
 		values.remove(StringPool.BLANK);
@@ -268,7 +266,7 @@ public class UpgradeGapsDescriber {
 
 			return jsonObject.put(
 				"registratorClassNames",
-				JSONFactoryUtil.createJSONArray(registratorClassNames));
+				JSONUtil.putAll(registratorClassNames.toArray()));
 		}
 		catch (Exception exception) {
 			if (_log.isWarnEnabled()) {
@@ -353,13 +351,15 @@ public class UpgradeGapsDescriber {
 				for (Element provideElement :
 						serviceElement.elements("provide")) {
 
-					if (Objects.equals(
+					if (!Objects.equals(
 							provideElement.attributeValue("interface"),
 							UpgradeStepRegistrator.class.getName())) {
 
-						registratorClassNames.add(
-							implementationElement.attributeValue("class"));
+						continue;
 					}
+
+					registratorClassNames.add(
+						implementationElement.attributeValue("class"));
 				}
 			}
 		}
@@ -397,28 +397,53 @@ public class UpgradeGapsDescriber {
 
 			String directoryName = path.substring(0, index + 1);
 
-			Enumeration<String> entryPaths = bundle.getEntryPaths(
+			Enumeration<String> entryPathsEnumeration = bundle.getEntryPaths(
 				directoryName);
 
-			if (entryPaths == null) {
+			if (entryPathsEnumeration == null) {
 				continue;
 			}
 
-			while (entryPaths.hasMoreElements()) {
-				String entryPath = entryPaths.nextElement();
+			while (entryPathsEnumeration.hasMoreElements()) {
+				String entryPath = entryPathsEnumeration.nextElement();
 
-				if (!entryPath.endsWith(StringPool.SLASH) &&
-					StringUtil.wildcardMatches(
+				if (entryPath.endsWith(StringPool.SLASH) ||
+					!StringUtil.wildcardMatches(
 						entryPath.substring(directoryName.length()), fileName,
 						CharPool.QUESTION, CharPool.STAR, CharPool.BACK_SLASH,
 						true)) {
 
-					urls.add(bundle.getEntry(entryPath));
+					continue;
 				}
+
+				urls.add(bundle.getEntry(entryPath));
 			}
 		}
 
 		return urls;
+	}
+
+	private JSONArray _getUnsatisfiedReferencesJSONArray(
+		UnsatisfiedReferenceDTO[] unsatisfiedReferenceDTOs) {
+
+		JSONArray jsonArray = JSONUtil.putAll();
+
+		if (unsatisfiedReferenceDTOs == null) {
+			return jsonArray;
+		}
+
+		for (UnsatisfiedReferenceDTO unsatisfiedReferenceDTO :
+				unsatisfiedReferenceDTOs) {
+
+			jsonArray.put(
+				JSONUtil.put(
+					"name", unsatisfiedReferenceDTO.name
+				).put(
+					"target", _getValue(unsatisfiedReferenceDTO.target)
+				));
+		}
+
+		return jsonArray;
 	}
 
 	private JSONArray _getUnsatisfiedRegistratorsJSONArray(
@@ -470,29 +495,6 @@ public class UpgradeGapsDescriber {
 		}
 
 		return _toJSONArray(jsonObjects);
-	}
-
-	private JSONArray _getUnsatisfiedReferencesJSONArray(
-		UnsatisfiedReferenceDTO[] unsatisfiedReferenceDTOs) {
-
-		JSONArray jsonArray = JSONUtil.putAll();
-
-		if (unsatisfiedReferenceDTOs == null) {
-			return jsonArray;
-		}
-
-		for (UnsatisfiedReferenceDTO unsatisfiedReferenceDTO :
-				unsatisfiedReferenceDTOs) {
-
-			jsonArray.put(
-				JSONUtil.put(
-					"name", unsatisfiedReferenceDTO.name
-				).put(
-					"target", _getValue(unsatisfiedReferenceDTO.target)
-				));
-		}
-
-		return jsonArray;
 	}
 
 	private Object _getValue(Object value) {

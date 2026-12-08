@@ -132,15 +132,16 @@ public class UpgradeDescriber {
 				"ordered: 'position' is the execution order after pre and ",
 				"post steps are flattened. 'customChange' means the step's ",
 				"effect is unknown, not that it changes nothing; 'noop' means ",
-				"it changes nothing. 'gaps' lists the registrators and bundles ",
-				"whose upgrades cannot be described: 'blacklistedRegistrators' ",
-				"are disabled now, which does not mean their upgrades never ",
-				"ran, and a gaps list that is null ",
+				"it changes nothing. 'gaps' lists the registrators and ",
+				"bundles whose upgrades cannot be described: ",
+				"'blacklistedRegistrators' are disabled now, which does not ",
+				"mean their upgrades never ran, and a gaps list that is null ",
 				"could not be computed (see the log). 'unclaimedReleases' is ",
 				"advisory. null means not computed in this mode or not ",
-				"applicable; [] means none. A module that cannot be described has only ",
-				"'bundleSymbolicName' and 'error'. All SQL is Liferay's ",
-				"generic SQL; 'types' maps its column types to each database.")
+				"applicable; [] means none. A module that cannot be described ",
+				"has only 'bundleSymbolicName' and 'error'. All SQL is ",
+				"Liferay's  generic SQL; 'types' maps its column types to ",
+				"each database.")
 		).put(
 			"formatVersion", 1
 		).put(
