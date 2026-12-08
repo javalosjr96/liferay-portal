@@ -270,8 +270,7 @@ public class UpgradeTableBuilder {
 		sb.append(";\n\n");
 		sb.append("import com.liferay.portal.kernel.upgrade.");
 		sb.append("BaseDescribableUpgradeProcess;\n");
-		sb.append(
-			"import com.liferay.portal.kernel.upgrade.UpgradeProcess;\n");
+		sb.append("import com.liferay.portal.kernel.upgrade.UpgradeProcess;\n");
 		sb.append("import com.liferay.portal.kernel.util.HashMapBuilder;\n\n");
 		sb.append("import java.util.Collections;\n\n");
 		sb.append("/**\n");
