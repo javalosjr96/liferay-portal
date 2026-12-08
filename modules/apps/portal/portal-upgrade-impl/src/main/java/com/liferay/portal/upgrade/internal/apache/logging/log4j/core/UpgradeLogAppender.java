@@ -13,6 +13,7 @@ import com.liferay.portal.kernel.log.LogFactoryUtil;
 import com.liferay.portal.kernel.upgrade.UpgradeProcess;
 import com.liferay.portal.kernel.upgrade.data.cleanup.DataCleanupPreupgradeProcess;
 import com.liferay.portal.kernel.upgrade.data.cleanup.util.OrphanReferencesDataCleanupUtil;
+import com.liferay.portal.kernel.upgrade.util.UpgradeProcessUtil;
 import com.liferay.portal.kernel.util.PortalClassLoaderUtil;
 import com.liferay.portal.kernel.util.PropsValues;
 import com.liferay.portal.upgrade.internal.recorder.UpgradeRecorder;
@@ -131,7 +132,8 @@ public class UpgradeLogAppender implements Appender {
 		_upgradeRecorder.start();
 
 		if (PropsValues.UPGRADE_REPORT_ENABLED &&
-			!StartupHelperUtil.isDBNew()) {
+			!StartupHelperUtil.isDBNew() &&
+			!UpgradeProcessUtil.isDescribe()) {
 
 			_upgradeReport = new UpgradeReport();
 		}
@@ -145,7 +147,8 @@ public class UpgradeLogAppender implements Appender {
 			_upgradeRecorder.stop();
 
 			if (PropsValues.UPGRADE_REPORT_ENABLED &&
-				!StartupHelperUtil.isDBNew()) {
+				!StartupHelperUtil.isDBNew() &&
+				!UpgradeProcessUtil.isDescribe()) {
 
 				_upgradeReport.generateReport(_upgradeRecorder);
 
