@@ -90,7 +90,8 @@ public class ConfigurationUpgradeStepFactoryImpl
 
 						if (fileName != null) {
 							dictionary.put(
-								FileInstallConstants.FELIX_FILE_INSTALL_FILENAME,
+								FileInstallConstants.
+									FELIX_FILE_INSTALL_FILENAME,
 								StringUtil.replace(fileName, oldPid, newPid));
 						}
 
