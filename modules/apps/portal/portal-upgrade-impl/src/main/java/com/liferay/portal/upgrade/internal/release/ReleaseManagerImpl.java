@@ -542,6 +542,12 @@ public class ReleaseManagerImpl implements ReleaseManager {
 			if ((release == null) ||
 				StringUtil.equals("0.0.0", release.getSchemaVersion())) {
 
+				if (UpgradeProcessUtil.isDescribe()) {
+					return _releasePublisher.publishUnsavedRelease(
+						bundleSymbolicName, true,
+						schemaCreator.getSchemaVersion());
+				}
+
 				try {
 					schemaCreator.create();
 

@@ -39,6 +39,10 @@ import org.osgi.service.component.annotations.Reference;
 @Component(service = ReleasePublisher.class)
 public class ReleasePublisher {
 
+	public Release fetchUnsavedRelease(String bundleSymbolicName) {
+		return _unsavedReleases.get(bundleSymbolicName);
+	}
+
 	public void publish(Release release, boolean initialRelease) {
 		Dictionary<String, Object> properties = new Hashtable<>();
 
@@ -96,6 +100,23 @@ public class ReleasePublisher {
 
 				return existingServiceRegistration;
 			});
+	}
+
+	public Release publishUnsavedRelease(
+		String bundleSymbolicName, boolean initialRelease,
+		String schemaVersion) {
+
+		Release release = _releaseLocalService.createRelease(0);
+
+		release.setServletContextName(bundleSymbolicName);
+		release.setSchemaVersion(schemaVersion);
+		release.setState(ReleaseConstants.STATE_GOOD);
+
+		publish(release, initialRelease);
+
+		_unsavedReleases.put(bundleSymbolicName, release);
+
+		return release;
 	}
 
 	public void unpublish(Release release) {
@@ -157,5 +178,7 @@ public class ReleasePublisher {
 	private final Map<String, ServiceRegistration<Release>>
 		_serviceConfiguratorRegistrations = new ConcurrentHashMap<>();
 	private ServiceRegistration<?> _serviceRegistration;
+	private final Map<String, Release> _unsavedReleases =
+		new ConcurrentHashMap<>();
 
 }
