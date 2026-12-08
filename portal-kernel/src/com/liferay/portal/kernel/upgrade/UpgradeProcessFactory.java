@@ -30,18 +30,26 @@ public class UpgradeProcessFactory {
 		List<Map<String, Object>> operations = new ArrayList<>();
 
 		for (String columnDefinition : columnDefinitions) {
+			Map<String, Object> operation = HashMapBuilder.<String, Object>put(
+				"columnName", columnDefinition
+			).put(
+				"op", "addColumn"
+			).put(
+				"tableName", tableName
+			).build();
+
+			operation.put("columnType", null);
+
 			int index = columnDefinition.indexOf(StringPool.SPACE);
 
-			operations.add(
-				HashMapBuilder.<String, Object>put(
-					"columnName", columnDefinition.substring(0, index)
-				).put(
-					"columnType", columnDefinition.substring(index + 1)
-				).put(
-					"op", "addColumn"
-				).put(
-					"tableName", tableName
-				).build());
+			if (index != -1) {
+				operation.put(
+					"columnName", columnDefinition.substring(0, index));
+				operation.put(
+					"columnType", columnDefinition.substring(index + 1));
+			}
+
+			operations.add(operation);
 		}
 
 		return new DescribableUpgradeProcess(
