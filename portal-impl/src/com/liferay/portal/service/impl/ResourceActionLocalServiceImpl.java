@@ -32,6 +32,7 @@ import com.liferay.portal.kernel.service.ResourcePermissionLocalService;
 import com.liferay.portal.kernel.service.persistence.ResourcePermissionPersistence;
 import com.liferay.portal.kernel.transaction.Propagation;
 import com.liferay.portal.kernel.transaction.Transactional;
+import com.liferay.portal.kernel.upgrade.util.UpgradeProcessUtil;
 import com.liferay.portal.kernel.util.PropsValues;
 import com.liferay.portal.kernel.util.ProxyFactory;
 import com.liferay.portal.security.permission.PermissionCacheUtil;
@@ -42,6 +43,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -56,8 +58,7 @@ public class ResourceActionLocalServiceImpl
 	public ResourceAction addResourceAction(
 		String name, String actionId, long bitwiseValue) {
 
-		ResourceAction resourceAction = resourceActionPersistence.fetchByN_A(
-			name, actionId);
+		ResourceAction resourceAction = _fetchByN_A(name, actionId);
 
 		if (resourceAction == null) {
 			long resourceActionId = counterLocalService.increment(
@@ -69,7 +70,7 @@ public class ResourceActionLocalServiceImpl
 			resourceAction.setActionId(actionId);
 			resourceAction.setBitwiseValue(bitwiseValue);
 
-			resourceAction = resourceActionPersistence.update(resourceAction);
+			resourceAction = _updateResourceAction(resourceAction);
 		}
 
 		_resourceActions.put(encodeKey(name, actionId), resourceAction);
@@ -186,8 +187,7 @@ public class ResourceActionLocalServiceImpl
 					resourceAction.setActionId(actionId);
 					resourceAction.setBitwiseValue(bitwiseValue);
 
-					resourceAction = resourceActionPersistence.update(
-						resourceAction);
+					resourceAction = _updateResourceAction(resourceAction);
 
 					_resourceActions.put(key, resourceAction);
 				}
@@ -332,8 +332,7 @@ public class ResourceActionLocalServiceImpl
 			encodeKey(name, actionId));
 
 		if (resourceAction == null) {
-			resourceAction = resourceActionPersistence.fetchByN_A(
-				name, actionId);
+			resourceAction = _fetchByN_A(name, actionId);
 
 			if (resourceAction == null) {
 				_resourceActions.put(encodeKey(name, actionId), _NULL_HOLDER);
@@ -370,7 +369,30 @@ public class ResourceActionLocalServiceImpl
 
 	@Override
 	public List<ResourceAction> getResourceActions(String name) {
-		return resourceActionPersistence.findByName(name);
+		List<ResourceAction> resourceActions =
+			resourceActionPersistence.findByName(name);
+
+		if (!UpgradeProcessUtil.isDescribe()) {
+			return resourceActions;
+		}
+
+		resourceActions = new ArrayList<>(resourceActions);
+
+		for (Map.Entry<String, ResourceAction> entry :
+				_describeResourceActions.entrySet()) {
+
+			ResourceAction resourceAction = entry.getValue();
+
+			if (name.equals(resourceAction.getName()) &&
+				Objects.equals(
+					entry.getKey(),
+					encodeKey(name, resourceAction.getActionId()))) {
+
+				resourceActions.add(resourceAction);
+			}
+		}
+
+		return resourceActions;
 	}
 
 	@Override
@@ -404,11 +426,39 @@ public class ResourceActionLocalServiceImpl
 			StringBundler.concat(name, StringPool.POUND, actionId));
 	}
 
+	private ResourceAction _fetchByN_A(String name, String actionId) {
+		ResourceAction resourceAction = resourceActionPersistence.fetchByN_A(
+			name, actionId);
+
+		if ((resourceAction != null) || !UpgradeProcessUtil.isDescribe()) {
+			return resourceAction;
+		}
+
+		return _describeResourceActions.get(encodeKey(name, actionId));
+	}
+
+	private ResourceAction _updateResourceAction(
+		ResourceAction resourceAction) {
+
+		if (!UpgradeProcessUtil.isDescribe()) {
+			return resourceActionPersistence.update(resourceAction);
+		}
+
+		_describeResourceActions.put(
+			encodeKey(resourceAction.getName(), resourceAction.getActionId()),
+			resourceAction);
+
+		return resourceAction;
+	}
+
 	private static final ResourceAction _NULL_HOLDER =
 		ProxyFactory.newDummyInstance(ResourceAction.class);
 
 	private static final Log _log = LogFactoryUtil.getLog(
 		ResourceActionLocalServiceImpl.class);
+
+	private static final Map<String, ResourceAction> _describeResourceActions =
+		new ConcurrentHashMap<>();
 
 	private static final Map<String, ResourceAction> _resourceActions =
 		new ConcurrentHashMap<>();
