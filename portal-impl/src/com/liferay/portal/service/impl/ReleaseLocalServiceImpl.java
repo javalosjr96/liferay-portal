@@ -201,8 +201,7 @@ public class ReleaseLocalServiceImpl extends ReleaseLocalServiceBaseImpl {
 
 	private List<Release> _getDescribeReleases(String servletContextName) {
 		try (Connection connection = DataAccess.getConnection()) {
-			List<Object[]> tableColumns = _getDescribeTableColumns(
-				connection);
+			List<Object[]> tableColumns = _getDescribeTableColumns(connection);
 
 			if (tableColumns.isEmpty()) {
 				return new ArrayList<>();
