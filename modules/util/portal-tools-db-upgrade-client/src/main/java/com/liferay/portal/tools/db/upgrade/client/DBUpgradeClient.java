@@ -139,7 +139,7 @@ public class DBUpgradeClient {
 
 			if (describe && shell) {
 				System.err.println(
-					"The describe and shell options cannot be used together.");
+					"The describe and shell options cannot be used together");
 
 				_printHelpAndExit(_LIFERAY_COMMON_EXIT_CODE_HELP, options);
 			}
