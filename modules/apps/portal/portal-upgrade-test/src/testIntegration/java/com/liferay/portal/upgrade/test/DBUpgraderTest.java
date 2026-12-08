@@ -21,6 +21,7 @@ import com.liferay.portal.kernel.model.ReleaseConstants;
 import com.liferay.portal.kernel.test.ReflectionTestUtil;
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.util.PropsValuesTestUtil;
+import com.liferay.portal.kernel.upgrade.util.UpgradeProcessUtil;
 import com.liferay.portal.kernel.util.LoggingTimer;
 import com.liferay.portal.kernel.util.PropsKeys;
 import com.liferay.portal.kernel.util.PropsUtil;
@@ -242,6 +243,25 @@ public class DBUpgraderTest {
 			List<LogEntry> logEntries = logCapture.getLogEntries();
 
 			Assert.assertEquals(logEntries.toString(), 0, logEntries.size());
+		}
+	}
+
+	@Test
+	public void testIsUpgradeDatabaseAutoRunEnabled() {
+		boolean upgradeClient = UpgradeProcessUtil.isUpgradeClient();
+
+		try {
+			UpgradeProcessUtil.setUpgradeClient(true);
+
+			Assert.assertTrue(DBUpgrader.isUpgradeDatabaseAutoRunEnabled());
+
+			UpgradeProcessUtil.setDescribe(true);
+
+			Assert.assertFalse(DBUpgrader.isUpgradeDatabaseAutoRunEnabled());
+		}
+		finally {
+			UpgradeProcessUtil.setDescribe(false);
+			UpgradeProcessUtil.setUpgradeClient(upgradeClient);
 		}
 	}
 
