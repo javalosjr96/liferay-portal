@@ -24,6 +24,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -161,6 +162,14 @@ public class DBUpgradeClientTest {
 		Assert.assertTrue(jvmOpts.contains("-Duser.timezone=GMT"));
 		Assert.assertTrue(jvmOpts.contains("-Xmx4096m"));
 		Assert.assertEquals(jvmOpts.toString(), 5, jvmOpts.size());
+	}
+
+	@Test
+	public void testDescribeWithShell() throws Exception {
+		_testHelp(
+			Arrays.asList("--describe", "--shell"),
+			"The describe and shell options cannot be used together", 2,
+			Collections.emptyList(), "Usage: db_upgrade_client [parameters]");
 	}
 
 	@Test
@@ -384,6 +393,44 @@ public class DBUpgradeClientTest {
 			StringPool.BLANK, properties.getProperty("jdbc.default.username"));
 		Assert.assertEquals(
 			StringPool.BLANK, properties.getProperty("jdbc.default.password"));
+	}
+
+	@Test
+	public void testVerifyPortalUpgradeExtPropertiesDatabaseWithDescribe()
+		throws Exception {
+
+		_createPortalUpgradeExtPropertiesFile(false);
+
+		String[] answers = {
+			"postgresql", StringPool.BLANK, StringPool.BLANK, StringPool.BLANK,
+			StringPool.BLANK, StringPool.BLANK
+		};
+
+		_dbUpgradeClient = _createDBUpgradeClient(answers);
+
+		ReflectionTestUtil.setFieldValue(_dbUpgradeClient, "_describe", true);
+		ReflectionTestUtil.setFieldValue(
+			_dbUpgradeClient, "_appServer", _appServer);
+
+		try {
+			ReflectionTestUtil.invoke(
+				_dbUpgradeClient, "_verifyPortalUpgradeExtPropertiesDatabase",
+				new Class<?>[0]);
+
+			Assert.fail();
+		}
+		catch (Exception exception) {
+			Assert.assertEquals(
+				"Unable to describe the upgrade because a required property " +
+					"is not set",
+				exception.getMessage());
+		}
+
+		Properties properties = ReflectionTestUtil.getFieldValue(
+			_dbUpgradeClient, "_portalUpgradeExtProperties");
+
+		Assert.assertNull(
+			properties.getProperty("jdbc.default.driverClassName"));
 	}
 
 	@Test
