@@ -265,10 +265,9 @@ public class MBThreadServiceTest {
 		List<MBThread> threads = MBThreadServiceUtil.getThreads(
 			_group.getGroupId(), _category.getCategoryId(), queryDefinition);
 
-		Assert.assertEquals(threads.toString(), 2, threads.size());
-
 		Assert.assertTrue(threads.contains(draftMessage.getThread()));
 		Assert.assertTrue(threads.contains(approvedMessage.getThread()));
+		Assert.assertEquals(threads.toString(), 2, threads.size());
 	}
 
 	@Test
@@ -293,9 +292,9 @@ public class MBThreadServiceTest {
 		List<MBThread> threads = MBThreadServiceUtil.getThreads(
 			_group.getGroupId(), _category.getCategoryId(), queryDefinition);
 
-		Assert.assertEquals(threads.toString(), 1, threads.size());
-
 		Assert.assertEquals(approvedMessage.getThread(), threads.get(0));
+
+		Assert.assertEquals(threads.toString(), 1, threads.size());
 	}
 
 	@Test
@@ -323,8 +322,9 @@ public class MBThreadServiceTest {
 				_group.getGroupId(), _category.getCategoryId(),
 				queryDefinition);
 
-			Assert.assertEquals(threads.toString(), 1, threads.size());
 			Assert.assertEquals(draftMessage.getThread(), threads.get(0));
+
+			Assert.assertEquals(threads.toString(), 1, threads.size());
 		}
 	}
 
@@ -379,9 +379,9 @@ public class MBThreadServiceTest {
 		List<MBThread> threads = MBThreadServiceUtil.getThreads(
 			_group.getGroupId(), _category.getCategoryId(), queryDefinition);
 
-		Assert.assertEquals(threads.toString(), 1, threads.size());
-
 		Assert.assertEquals(draftMessage.getThread(), threads.get(0));
+
+		Assert.assertEquals(threads.toString(), 1, threads.size());
 	}
 
 	private MBCategory _category;

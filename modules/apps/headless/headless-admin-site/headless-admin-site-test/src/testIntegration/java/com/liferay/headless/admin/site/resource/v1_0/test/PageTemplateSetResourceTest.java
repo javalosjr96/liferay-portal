@@ -39,7 +39,6 @@ import com.liferay.portal.kernel.service.GroupLocalService;
 import com.liferay.portal.kernel.service.ResourcePermissionLocalService;
 import com.liferay.portal.kernel.service.UserLocalService;
 import com.liferay.portal.kernel.test.TestInfo;
-import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.rule.DeleteAfterTestRun;
 import com.liferay.portal.kernel.test.util.FeatureFlagTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
@@ -58,7 +57,6 @@ import com.liferay.portal.test.log.LogCapture;
 import com.liferay.portal.test.log.LoggerTestUtil;
 import com.liferay.portal.test.rule.FeatureFlag;
 import com.liferay.portal.test.rule.Inject;
-import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
 import com.liferay.portal.test.rule.PermissionCheckerMethodTestRule;
 
 import java.util.Arrays;
@@ -88,10 +86,9 @@ public class PageTemplateSetResourceTest
 
 	@ClassRule
 	@Rule
-	public static final AggregateTestRule aggregateTestRule =
-		new AggregateTestRule(
-			new LiferayIntegrationTestRule(),
-			PermissionCheckerMethodTestRule.INSTANCE);
+	public static final PermissionCheckerMethodTestRule
+		permissionCheckerMethodTestRule =
+			PermissionCheckerMethodTestRule.INSTANCE;
 
 	@Before
 	@Override
@@ -415,13 +412,13 @@ public class PageTemplateSetResourceTest
 
 		List<Permission> permissions = (List<Permission>)page.getItems();
 
-		Assert.assertEquals(permissions.toString(), 1, permissions.size());
-
 		Permission permission = permissions.get(0);
 
 		Assert.assertArrayEquals(
 			new String[] {"VIEW"}, permission.getActionIds());
 		Assert.assertEquals(role.getName(), permission.getRoleName());
+
+		Assert.assertEquals(permissions.toString(), 1, permissions.size());
 
 		_testPutDesignLibraryPageTemplateSetPermissionsPageWithSiteExternalReferenceCodeProblemException(
 			role);
@@ -941,14 +938,14 @@ public class PageTemplateSetResourceTest
 
 			FailedItem[] failedItems = completedImportTask.getFailedItems();
 
-			Assert.assertEquals(
-				Arrays.toString(failedItems), 1, failedItems.length);
-
 			FailedItem failedItem = failedItems[0];
 
 			Assert.assertEquals(
 				"A name is required for the page template set",
 				failedItem.getMessage());
+
+			Assert.assertEquals(
+				Arrays.toString(failedItems), 1, failedItems.length);
 		}
 
 		Assert.assertNotNull(

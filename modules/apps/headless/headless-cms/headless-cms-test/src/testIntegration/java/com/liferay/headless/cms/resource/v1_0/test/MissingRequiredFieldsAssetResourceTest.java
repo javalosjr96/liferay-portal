@@ -42,9 +42,7 @@ import com.liferay.portal.kernel.service.RoleLocalService;
 import com.liferay.portal.kernel.service.ServiceContext;
 import com.liferay.portal.kernel.service.UserGroupRoleLocalService;
 import com.liferay.portal.kernel.service.UserLocalService;
-import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.rule.DeleteAfterTestRun;
-import com.liferay.portal.kernel.test.rule.SynchronousDestinationTestRule;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
@@ -59,7 +57,6 @@ import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.kernel.workflow.WorkflowConstants;
 import com.liferay.portal.test.rule.FeatureFlag;
 import com.liferay.portal.test.rule.Inject;
-import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
 import com.liferay.portal.test.rule.PermissionCheckerMethodTestRule;
 import com.liferay.portal.vulcan.util.LocalizedMapUtil;
 
@@ -86,11 +83,9 @@ public class MissingRequiredFieldsAssetResourceTest
 
 	@ClassRule
 	@Rule
-	public static final AggregateTestRule aggregateTestRule =
-		new AggregateTestRule(
-			new LiferayIntegrationTestRule(),
-			PermissionCheckerMethodTestRule.INSTANCE,
-			SynchronousDestinationTestRule.INSTANCE);
+	public static final PermissionCheckerMethodTestRule
+		permissionCheckerMethodTestRule =
+			PermissionCheckerMethodTestRule.INSTANCE;
 
 	@Override
 	@Test
@@ -396,10 +391,6 @@ public class MissingRequiredFieldsAssetResourceTest
 			(List<MissingRequiredFieldsAsset>)
 				missingRequiredFieldsAssetsPage.getItems();
 
-		Assert.assertEquals(
-			missingRequiredFieldsAssets.toString(), 2,
-			missingRequiredFieldsAssets.size());
-
 		MissingRequiredFieldsAsset firstMissingRequiredFieldsAsset =
 			missingRequiredFieldsAssets.get(0);
 
@@ -411,6 +402,10 @@ public class MissingRequiredFieldsAssetResourceTest
 
 		Assert.assertEquals(
 			expectedSecondTitle, secondMissingRequiredFieldsAsset.getTitle());
+
+		Assert.assertEquals(
+			missingRequiredFieldsAssets.toString(), 2,
+			missingRequiredFieldsAssets.size());
 	}
 
 	private void _assertTotalCount(
@@ -585,10 +580,6 @@ public class MissingRequiredFieldsAssetResourceTest
 			(List<MissingRequiredFieldsAsset>)
 				missingRequiredFieldsAssetsPage.getItems();
 
-		Assert.assertEquals(
-			missingRequiredFieldsAssets.toString(), 1,
-			missingRequiredFieldsAssets.size());
-
 		MissingRequiredFieldsAsset missingRequiredFieldsAsset =
 			missingRequiredFieldsAssets.get(0);
 
@@ -599,6 +590,10 @@ public class MissingRequiredFieldsAssetResourceTest
 			objectDefinition.getExternalReferenceCode(),
 			missingRequiredFieldsAsset.
 				getObjectDefinitionExternalReferenceCode());
+
+		Assert.assertEquals(
+			missingRequiredFieldsAssets.toString(), 1,
+			missingRequiredFieldsAssets.size());
 	}
 
 	private void _testGetMissingRequiredFieldsAssetsPageWithFreeTier()
@@ -643,14 +638,14 @@ public class MissingRequiredFieldsAssetResourceTest
 			(List<MissingRequiredFieldsAsset>)
 				missingRequiredFieldsAssetsPage.getItems();
 
-		Assert.assertEquals(
-			missingRequiredFieldsAssets.toString(), 1,
-			missingRequiredFieldsAssets.size());
-
 		MissingRequiredFieldsAsset missingRequiredFieldsAsset =
 			missingRequiredFieldsAssets.get(0);
 
 		Assert.assertEquals(title, missingRequiredFieldsAsset.getTitle());
+
+		Assert.assertEquals(
+			missingRequiredFieldsAssets.toString(), 1,
+			missingRequiredFieldsAssets.size());
 	}
 
 	private void _testGetMissingRequiredFieldsAssetsPageWithStatuses()

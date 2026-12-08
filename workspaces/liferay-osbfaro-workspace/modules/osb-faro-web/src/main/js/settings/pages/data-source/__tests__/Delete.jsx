@@ -2,13 +2,18 @@ import * as API from 'shared/api';
 import * as data from 'test/data';
 import mockStore from 'test/mock-store';
 import React from 'react';
+import {addAlert} from 'shared/util/alerts';
 import {cleanup, render} from '@testing-library/react';
 import {DataSource} from 'shared/util/records';
 import {Delete as DataSourceDelete} from '../Delete';
 import {fromJS} from 'immutable';
-import {MemoryRouter, Route, Routes as RouterRoutes} from 'react-router-dom';
 import {MockedProvider} from '@apollo/client/testing';
 import {Provider} from 'react-redux';
+import {mockPageConfig, WorkspacePage} from 'test/mock-page-context';
+
+jest.mock('shared/util/alerts', () => ({
+	addAlert: jest.fn()
+}));
 
 const defaultProps = {
 	addAlert: jest.fn(),
@@ -19,7 +24,6 @@ const defaultProps = {
 		4: 20
 	},
 	groupId: '23',
-	history: {push: jest.fn()},
 	id: '26'
 };
 
@@ -39,18 +43,9 @@ const Wrapper = ({children}) => (
 			})
 		)}
 	>
-		<MemoryRouter
-			initialEntries={['/workspace/23/settings/data-source/26/delete']}
-		>
-			<RouterRoutes>
-				<Route
-					element={
-						<MockedProvider addTypename={false}>{children}</MockedProvider>
-					}
-					path='/workspace/:groupId/settings/data-source/:id/delete/*'
-				/>
-			</RouterRoutes>
-		</MemoryRouter>
+		<WorkspacePage params={{id: '26'}}>
+			<MockedProvider addTypename={false}>{children}</MockedProvider>
+		</WorkspacePage>
 	</Provider>
 );
 
@@ -69,7 +64,7 @@ describe('DataSourceDelete', () => {
 	it('should render', async () => {
 		const {container} = render(
 			<Wrapper>
-				<DataSourceDelete {...defaultProps} />
+				<DataSourceDelete {...defaultProps} pageConfig={mockPageConfig()} />
 			</Wrapper>
 		);
 
@@ -78,4 +73,29 @@ describe('DataSourceDelete', () => {
 
 		expect(container).toMatchSnapshot();
 	});
+
+	it.each`
+		ldpEnabled | message
+		${false}   | ${/^liferay1 is currently being removed from analytics cloud\.$/i}
+		${true}    | ${/^liferay1 is currently being removed from liferay data platform\.$/i}
+	`(
+		'names the product in the removal alert when ldpEnabled is $ldpEnabled',
+		async ({ldpEnabled, message}) => {
+			addAlert.mockClear();
+
+			const deleteComponent = new DataSourceDelete({
+				...defaultProps,
+				deleteDataSource: jest.fn(() => Promise.resolve()),
+				pageConfig: mockPageConfig({ldpEnabled})
+			});
+
+			await deleteComponent.deleteDataSource();
+
+			expect(addAlert).toHaveBeenCalledWith(
+				expect.objectContaining({
+					message: expect.stringMatching(message)
+				})
+			);
+		}
+	);
 });

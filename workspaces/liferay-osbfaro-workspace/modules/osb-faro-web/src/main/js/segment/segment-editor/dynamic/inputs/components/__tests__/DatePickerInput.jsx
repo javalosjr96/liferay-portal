@@ -8,17 +8,6 @@ import {MockedProvider} from '@apollo/client/testing';
 import {mockPreferenceReq} from 'test/graphql-data';
 import {Provider} from 'react-redux';
 
-jest.mock('react-router-dom', () => ({
-	...jest.requireActual('react-router-dom'),
-	useParams: () => ({
-		channelId: '456',
-		groupId: '2000',
-		query: {
-			rangeKey: '30'
-		}
-	})
-}));
-
 jest.mock('shared/hooks/useTimeZone', () => ({
 	useTimeZone: () => ({
 		timeZoneId: 'UTC'
@@ -59,6 +48,6 @@ describe('DatePickerInput', () => {
 			</WrapperComponent>
 		);
 
-		expect(getByTestId('date-range-input')).toBeTruthy();
+		expect(getByTestId('date-range-input')).toBeInTheDocument();
 	});
 });

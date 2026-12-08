@@ -5,10 +5,10 @@
 
 import {
 	UnifiedSidebar,
-	UnifiedSidebarSiteSelector,
 	useUnifiedSidebarExpandedKeys,
 	useUnifiedSidebarFilter,
 	useUnifiedSidebarItems,
+	useUnifiedSidebarPageVisibility,
 } from 'frontend-js-components-web';
 import React, {useCallback, useState} from 'react';
 
@@ -17,7 +17,6 @@ import ProductMenuSidebarNavigation, {
 } from './ProductMenuSidebarNavigation';
 import ProductMenuSidebarPageTree from './ProductMenuSidebarPageTree';
 import {ProductMenuSidebarStagingProps} from './ProductMenuSidebarStaging';
-import {useProductMenuSidebarVisibility} from './useProductMenuSidebarVisibility';
 
 interface Props {
 	canonicalName: string;
@@ -34,8 +33,6 @@ interface Props {
 	};
 	selectedPortletId: string;
 	sidebarStateSessionKey: string;
-	siteItemSelectedEventName: string;
-	siteItemSelectorURL: string;
 	staging?: ProductMenuSidebarStagingProps;
 	visible: boolean;
 }
@@ -51,15 +48,17 @@ function ProductMenuSidebar({
 	pageTree,
 	selectedPortletId,
 	sidebarStateSessionKey,
-	siteItemSelectedEventName,
-	siteItemSelectorURL,
 	staging,
 	visible: initialVisible,
 }: Props) {
-	const {overlay, updateVisible, visible} = useProductMenuSidebarVisibility(
+	const {overlay, updateVisible, visible} = useUnifiedSidebarPageVisibility({
+		bodyClassName: 'open product-menu-open',
 		initialVisible,
-		sidebarStateSessionKey
-	);
+		readyEventName: 'productMenuSidebarReady',
+		sessionKey: sidebarStateSessionKey,
+		stateChangedEventName: 'productMenuSidebarStateChanged',
+		stateRequestedEventName: 'productMenuSidebarStateRequested',
+	});
 
 	const {
 		items: navigationItems,
@@ -135,14 +134,6 @@ function ProductMenuSidebar({
 			backdropContainerProps={{className: 'cadmin'}}
 			canonicalName={canonicalName}
 			categoryImageUrl={imageURL}
-			headerActions={
-				showPageTree ? undefined : (
-					<UnifiedSidebarSiteSelector
-						eventName={siteItemSelectedEventName}
-						url={siteItemSelectorURL}
-					/>
-				)
-			}
 			label={showPageTree ? Liferay.Language.get('page-tree') : label}
 			navigationId="com_liferay_product_navigation_product_menu_web_sidebar"
 			onBack={

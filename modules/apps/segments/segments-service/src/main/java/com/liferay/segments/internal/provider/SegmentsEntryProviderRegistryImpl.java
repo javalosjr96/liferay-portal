@@ -5,6 +5,7 @@
 
 package com.liferay.segments.internal.provider;
 
+import com.liferay.osgi.service.tracker.collections.ActivationScope;
 import com.liferay.osgi.service.tracker.collections.list.ServiceTrackerList;
 import com.liferay.osgi.service.tracker.collections.list.ServiceTrackerListFactory;
 import com.liferay.osgi.service.tracker.collections.map.PropertyServiceReferenceComparator;
@@ -153,20 +154,21 @@ public class SegmentsEntryProviderRegistryImpl
 
 	@Activate
 	protected void activate(BundleContext bundleContext) {
-		_serviceTrackerList = ServiceTrackerListFactory.open(
-			bundleContext, SegmentsEntryProvider.class,
-			Collections.reverseOrder(
-				new PropertyServiceReferenceComparator<>(
-					"segments.entry.provider.order")));
-		_serviceTrackerMap = ServiceTrackerMapFactory.openSingleValueMap(
-			bundleContext, SegmentsEntryProvider.class,
-			"segments.entry.provider.source");
+		_serviceTrackerList = _activationScope.add(
+			ServiceTrackerListFactory.open(
+				bundleContext, SegmentsEntryProvider.class,
+				Collections.reverseOrder(
+					new PropertyServiceReferenceComparator<>(
+						"segments.entry.provider.order"))));
+		_serviceTrackerMap = _activationScope.add(
+			ServiceTrackerMapFactory.openSingleValueMap(
+				bundleContext, SegmentsEntryProvider.class,
+				"segments.entry.provider.source"));
 	}
 
 	@Deactivate
 	protected void deactivate() {
-		_serviceTrackerList.close();
-		_serviceTrackerMap.close();
+		_activationScope.close();
 	}
 
 	private String _generateCacheKey(long classPK, Context context) {
@@ -174,16 +176,20 @@ public class SegmentsEntryProviderRegistryImpl
 			return String.valueOf(classPK);
 		}
 
+		String audiencesCookie = null;
 		String jSessionId = null;
 
 		String[] cookies = (String[])context.get(Context.COOKIES);
 
 		if (cookies != null) {
 			for (String cookie : cookies) {
-				if (StringUtil.startsWith(cookie, "JSESSIONID")) {
-					jSessionId = cookie;
+				if (StringUtil.startsWith(
+						cookie, "com.liferay.frontend.js.audiences=")) {
 
-					break;
+					audiencesCookie = cookie;
+				}
+				else if (StringUtil.startsWith(cookie, "JSESSIONID")) {
+					jSessionId = cookie;
 				}
 			}
 		}
@@ -200,7 +206,7 @@ public class SegmentsEntryProviderRegistryImpl
 
 		return String.valueOf(
 			Objects.hash(
-				classPK,
+				classPK, GetterUtil.get(audiencesCookie, StringPool.BLANK),
 				GetterUtil.get(context.get(Context.BROWSER), StringPool.BLANK),
 				GetterUtil.get(context.get(Context.HOSTNAME), StringPool.BLANK),
 				GetterUtil.get(
@@ -216,6 +222,8 @@ public class SegmentsEntryProviderRegistryImpl
 
 	private static final Log _log = LogFactoryUtil.getLog(
 		SegmentsEntryProviderRegistryImpl.class);
+
+	private final ActivationScope _activationScope = new ActivationScope();
 
 	@Reference
 	private SegmentsEntryLocalService _segmentsEntryLocalService;

@@ -7,6 +7,7 @@ import React, {useEffect, useRef, useState} from 'react';
 import SelectChannelsModal from 'shared/components/modals/SelectChannelsModal';
 import TextTruncate from 'shared/components/TextTruncate';
 import URLConstants from 'shared/util/url-constants';
+import {addAlert} from 'shared/util/alerts';
 import {Alert} from 'shared/types';
 import {Card} from 'shared/components/revamping/Card';
 import {ClayRadio, ClayRadioGroup, ClayToggle} from '@clayui/form';
@@ -14,13 +15,12 @@ import {createOrderIOMap, NAME} from 'shared/util/pagination';
 import {DataSourceStatuses, Sizes} from 'shared/util/constants';
 import {fetchChannelDatasources} from 'shared/api/data-source';
 import {getChannelsAutoSelectFilter} from 'shared/util/data-sources';
-import {Link, useParams} from 'react-router-dom';
-import {Routes, toRoute} from 'shared/util/router';
 import {Text} from '@clayui/core';
-import {useCurrentUser} from 'shared/hooks/useCurrentUser';
 import {useModal} from '@clayui/modal';
 import {useQueryPagination} from 'shared/hooks/useQueryPagination';
 import {useRequest} from 'shared/hooks/useRequest';
+import {usePageConfig} from 'shared/context/pageConfig';
+import {setUriQueryValues} from 'shared/util/url';
 
 interface IChannel {
 	channelId: string;
@@ -28,7 +28,6 @@ interface IChannel {
 }
 
 interface IAssignedPropertiesTableProps {
-	addAlert: (alert: {alertType: string; message: string}) => void;
 	customColumns?: any[];
 	dataSource: any;
 	handleUpdateDataSource: (...args: any[]) => void;
@@ -37,19 +36,17 @@ interface IAssignedPropertiesTableProps {
 }
 
 const AssignedPropertiesTable = ({
-	addAlert,
 	customColumns = [],
 	dataSource,
 	handleUpdateDataSource,
 	loading: initialLoading = false,
 	updateDataSourceFn,
 }: IAssignedPropertiesTableProps) => {
+	const {currentUser, groupId, propertyURL} = usePageConfig();
+
 	const [loading, setLoading] = useState(initialLoading);
 
 	const selectChannelsModal = useModal();
-	const {groupId} = useParams();
-
-	const currentUser = useCurrentUser();
 
 	const {delta, orderIOMap, page, query} = useQueryPagination({
 		initialOrderIOMap: createOrderIOMap(NAME),
@@ -211,9 +208,9 @@ const AssignedPropertiesTable = ({
 									key={data.channelId}
 								>
 									<div className="table-title text-truncate">
-										<Link to={hrefFormatter(data)}>
+										<a href={hrefFormatter(data)}>
 											<TextTruncate title={data.name} />
-										</Link>
+										</a>
 									</div>
 								</td>
 							),
@@ -223,10 +220,10 @@ const AssignedPropertiesTable = ({
 								}: {
 									channelId: string;
 								}) =>
-									toRoute(Routes.SETTINGS_CHANNELS_VIEW, {
-										groupId,
-										id: channelId,
-									}),
+									setUriQueryValues(
+										{id: channelId},
+										propertyURL
+									),
 							},
 							className: 'table-cell-expand',
 							label: Liferay.Language.get('property-name'),
@@ -236,7 +233,6 @@ const AssignedPropertiesTable = ({
 							accessor: 'enabled',
 							cellRenderer: ({data}: {data: IChannel}) => (
 								<ToggleRenderer
-									addAlert={addAlert}
 									data={data}
 									disabled={
 										loading ||
@@ -355,17 +351,13 @@ const AssignedPropertiesTable = ({
 	);
 };
 
-const ToggleRenderer = ({
-	addAlert,
-	data,
-	disabled,
-	onChange,
-}: {
-	addAlert: (alert: {alertType: string; message: string}) => void;
+interface IToggleRendererProps {
 	data: IChannel;
 	disabled: boolean;
 	onChange: (channel: IChannel) => void;
-}) => {
+}
+
+const ToggleRenderer = ({data, disabled, onChange}: IToggleRendererProps) => {
 	const [state, setState] = useState(data.enabled);
 
 	const modal = useModal();

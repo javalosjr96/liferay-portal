@@ -266,6 +266,12 @@ public interface PublishProcessResource {
 			return this;
 		}
 
+		public Builder timeout(int timeout) {
+			_timeout = timeout;
+
+			return this;
+		}
+
 		private Builder() {
 		}
 
@@ -278,6 +284,7 @@ public interface PublishProcessResource {
 		private Map<String, String> _parameters = new LinkedHashMap<>();
 		private int _port = 8080;
 		private String _scheme = "http";
+		private int _timeout;
 
 	}
 
@@ -366,13 +373,15 @@ public interface PublishProcessResource {
 				httpInvoker.header(entry.getKey(), entry.getValue());
 			}
 
+			httpInvoker.httpMethod(HttpInvoker.HttpMethod.DELETE);
+
 			for (Map.Entry<String, String> entry :
 					_builder._parameters.entrySet()) {
 
 				httpInvoker.parameter(entry.getKey(), entry.getValue());
 			}
 
-			httpInvoker.httpMethod(HttpInvoker.HttpMethod.DELETE);
+			httpInvoker.timeout(_builder._timeout);
 
 			httpInvoker.path(
 				_builder._scheme + "://" + _builder._host + ":" +
@@ -462,13 +471,15 @@ public interface PublishProcessResource {
 				httpInvoker.header(entry.getKey(), entry.getValue());
 			}
 
+			httpInvoker.httpMethod(HttpInvoker.HttpMethod.DELETE);
+
 			for (Map.Entry<String, String> entry :
 					_builder._parameters.entrySet()) {
 
 				httpInvoker.parameter(entry.getKey(), entry.getValue());
 			}
 
-			httpInvoker.httpMethod(HttpInvoker.HttpMethod.DELETE);
+			httpInvoker.timeout(_builder._timeout);
 
 			if (callbackURL != null) {
 				httpInvoker.parameter(
@@ -578,13 +589,15 @@ public interface PublishProcessResource {
 				httpInvoker.header(entry.getKey(), entry.getValue());
 			}
 
+			httpInvoker.httpMethod(HttpInvoker.HttpMethod.GET);
+
 			for (Map.Entry<String, String> entry :
 					_builder._parameters.entrySet()) {
 
 				httpInvoker.parameter(entry.getKey(), entry.getValue());
 			}
 
-			httpInvoker.httpMethod(HttpInvoker.HttpMethod.GET);
+			httpInvoker.timeout(_builder._timeout);
 
 			if (creatorId != null) {
 				httpInvoker.parameter("creatorId", String.valueOf(creatorId));
@@ -712,13 +725,15 @@ public interface PublishProcessResource {
 				httpInvoker.header(entry.getKey(), entry.getValue());
 			}
 
+			httpInvoker.httpMethod(HttpInvoker.HttpMethod.GET);
+
 			for (Map.Entry<String, String> entry :
 					_builder._parameters.entrySet()) {
 
 				httpInvoker.parameter(entry.getKey(), entry.getValue());
 			}
 
-			httpInvoker.httpMethod(HttpInvoker.HttpMethod.GET);
+			httpInvoker.timeout(_builder._timeout);
 
 			httpInvoker.path(
 				_builder._scheme + "://" + _builder._host + ":" +
@@ -817,13 +832,15 @@ public interface PublishProcessResource {
 				httpInvoker.header(entry.getKey(), entry.getValue());
 			}
 
+			httpInvoker.httpMethod(HttpInvoker.HttpMethod.GET);
+
 			for (Map.Entry<String, String> entry :
 					_builder._parameters.entrySet()) {
 
 				httpInvoker.parameter(entry.getKey(), entry.getValue());
 			}
 
-			httpInvoker.httpMethod(HttpInvoker.HttpMethod.GET);
+			httpInvoker.timeout(_builder._timeout);
 
 			httpInvoker.path(
 				_builder._scheme + "://" + _builder._host + ":" +
@@ -932,13 +949,15 @@ public interface PublishProcessResource {
 				httpInvoker.header(entry.getKey(), entry.getValue());
 			}
 
+			httpInvoker.httpMethod(HttpInvoker.HttpMethod.GET);
+
 			for (Map.Entry<String, String> entry :
 					_builder._parameters.entrySet()) {
 
 				httpInvoker.parameter(entry.getKey(), entry.getValue());
 			}
 
-			httpInvoker.httpMethod(HttpInvoker.HttpMethod.GET);
+			httpInvoker.timeout(_builder._timeout);
 
 			if (creatorId != null) {
 				httpInvoker.parameter("creatorId", String.valueOf(creatorId));
@@ -1080,13 +1099,15 @@ public interface PublishProcessResource {
 				httpInvoker.header(entry.getKey(), entry.getValue());
 			}
 
+			httpInvoker.httpMethod(HttpInvoker.HttpMethod.POST);
+
 			for (Map.Entry<String, String> entry :
 					_builder._parameters.entrySet()) {
 
 				httpInvoker.parameter(entry.getKey(), entry.getValue());
 			}
 
-			httpInvoker.httpMethod(HttpInvoker.HttpMethod.POST);
+			httpInvoker.timeout(_builder._timeout);
 
 			if (portletId != null) {
 				httpInvoker.parameter("portletId", String.valueOf(portletId));
@@ -1190,13 +1211,15 @@ public interface PublishProcessResource {
 				httpInvoker.header(entry.getKey(), entry.getValue());
 			}
 
+			httpInvoker.httpMethod(HttpInvoker.HttpMethod.POST);
+
 			for (Map.Entry<String, String> entry :
 					_builder._parameters.entrySet()) {
 
 				httpInvoker.parameter(entry.getKey(), entry.getValue());
 			}
 
-			httpInvoker.httpMethod(HttpInvoker.HttpMethod.POST);
+			httpInvoker.timeout(_builder._timeout);
 
 			if (portletId != null) {
 				httpInvoker.parameter("portletId", String.valueOf(portletId));
@@ -1308,13 +1331,15 @@ public interface PublishProcessResource {
 				httpInvoker.header(entry.getKey(), entry.getValue());
 			}
 
+			httpInvoker.httpMethod(HttpInvoker.HttpMethod.POST);
+
 			for (Map.Entry<String, String> entry :
 					_builder._parameters.entrySet()) {
 
 				httpInvoker.parameter(entry.getKey(), entry.getValue());
 			}
 
-			httpInvoker.httpMethod(HttpInvoker.HttpMethod.POST);
+			httpInvoker.timeout(_builder._timeout);
 
 			if (creatorId != null) {
 				httpInvoker.parameter("creatorId", String.valueOf(creatorId));
@@ -1451,13 +1476,15 @@ public interface PublishProcessResource {
 				httpInvoker.header(entry.getKey(), entry.getValue());
 			}
 
+			httpInvoker.httpMethod(HttpInvoker.HttpMethod.POST);
+
 			for (Map.Entry<String, String> entry :
 					_builder._parameters.entrySet()) {
 
 				httpInvoker.parameter(entry.getKey(), entry.getValue());
 			}
 
-			httpInvoker.httpMethod(HttpInvoker.HttpMethod.POST);
+			httpInvoker.timeout(_builder._timeout);
 
 			httpInvoker.path(
 				_builder._scheme + "://" + _builder._host + ":" +
@@ -1566,13 +1593,15 @@ public interface PublishProcessResource {
 				httpInvoker.header(entry.getKey(), entry.getValue());
 			}
 
+			httpInvoker.httpMethod(HttpInvoker.HttpMethod.POST);
+
 			for (Map.Entry<String, String> entry :
 					_builder._parameters.entrySet()) {
 
 				httpInvoker.parameter(entry.getKey(), entry.getValue());
 			}
 
-			httpInvoker.httpMethod(HttpInvoker.HttpMethod.POST);
+			httpInvoker.timeout(_builder._timeout);
 
 			if (portletId != null) {
 				httpInvoker.parameter("portletId", String.valueOf(portletId));
@@ -1683,13 +1712,15 @@ public interface PublishProcessResource {
 				httpInvoker.header(entry.getKey(), entry.getValue());
 			}
 
+			httpInvoker.httpMethod(HttpInvoker.HttpMethod.POST);
+
 			for (Map.Entry<String, String> entry :
 					_builder._parameters.entrySet()) {
 
 				httpInvoker.parameter(entry.getKey(), entry.getValue());
 			}
 
-			httpInvoker.httpMethod(HttpInvoker.HttpMethod.POST);
+			httpInvoker.timeout(_builder._timeout);
 
 			if (portletId != null) {
 				httpInvoker.parameter("portletId", String.valueOf(portletId));
@@ -1808,13 +1839,15 @@ public interface PublishProcessResource {
 				httpInvoker.header(entry.getKey(), entry.getValue());
 			}
 
+			httpInvoker.httpMethod(HttpInvoker.HttpMethod.POST);
+
 			for (Map.Entry<String, String> entry :
 					_builder._parameters.entrySet()) {
 
 				httpInvoker.parameter(entry.getKey(), entry.getValue());
 			}
 
-			httpInvoker.httpMethod(HttpInvoker.HttpMethod.POST);
+			httpInvoker.timeout(_builder._timeout);
 
 			if (creatorId != null) {
 				httpInvoker.parameter("creatorId", String.valueOf(creatorId));
@@ -1884,4 +1917,4 @@ public interface PublishProcessResource {
 	}
 
 }
-// LIFERAY-REST-BUILDER-HASH:-414774558
+// LIFERAY-REST-BUILDER-HASH:1297441144

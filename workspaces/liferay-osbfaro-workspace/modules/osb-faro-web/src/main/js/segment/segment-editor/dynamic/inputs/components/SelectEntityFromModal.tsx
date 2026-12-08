@@ -64,7 +64,7 @@ const SelectEntityFromModal: React.FC<ISelectEntityFromModalProps> = ({
 				>
 					<Input.Group className="select-input-root">
 						<Input.GroupItem>
-							<Input />
+							<Input aria-invalid={error || undefined} />
 						</Input.GroupItem>
 
 						<div className="selected-item-container">
@@ -88,7 +88,7 @@ const SelectEntityFromModal: React.FC<ISelectEntityFromModalProps> = ({
 					columns={[
 						...columns,
 						{
-							...detailsListColumns.getDataSourceName(groupId),
+							...detailsListColumns.getDataSourceName(),
 							className: 'table-cell-expand',
 							sortable: false,
 						},

@@ -9,13 +9,11 @@ import Loading from 'shared/components/Loading';
 import MarketoCampaignEntities from './MarketoCampaignEntities';
 import React, {useEffect, useRef, useState} from 'react';
 import URLConstants from 'shared/util/url-constants';
-import {addAlert} from 'shared/actions/alerts';
+import {addAlert} from 'shared/util/alerts';
 import {Alert} from 'shared/types';
 import {AssignedPropertiesTable} from '../AssignedPropertiesTable';
 import {Card} from 'shared/components/revamping/Card';
 import {ClayInput} from '@clayui/form';
-import {compose} from 'redux';
-import {connect, ConnectedProps} from 'react-redux';
 import {ConnectMarketoCampaignAuth} from './ConnectMarketoCampaignAuth';
 import {DataSource} from 'shared/util/records';
 import {DataSourceEditableTitle} from '../data-source/DataSourceEditableTitle';
@@ -26,34 +24,29 @@ import {fetchConnectorEntityCount} from 'shared/api/connector';
 import {getDataSourceDisplayObject} from 'shared/util/data-sources';
 import {sub} from 'shared/util/lang';
 import {Text} from '@clayui/core';
-import {useCurrentUser} from 'shared/hooks/useCurrentUser';
 import {useDisconnectDataSource} from '../data-source/utils';
-import {useParams} from 'react-router-dom';
 import {useRequest} from 'shared/hooks/useRequest';
 import {withSelectionProvider} from 'shared/context/selection';
+import {usePageConfig} from 'shared/context/pageConfig';
 
-const connector = connect(null, {
-	addAlert,
-});
-
-type PropsFromRedux = ConnectedProps<typeof connector>;
-
-interface IMarketoCampaignOverviewProps extends PropsFromRedux {
+interface IMarketoCampaignOverviewProps {
 	dataSource: DataSource;
 }
 
 const MarketoCampaignOverview: React.FC<IMarketoCampaignOverviewProps> = ({
-	addAlert,
 	dataSource: initialDataSource,
 }) => {
+	const config = usePageConfig();
+
 	const [loading, setLoading] = useState(false);
 	const [dataSource, setDataSource] = useState(initialDataSource);
 
-	const {groupId = '', id = ''} = useParams<{
-		groupId: string;
-		id: string;
-	}>();
-	const currentUser = useCurrentUser();
+	const {
+		currentUser,
+		groupId = '',
+		ldpEnabled,
+		params: {id = ''},
+	} = config;
 
 	type ConnectionAlert = {
 		displayType: DisplayType;
@@ -99,9 +92,13 @@ const MarketoCampaignOverview: React.FC<IMarketoCampaignOverviewProps> = ({
 	useEffect(() => {
 		const connectionAlert: ConnectionAlert = {
 			displayType: 'success',
-			message: Liferay.Language.get(
-				'you-have-successfully-authenticated-your-credentials-with-liferay-analytics-cloud.-you-can-now-select-the-data-to-sync'
-			),
+			message: ldpEnabled
+				? Liferay.Language.get(
+						'you-have-successfully-authenticated-your-credentials-with-liferay-data-platform.-you-can-now-select-the-data-to-sync'
+					)
+				: Liferay.Language.get(
+						'you-have-successfully-authenticated-your-credentials-with-liferay-analytics-cloud.-you-can-now-select-the-data-to-sync'
+					),
 		};
 
 		if (!dataSourceActive) {
@@ -121,10 +118,9 @@ const MarketoCampaignOverview: React.FC<IMarketoCampaignOverviewProps> = ({
 		}
 
 		setAlert(connectionAlert);
-	}, [dataSourceActive, enableAllLeads]);
+	}, [ldpEnabled, dataSourceActive, enableAllLeads]);
 
 	const {disconnectModal, handleDisconnect} = useDisconnectDataSource({
-		addAlert,
 		groupId,
 		id,
 		onSubmit: async () => {
@@ -137,11 +133,14 @@ const MarketoCampaignOverview: React.FC<IMarketoCampaignOverviewProps> = ({
 	return (
 		<BasePage
 			breadcrumbItems={[
-				breadcrumbs.getDataSources({groupId}),
-				breadcrumbs.getDataSourceName({
-					active: true,
-					label: dataSource.name ?? '',
-				}),
+				breadcrumbs.getDataSources(config),
+				breadcrumbs.getDataSourceName(
+					{
+						active: true,
+						label: dataSource.name ?? '',
+					},
+					config
+				),
 			]}
 			documentTitle={Liferay.Language.get('configure-data-source')}
 		>
@@ -175,9 +174,13 @@ const MarketoCampaignOverview: React.FC<IMarketoCampaignOverviewProps> = ({
 							<div className="mb-3">
 								<Text color="secondary" size={4}>
 									{sub(
-										Liferay.Language.get(
-											'to-reestablish-the-connection-between-x-and-liferay-analytics-cloud,-check-your-credentials-and-paste-on-the-input-below'
-										),
+										ldpEnabled
+											? Liferay.Language.get(
+													'to-reestablish-the-connection-between-x-and-liferay-data-platform,-check-your-credentials-and-paste-them-in-the-field-below'
+												)
+											: Liferay.Language.get(
+													'to-reestablish-the-connection-between-x-and-liferay-analytics-cloud,-check-your-credentials-and-paste-on-the-input-below'
+												),
 										[Liferay.Language.get('marketo')]
 									)}
 								</Text>
@@ -195,7 +198,6 @@ const MarketoCampaignOverview: React.FC<IMarketoCampaignOverviewProps> = ({
 							</div>
 
 							<ConnectMarketoCampaignAuth
-								addAlert={addAlert}
 								buttonProps={{size: 'sm'}}
 								dataSource={dataSource}
 								onSubmit={handleUpdateDataSource}
@@ -289,7 +291,6 @@ const MarketoCampaignOverview: React.FC<IMarketoCampaignOverviewProps> = ({
 				title={Liferay.Language.get('assigned-properties')}
 			>
 				<AssignedPropertiesTable
-					addAlert={addAlert}
 					dataSource={dataSource}
 					handleUpdateDataSource={handleUpdateDataSource}
 					loading={loading}
@@ -424,7 +425,4 @@ const SyncedIndividuals = ({
 	);
 };
 
-export default compose(
-	connector,
-	withSelectionProvider
-)(MarketoCampaignOverview);
+export default withSelectionProvider(MarketoCampaignOverview);

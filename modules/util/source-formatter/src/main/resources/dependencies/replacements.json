@@ -2575,6 +2575,11 @@
 		]
 	},
 	{
+		"from": "regex:(?<call>\\w+\\(\\s*)SafeConsumer\\.ignore\\(\\s*(?<lambda>\\w+ -> \\{(?:(?!SafeConsumer\\.ignore)[\\s\\S])*?\\n\\t*\\})\\)\\);",
+		"issueKey": "LPD-27965",
+		"to": "${call}${lambda});"
+	},
+	{
 		"classNames": [
 			"BaseJSPDynamicInclude"
 		],
@@ -6010,6 +6015,30 @@
 		"issueKey": "LPD-82354"
 	},
 	{
+		"classNames": [
+			"NavItem"
+		],
+		"from": "fromLayouts(HttpServletRequest paramName, List<Layout> paramName, Map<String, Object> paramName)",
+		"hasMessage": true,
+		"issueKey": "LPD-83957"
+	},
+	{
+		"classNames": [
+			"NavItem"
+		],
+		"from": "fromLayouts(HttpServletRequest paramName, List<Layout> paramName, ThemeDisplay paramName, Map<String, Object> paramName)",
+		"issueKey": "LPD-83957",
+		"to": "fromLayouts(param#0#, param#1#, param#2#)"
+	},
+	{
+		"classNames": [
+			"NavItem"
+		],
+		"from": "fromLayouts(HttpServletRequest paramName, ThemeDisplay paramName, Map<String, Object> paramName)",
+		"issueKey": "LPD-83957",
+		"to": "fromLayouts(param#0#, param#1#.getLayouts(), param#1#)"
+	},
+	{
 		"from": "regex:(?<varName>\\w*?FileEntryType)\\.getDDMStructures\\(\\)",
 		"issueKey": "LPD-84010",
 		"newImports": [
@@ -6441,6 +6470,26 @@
 	},
 	{
 		"classNames": [
+			"AssetTagLocalService",
+			"AssetTagLocalServiceUtil",
+			"AssetTagLocalServiceWrapper"
+		],
+		"from": "addTag(long paramName, long paramName, String paramName, ServiceContext paramName)",
+		"issueKey": "LPD-101848",
+		"to": "addTag(null, param#0#, param#1#, param#2#, param#3#)"
+	},
+	{
+		"classNames": [
+			"AssetTagService",
+			"AssetTagServiceUtil",
+			"AssetTagServiceWrapper"
+		],
+		"from": "addTag(long paramName, String paramName, ServiceContext paramName)",
+		"issueKey": "LPD-101848",
+		"to": "addTag(null, param#0#, param#1#, param#2#)"
+	},
+	{
+		"classNames": [
 			"CommerceOrderHttpHelper"
 		],
 		"from": "getCommerceCartPortletURL(HttpServletRequest paramName)",
@@ -6606,6 +6655,19 @@
 		"issueKey": "LPD-117105",
 		"skipParametersValidation": true,
 		"to": "$2"
+	},
+	{
+		"classNames": [
+			"CPDefinitionLocalService",
+			"CPDefinitionLocalServiceUtil",
+			"CPDefinitionLocalServiceWrapper",
+			"CPDefinitionService",
+			"CPDefinitionServiceUtil",
+			"CPDefinitionServiceWrapper"
+		],
+		"from": "updateCPDefinition(long paramName, Map<Locale, String> paramName, Map<Locale, String> paramName, Map<Locale, String> paramName, Map<Locale, String> paramName, Map<Locale, String> paramName, Map<Locale, String> paramName, Map<Locale, String> paramName, boolean paramName, String paramName, boolean paramName, int paramName, int paramName, int paramName, int paramName, int paramName, int paramName, int paramName, int paramName, int paramName, int paramName, boolean paramName, ServiceContext paramName)",
+		"hasMessage": true,
+		"issueKey": "LPD-118572"
 	},
 	{
 		"from": "regex:MultiVMPoolUtil\\s*.\\s*getPortalCache\\(\\s*(?<prefixMethodName>[\\s\\S]*?)\\)",

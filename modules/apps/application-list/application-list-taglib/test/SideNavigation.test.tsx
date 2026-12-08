@@ -107,8 +107,6 @@ const renderComponent = ({
 		<SideNavigation
 			canonicalName="sideNavigationCanonicalName"
 			categoryImageUrl="categoryImageUrl"
-			colorScheme="light"
-			colorSchemeSessionKey="colorSchemeSessionKey"
 			expandedKeys={expandedKeys}
 			expandedKeysSessionKey="expandedKeysSessionKey"
 			items={items}
@@ -116,8 +114,6 @@ const renderComponent = ({
 			navigationItemsURL="navigationItemsURL"
 			selectedPortletId={selectedPortletId}
 			sidebarStateSessionKey="sidebarStateSessionKey"
-			siteAdministrationItemSelectedEventName="siteAdministrationItemSelectedEventName"
-			siteAdministrationItemSelectorUrl="siteAdministrationItemSelectorUrl"
 			visible
 		/>
 	);

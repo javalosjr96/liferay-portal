@@ -15,10 +15,8 @@ import NoResultsDisplay from 'shared/components/NoResultsDisplay';
 import HideEventsModal from 'shared/components/modals/HideEventsModal';
 import React, {useState} from 'react';
 import RowActions from 'shared/components/RowActions';
-import {addAlert} from 'shared/actions/alerts';
+import {addAlert} from 'shared/util/alerts';
 import {Alert} from 'shared/types';
-import {compose} from 'redux';
-import {connect, ConnectedProps} from 'react-redux';
 import {
 	createOrderIOMap,
 	getSortFromOrderIOMap,
@@ -30,7 +28,6 @@ import {get} from 'lodash';
 import {OrderedMap} from 'immutable';
 import {Sizes} from 'shared/util/constants';
 import {sub} from 'shared/util/lang';
-import {useCurrentUser} from 'shared/hooks/useCurrentUser';
 import {useModal} from '@clayui/modal';
 import {useMutation, useQuery} from '@apollo/client';
 import {useQueryPagination} from 'shared/hooks/useQueryPagination';
@@ -38,16 +35,13 @@ import {
 	useSelectionContext,
 	withSelectionProvider,
 } from 'shared/context/selection';
+import {usePageConfig} from 'shared/context/pageConfig';
 
-const connector = connect(null, {addAlert});
+interface IEventListProps {}
 
-type PropsFromRedux = ConnectedProps<typeof connector>;
+const EventList: React.FC<IEventListProps> = () => {
+	const config = usePageConfig();
 
-interface IEventListProps extends PropsFromRedux {
-	groupId: string;
-}
-
-const EventList: React.FC<IEventListProps> = ({addAlert, groupId}) => {
 	const {selectedItems, selectionDispatch} = useSelectionContext();
 
 	const {delta, orderIOMap, page, query} = useQueryPagination({
@@ -110,7 +104,7 @@ const EventList: React.FC<IEventListProps> = ({addAlert, groupId}) => {
 		},
 	});
 
-	const currentUser = useCurrentUser();
+	const {currentUser} = config;
 
 	const hideModal = useModal();
 
@@ -197,7 +191,7 @@ const EventList: React.FC<IEventListProps> = ({addAlert, groupId}) => {
 		<>
 			<CrossPageSelect
 				columns={[
-					eventListColumns.getName({groupId}),
+					eventListColumns.getName(config),
 					eventListColumns.displayName,
 					eventListColumns.description,
 					eventListColumns.hidden,
@@ -271,7 +265,6 @@ const EventList: React.FC<IEventListProps> = ({addAlert, groupId}) => {
 
 			{hideModal.open && (
 				<HideEventsModal
-					addAlert={addAlert}
 					eventName={({displayName}) => displayName}
 					events={eventsToHide}
 					hideEvents={(eventDefinitionIds) =>
@@ -290,4 +283,4 @@ const EventList: React.FC<IEventListProps> = ({addAlert, groupId}) => {
 	);
 };
 
-export default compose<any>(withSelectionProvider, connector)(EventList);
+export default withSelectionProvider(EventList);

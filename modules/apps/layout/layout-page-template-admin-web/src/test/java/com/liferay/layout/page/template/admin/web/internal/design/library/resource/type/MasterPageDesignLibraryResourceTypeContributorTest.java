@@ -98,10 +98,6 @@ public class MasterPageDesignLibraryResourceTypeContributorTest {
 					getCreationItems(
 						_httpServletRequest, _depotEntry, _BACK_URL);
 
-		Assert.assertEquals(
-			designLibraryResourceCreationItems.toString(), 1,
-			designLibraryResourceCreationItems.size());
-
 		DesignLibraryResourceCreationItem designLibraryResourceCreationItem =
 			designLibraryResourceCreationItems.get(0);
 
@@ -123,6 +119,10 @@ public class MasterPageDesignLibraryResourceTypeContributorTest {
 		Assert.assertEquals(_NAMESPACE, moduleProps.get("namespace"));
 
 		Assert.assertEquals(
+			designLibraryResourceCreationItems.toString(), 1,
+			designLibraryResourceCreationItems.size());
+
+		Assert.assertEquals(
 			"/layout_page_template_admin/add_master_layout",
 			_addLiferayPortletURL.getParameter(ActionRequest.ACTION_NAME));
 		Assert.assertEquals(
@@ -130,7 +130,7 @@ public class MasterPageDesignLibraryResourceTypeContributorTest {
 	}
 
 	@Test
-	@TestInfo("LPD-108812")
+	@TestInfo({"LPD-108812", "LPD-108816"})
 	public void testGetFDSActionDropdownItems() throws Exception {
 		_setUpRenderLiferayPortletURLs();
 
@@ -163,9 +163,6 @@ public class MasterPageDesignLibraryResourceTypeContributorTest {
 		_assertFDSActionDropdownItem(
 			fdsActionDropdownItems.get(6), "{actions.delete.href}", "trash",
 			"delete", "delete", "delete", "delete", "async");
-		Assert.assertEquals(
-			fdsActionDropdownItems.toString(), 7,
-			fdsActionDropdownItems.size());
 
 		FDSActionDropdownItem renameFDSActionDropdownItem =
 			fdsActionDropdownItems.get(1);
@@ -182,6 +179,20 @@ public class MasterPageDesignLibraryResourceTypeContributorTest {
 			"moduleProps");
 
 		Assert.assertEquals("rename-master-page", moduleProps.get("title"));
+
+		FDSActionDropdownItem deleteFDSActionDropdownItem =
+			fdsActionDropdownItems.get(6);
+
+		data = (Map<String, Object>)deleteFDSActionDropdownItem.get("data");
+
+		Assert.assertEquals(
+			"you-cannot-delete-master-pages-that-are-used-by-a-page,-a-page-" +
+				"template,-or-a-display-page-template",
+			data.get("errorMessage"));
+
+		Assert.assertEquals(
+			fdsActionDropdownItems.toString(), 7,
+			fdsActionDropdownItems.size());
 
 		_assertLiferayPortletURL(
 			_editLiferayPortletURL,

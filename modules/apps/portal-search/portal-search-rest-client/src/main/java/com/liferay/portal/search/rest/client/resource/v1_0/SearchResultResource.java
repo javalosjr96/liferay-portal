@@ -150,6 +150,12 @@ public interface SearchResultResource {
 			return this;
 		}
 
+		public Builder timeout(int timeout) {
+			_timeout = timeout;
+
+			return this;
+		}
+
 		private Builder() {
 		}
 
@@ -162,6 +168,7 @@ public interface SearchResultResource {
 		private Map<String, String> _parameters = new LinkedHashMap<>();
 		private int _port = 8080;
 		private String _scheme = "http";
+		private int _timeout;
 
 	}
 
@@ -256,13 +263,15 @@ public interface SearchResultResource {
 				httpInvoker.header(entry.getKey(), entry.getValue());
 			}
 
+			httpInvoker.httpMethod(HttpInvoker.HttpMethod.GET);
+
 			for (Map.Entry<String, String> entry :
 					_builder._parameters.entrySet()) {
 
 				httpInvoker.parameter(entry.getKey(), entry.getValue());
 			}
 
-			httpInvoker.httpMethod(HttpInvoker.HttpMethod.GET);
+			httpInvoker.timeout(_builder._timeout);
 
 			if (blueprintExternalReferenceCode != null) {
 				httpInvoker.parameter(
@@ -406,13 +415,15 @@ public interface SearchResultResource {
 				httpInvoker.header(entry.getKey(), entry.getValue());
 			}
 
+			httpInvoker.httpMethod(HttpInvoker.HttpMethod.POST);
+
 			for (Map.Entry<String, String> entry :
 					_builder._parameters.entrySet()) {
 
 				httpInvoker.parameter(entry.getKey(), entry.getValue());
 			}
 
-			httpInvoker.httpMethod(HttpInvoker.HttpMethod.POST);
+			httpInvoker.timeout(_builder._timeout);
 
 			if (entryClassNames != null) {
 				httpInvoker.parameter(
@@ -467,4 +478,4 @@ public interface SearchResultResource {
 	}
 
 }
-// LIFERAY-REST-BUILDER-HASH:861012010
+// LIFERAY-REST-BUILDER-HASH:1671483723

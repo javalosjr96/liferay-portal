@@ -5,7 +5,6 @@
 
 package com.liferay.dynamic.data.mapping.form.field.type.internal;
 
-import com.liferay.dynamic.data.mapping.form.field.type.DDMFormFieldRenderer;
 import com.liferay.dynamic.data.mapping.form.field.type.DDMFormFieldTemplateContextContributor;
 import com.liferay.dynamic.data.mapping.form.field.type.DDMFormFieldType;
 import com.liferay.dynamic.data.mapping.form.field.type.DDMFormFieldTypeServicesRegistry;
@@ -14,6 +13,7 @@ import com.liferay.dynamic.data.mapping.form.field.type.DDMFormFieldValueLocaliz
 import com.liferay.dynamic.data.mapping.form.field.type.DDMFormFieldValueRenderer;
 import com.liferay.dynamic.data.mapping.form.field.type.DefaultDDMFormFieldValueRenderer;
 import com.liferay.dynamic.data.mapping.form.field.type.internal.util.comparator.DDMFormFieldTypeServiceWrapperDisplayOrderComparator;
+import com.liferay.osgi.service.tracker.collections.ActivationScope;
 import com.liferay.osgi.service.tracker.collections.map.ServiceTrackerCustomizerFactory;
 import com.liferay.osgi.service.tracker.collections.map.ServiceTrackerCustomizerFactory.ServiceWrapper;
 import com.liferay.osgi.service.tracker.collections.map.ServiceTrackerMap;
@@ -42,11 +42,6 @@ import org.osgi.service.component.annotations.Deactivate;
 @Component(service = DDMFormFieldTypeServicesRegistry.class)
 public class DDMFormFieldTypeServicesRegistryImpl
 	implements DDMFormFieldTypeServicesRegistry {
-
-	@Override
-	public DDMFormFieldRenderer getDDMFormFieldRenderer(String name) {
-		return _ddmFormFieldRendererServiceTrackerMap.getService(name);
-	}
 
 	@Override
 	public DDMFormFieldTemplateContextContributor
@@ -162,61 +157,44 @@ public class DDMFormFieldTypeServicesRegistryImpl
 
 	@Activate
 	protected void activate(BundleContext bundleContext) {
-		_ddmFormFieldRendererServiceTrackerMap =
-			ServiceTrackerMapFactory.openSingleValueMap(
-				bundleContext, DDMFormFieldRenderer.class,
-				"ddm.form.field.type.name");
-
 		_ddmFormFieldTemplateContextContributorServiceTrackerMap =
-			ServiceTrackerMapFactory.openSingleValueMap(
-				bundleContext, DDMFormFieldTemplateContextContributor.class,
-				"ddm.form.field.type.name");
+			_activationScope.add(
+				ServiceTrackerMapFactory.openSingleValueMap(
+					bundleContext, DDMFormFieldTemplateContextContributor.class,
+					"ddm.form.field.type.name"));
 
-		_ddmFormFieldTypeServiceTrackerMap =
+		_ddmFormFieldTypeServiceTrackerMap = _activationScope.add(
 			ServiceTrackerMapFactory.openSingleValueMap(
 				bundleContext, DDMFormFieldType.class,
 				"ddm.form.field.type.name",
 				ServiceTrackerCustomizerFactory.
-					<DDMFormFieldType>serviceWrapper(bundleContext));
+					<DDMFormFieldType>serviceWrapper(bundleContext)));
 
-		_ddmFormFieldValueAccessorServiceTrackerMap =
+		_ddmFormFieldValueAccessorServiceTrackerMap = _activationScope.add(
 			ServiceTrackerMapFactory.openSingleValueMap(
-				bundleContext,
-				(Class<DDMFormFieldValueAccessor<?>>)
-					(Class<?>)DDMFormFieldValueAccessor.class,
-				"ddm.form.field.type.name");
+				bundleContext, DDMFormFieldValueAccessor.class,
+				"ddm.form.field.type.name"));
 
-		_ddmFormFieldValueLocalizerServiceTrackerMap =
+		_ddmFormFieldValueLocalizerServiceTrackerMap = _activationScope.add(
 			ServiceTrackerMapFactory.openSingleValueMap(
 				bundleContext, DDMFormFieldValueLocalizer.class,
-				"ddm.form.field.type.name");
+				"ddm.form.field.type.name"));
 
-		_ddmFormFieldValueRendererServiceTrackerMap =
+		_ddmFormFieldValueRendererServiceTrackerMap = _activationScope.add(
 			ServiceTrackerMapFactory.openSingleValueMap(
 				bundleContext, DDMFormFieldValueRenderer.class,
-				"ddm.form.field.type.name");
+				"ddm.form.field.type.name"));
 	}
 
 	@Deactivate
 	protected void deactivate() {
-		_ddmFormFieldRendererServiceTrackerMap.close();
-
-		_ddmFormFieldTemplateContextContributorServiceTrackerMap.close();
-
-		_ddmFormFieldTypeServiceTrackerMap.close();
-
-		_ddmFormFieldValueAccessorServiceTrackerMap.close();
-
-		_ddmFormFieldValueLocalizerServiceTrackerMap.close();
-
-		_ddmFormFieldValueRendererServiceTrackerMap.close();
+		_activationScope.close();
 	}
 
 	private static final Log _log = LogFactoryUtil.getLog(
 		DDMFormFieldTypeServicesRegistryImpl.class);
 
-	private ServiceTrackerMap<String, DDMFormFieldRenderer>
-		_ddmFormFieldRendererServiceTrackerMap;
+	private final ActivationScope _activationScope = new ActivationScope();
 	private ServiceTrackerMap<String, DDMFormFieldTemplateContextContributor>
 		_ddmFormFieldTemplateContextContributorServiceTrackerMap;
 	private ServiceTrackerMap<String, ServiceWrapper<DDMFormFieldType>>

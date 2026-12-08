@@ -5,6 +5,7 @@
 
 package com.liferay.petra.http.invoker;
 
+import com.liferay.portal.kernel.test.AssertUtils;
 import com.liferay.portal.kernel.test.ReflectionTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.test.rule.LiferayUnitTestRule;
@@ -18,6 +19,8 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 
 import java.net.HttpURLConnection;
+import java.net.ServerSocket;
+import java.net.SocketTimeoutException;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -78,6 +81,31 @@ public class HttpInvokerTest {
 		Assert.assertEquals(
 			_protocol, _httpMethod.name(),
 			httpURLConnection.getRequestMethod());
+	}
+
+	@Test
+	public void testOpenHttpURLConnection() throws Exception {
+		HttpInvoker httpInvoker = HttpInvoker.newHttpInvoker();
+
+		httpInvoker.httpMethod(_httpMethod);
+		httpInvoker.path(String.format("%s://foo.bar", _protocol));
+
+		HttpURLConnection httpURLConnection = ReflectionTestUtil.invoke(
+			httpInvoker, "_openHttpURLConnection", new Class<?>[0]);
+
+		Assert.assertEquals(
+			"Liferay Petra HTTP Invoker",
+			httpURLConnection.getRequestProperty("User-Agent"));
+
+		String userAgent = RandomTestUtil.randomString();
+
+		httpInvoker.header("user-agent", userAgent);
+
+		httpURLConnection = ReflectionTestUtil.invoke(
+			httpInvoker, "_openHttpURLConnection", new Class<?>[0]);
+
+		Assert.assertEquals(
+			userAgent, httpURLConnection.getRequestProperty("User-Agent"));
 	}
 
 	@Test
@@ -189,6 +217,24 @@ public class HttpInvokerTest {
 		Mockito.verify(
 			inputStream
 		).close();
+	}
+
+	@Test
+	public void testTimeout() throws Exception {
+		try (ServerSocket serverSocket = new ServerSocket(0)) {
+			HttpInvoker httpInvoker = HttpInvoker.newHttpInvoker();
+
+			httpInvoker.httpMethod(_httpMethod);
+			httpInvoker.path(
+				String.format(
+					"%s://localhost:%d", _protocol,
+					serverSocket.getLocalPort()));
+			httpInvoker.timeout(100);
+
+			AssertUtils.assertFailure(
+				SocketTimeoutException.class, "Read timed out",
+				httpInvoker::invoke);
+		}
 	}
 
 	private void _testPathReplacement(String specialCharacter) {

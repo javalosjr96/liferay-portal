@@ -7,7 +7,6 @@ package com.liferay.frontend.js.loader.modules.extender.internal.servlet;
 
 import com.liferay.frontend.js.loader.modules.extender.internal.resolution.BrowserModulesResolution;
 import com.liferay.frontend.js.loader.modules.extender.internal.resolution.BrowserModulesResolver;
-import com.liferay.portal.kernel.module.util.SystemBundleUtil;
 import com.liferay.portal.kernel.test.ReflectionTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.util.HashMapBuilder;
@@ -58,7 +57,8 @@ public class JSResolveModulesServletTest {
 
 		Mockito.when(
 			_browserModulesResolver.resolve(
-				Mockito.anyList(), Mockito.any(MockHttpServletRequest.class))
+				Mockito.anyList(), Mockito.any(MockHttpServletRequest.class),
+				Mockito.anyBoolean())
 		).thenReturn(
 			browserModulesResolution
 		);
@@ -79,7 +79,8 @@ public class JSResolveModulesServletTest {
 			Mockito.verify(
 				_browserModulesResolver, Mockito.never()
 			).resolve(
-				Mockito.anyList(), Mockito.any(MockHttpServletRequest.class)
+				Mockito.anyList(), Mockito.any(MockHttpServletRequest.class),
+				Mockito.anyBoolean()
 			);
 
 			Assert.assertFalse(mockHttpServletResponse.isCommitted());
@@ -92,7 +93,7 @@ public class JSResolveModulesServletTest {
 				_browserModulesResolver
 			).resolve(
 				Mockito.eq(Arrays.asList(_MODULES)),
-				Mockito.any(MockHttpServletRequest.class)
+				Mockito.any(MockHttpServletRequest.class), Mockito.anyBoolean()
 			);
 
 			Assert.assertEquals(
@@ -105,7 +106,8 @@ public class JSResolveModulesServletTest {
 			Mockito.verify(
 				_browserModulesResolver, Mockito.never()
 			).resolve(
-				Mockito.anyList(), Mockito.any(MockHttpServletRequest.class)
+				Mockito.anyList(), Mockito.any(MockHttpServletRequest.class),
+				Mockito.anyBoolean()
 			);
 
 			Assert.assertFalse(mockHttpServletResponse.isCommitted());
@@ -127,23 +129,18 @@ public class JSResolveModulesServletTest {
 		Mockito.clearInvocations(_browserModulesResolver);
 
 		if (maxRequestLength == null) {
-			_jsResolveModulesServlet.activate(
-				SystemBundleUtil.getBundleContext(), Collections.emptyMap());
+			_jsResolveModulesServlet.activate(Collections.emptyMap());
 		}
 		else {
 			_jsResolveModulesServlet.activate(
-				SystemBundleUtil.getBundleContext(),
 				HashMapBuilder.<String, Object>put(
 					"maxRequestLength", maxRequestLength
 				).build());
 		}
 
-		BrowserModulesResolver browserModulesResolver =
-			ReflectionTestUtil.getAndSetFieldValue(
-				_jsResolveModulesServlet, "_browserModulesResolver",
-				_browserModulesResolver);
-
-		browserModulesResolver.destroy();
+		ReflectionTestUtil.setFieldValue(
+			_jsResolveModulesServlet, "_browserModulesResolver",
+			_browserModulesResolver);
 
 		MockHttpServletRequest mockHttpServletRequest =
 			new MockHttpServletRequest(

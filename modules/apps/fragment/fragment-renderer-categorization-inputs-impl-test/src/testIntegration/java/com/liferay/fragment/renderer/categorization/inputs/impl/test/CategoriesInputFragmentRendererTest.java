@@ -101,8 +101,8 @@ public class CategoriesInputFragmentRendererTest
 
 		List<Long> groupIds = (List<Long>)data.get("groupIds");
 
-		Assert.assertEquals(groupIds.toString(), 1, groupIds.size());
 		Assert.assertFalse(groupIds.contains(group.getGroupId()));
+		Assert.assertEquals(groupIds.toString(), 1, groupIds.size());
 
 		Company company = companyLocalService.getCompany(
 			TestPropsValues.getCompanyId());
@@ -129,8 +129,8 @@ public class CategoriesInputFragmentRendererTest
 
 		List<Long> groupIds = (List<Long>)data.get("groupIds");
 
-		Assert.assertEquals(groupIds.toString(), 2, groupIds.size());
 		Assert.assertTrue(groupIds.contains(group.getGroupId()));
+		Assert.assertEquals(groupIds.toString(), 2, groupIds.size());
 
 		Company company = companyLocalService.getCompany(
 			TestPropsValues.getCompanyId());
@@ -186,14 +186,14 @@ public class CategoriesInputFragmentRendererTest
 			return;
 		}
 
-		Assert.assertEquals(
-			selectedItems.toString(), expectedResult, selectedItems.size());
-
 		Map<String, Object> selectedItem = selectedItems.get(0);
 
 		Assert.assertEquals(
 			String.valueOf(_assetCategory.getCategoryId()),
 			selectedItem.get("value"));
+
+		Assert.assertEquals(
+			selectedItems.toString(), expectedResult, selectedItems.size());
 	}
 
 	@Override

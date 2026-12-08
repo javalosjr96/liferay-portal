@@ -8,19 +8,25 @@ import ClayLink from '@clayui/link';
 import ClaySticker from '@clayui/sticker';
 import {IItemsActions, formatActionURL} from '@liferay/frontend-data-set-web';
 import classNames from 'classnames';
-import React from 'react';
+import React, {useId} from 'react';
 
 import {DesignLibrary} from '../../types';
+import DraftLabel from './DraftLabel';
+import MarkedAsDefaultIcon from './MarkedAsDefaultIcon';
 
 export interface BaseLinkRendererProps {
 	action?: IItemsActions;
+	draft?: boolean;
 	itemData: DesignLibrary;
+	markedAsDefault?: boolean;
 	value: string;
 }
 
 export function BaseLinkRenderer({
 	action,
+	draft,
 	itemData,
+	markedAsDefault,
 	stickerClassName,
 	stickerStyle,
 	symbol,
@@ -30,35 +36,65 @@ export function BaseLinkRenderer({
 	stickerStyle?: React.CSSProperties;
 	symbol: string;
 }) {
-	if (!action || !action?.href) {
+	const draftLabelId = useId();
+	const markedAsDefaultIconId = useId();
+
+	if (!action?.href && !draft && !markedAsDefault) {
 		return <>{value}</>;
 	}
 
-	const formattedHref = formatActionURL(action.href, itemData, action.target);
+	const describedBy = [
+		draft && draftLabelId,
+		markedAsDefault && markedAsDefaultIconId,
+	]
+		.filter(Boolean)
+		.join(' ');
 
 	return (
 		<div className="align-items-center d-flex table-list-title">
-			<ClaySticker
-				className={classNames(
-					'c-mr-2',
-					'flex-shrink-0',
-					'inline-item',
-					'inline-item-before',
-					stickerClassName
-				)}
-				style={stickerStyle}
-			>
-				<ClayIcon symbol={symbol} />
-			</ClaySticker>
+			{action?.href ? (
+				<>
+					<ClaySticker
+						className={classNames(
+							'c-mr-2',
+							'flex-shrink-0',
+							'inline-item',
+							'inline-item-before',
+							stickerClassName
+						)}
+						style={stickerStyle}
+					>
+						<ClayIcon symbol={symbol} />
+					</ClaySticker>
 
-			<ClayLink
-				aria-label={value}
-				data-senna-off
-				href={formattedHref}
-				onClick={(event) => event.stopPropagation()}
-			>
-				{value}
-			</ClayLink>
+					<ClayLink
+						aria-describedby={describedBy || undefined}
+						aria-label={value}
+						className="align-items-center d-inline-flex"
+						data-senna-off
+						href={formatActionURL(
+							action.href,
+							itemData,
+							action.target
+						)}
+						onClick={(event) => event.stopPropagation()}
+					>
+						{value}
+
+						{markedAsDefault && (
+							<MarkedAsDefaultIcon id={markedAsDefaultIconId} />
+						)}
+					</ClayLink>
+				</>
+			) : (
+				<>
+					<span>{value}</span>
+
+					{markedAsDefault && <MarkedAsDefaultIcon />}
+				</>
+			)}
+
+			{draft && <DraftLabel id={draftLabelId} />}
 		</div>
 	);
 }

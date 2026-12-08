@@ -12,6 +12,7 @@ import com.liferay.change.tracking.service.CTEntryLocalService;
 import com.liferay.change.tracking.spi.display.CTDisplayRenderer;
 import com.liferay.change.tracking.spi.display.CTDisplayRendererRegistry;
 import com.liferay.change.tracking.web.internal.security.permission.resource.CTCollectionPermission;
+import com.liferay.osgi.service.tracker.collections.ActivationScope;
 import com.liferay.osgi.service.tracker.collections.map.ServiceTrackerMap;
 import com.liferay.osgi.service.tracker.collections.map.ServiceTrackerMapFactory;
 import com.liferay.petra.lang.SafeCloseable;
@@ -498,11 +499,9 @@ public class CTDisplayRendererRegistryImpl
 
 	@Activate
 	protected void activate(BundleContext bundleContext) {
-		_ctDisplayServiceTrackerMap =
+		_ctDisplayServiceTrackerMap = _activationScope.add(
 			ServiceTrackerMapFactory.openSingleValueMap(
-				bundleContext,
-				(Class<CTDisplayRenderer<?>>)(Class<?>)CTDisplayRenderer.class,
-				null,
+				bundleContext, CTDisplayRenderer.class, null,
 				(serviceReference, emitter) -> {
 					CTDisplayRenderer<?> ctDisplayRenderer =
 						bundleContext.getService(serviceReference);
@@ -512,12 +511,11 @@ public class CTDisplayRendererRegistryImpl
 					emitter.emit(modelClass.getName());
 
 					bundleContext.ungetService(serviceReference);
-				});
+				}));
 
-		_ctServiceServiceTrackerMap =
+		_ctServiceServiceTrackerMap = _activationScope.add(
 			ServiceTrackerMapFactory.openSingleValueMap(
-				bundleContext, (Class<CTService<?>>)(Class<?>)CTService.class,
-				null,
+				bundleContext, CTService.class, null,
 				(serviceReference, emitter) -> {
 					CTService<?> ctService = bundleContext.getService(
 						serviceReference);
@@ -527,15 +525,14 @@ public class CTDisplayRendererRegistryImpl
 					emitter.emit(modelClass.getName());
 
 					bundleContext.ungetService(serviceReference);
-				});
+				}));
 
 		_defaultCTDisplayRenderer = new CTModelDisplayRendererAdapter<>(this);
 	}
 
 	@Deactivate
 	protected void deactivate() {
-		_ctDisplayServiceTrackerMap.close();
-		_ctServiceServiceTrackerMap.close();
+		_activationScope.close();
 	}
 
 	private <T extends BaseModel<T>> CTDisplayRenderer<T> _getCTDisplayRenderer(
@@ -554,6 +551,8 @@ public class CTDisplayRendererRegistryImpl
 
 	private static final Log _log = LogFactoryUtil.getLog(
 		CTDisplayRendererRegistryImpl.class);
+
+	private final ActivationScope _activationScope = new ActivationScope();
 
 	@Reference
 	private ClassNameLocalService _classNameLocalService;

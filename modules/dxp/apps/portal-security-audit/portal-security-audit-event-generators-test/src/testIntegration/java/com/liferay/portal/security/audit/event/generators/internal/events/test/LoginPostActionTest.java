@@ -302,13 +302,18 @@ public class LoginPostActionTest {
 	}
 
 	private void _testRunSetsResourceAction() throws Exception {
-		_run(_createMockHttpServletRequest());
+		try (SafeCloseable safeCloseable =
+				FeatureFlagTestUtil.setFeatureFlagsWithSafeCloseable(
+					true, "LPD-96921")) {
 
-		AuditMessage auditMessage = _fetchAuditMessage(EventTypes.LOGIN);
+			_run(_createMockHttpServletRequest());
 
-		Assert.assertEquals(
-			"instance.user.login", auditMessage.getResourceAction());
-		Assert.assertEquals("user", auditMessage.getResourceType());
+			AuditMessage auditMessage = _fetchAuditMessage(EventTypes.LOGIN);
+
+			Assert.assertEquals(
+				"instance.user.login", auditMessage.getResourceAction());
+			Assert.assertEquals("user", auditMessage.getResourceType());
+		}
 	}
 
 	private void _testRunSetsUserAccountEntryIds() throws Exception {
@@ -342,12 +347,17 @@ public class LoginPostActionTest {
 				userAccountEntryIds);
 		}
 
-		_run(_createMockHttpServletRequest());
+		try (SafeCloseable safeCloseable =
+				FeatureFlagTestUtil.setFeatureFlagsWithSafeCloseable(
+					false, "LPD-113659")) {
 
-		AuditMessage auditMessage = _fetchAuditMessage(EventTypes.LOGIN);
+			_run(_createMockHttpServletRequest());
 
-		Assert.assertArrayEquals(
-			new long[0], auditMessage.getUserAccountEntryIds());
+			AuditMessage auditMessage = _fetchAuditMessage(EventTypes.LOGIN);
+
+			Assert.assertArrayEquals(
+				new long[0], auditMessage.getUserAccountEntryIds());
+		}
 	}
 
 	@DeleteAfterTestRun

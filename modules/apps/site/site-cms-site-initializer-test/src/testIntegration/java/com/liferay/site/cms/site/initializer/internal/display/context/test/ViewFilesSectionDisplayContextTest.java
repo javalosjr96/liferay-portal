@@ -11,6 +11,7 @@ import com.liferay.frontend.data.set.model.FDSActionDropdownItem;
 import com.liferay.frontend.data.set.test.util.FrontendDataSetTestUtil;
 import com.liferay.object.constants.ObjectEntryFolderConstants;
 import com.liferay.object.constants.ObjectFolderConstants;
+import com.liferay.petra.lang.SafeCloseable;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.kernel.exception.PortalException;
 import com.liferay.portal.kernel.json.JSONUtil;
@@ -19,6 +20,7 @@ import com.liferay.portal.kernel.license.util.LicenseManagerUtil;
 import com.liferay.portal.kernel.test.TestInfo;
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.rule.Sync;
+import com.liferay.portal.kernel.test.util.FeatureFlagTestUtil;
 import com.liferay.portal.kernel.util.HashMapBuilder;
 import com.liferay.portal.kernel.util.LinkedHashMapBuilder;
 import com.liferay.portal.test.rule.Inject;
@@ -89,10 +91,6 @@ public class ViewFilesSectionDisplayContextTest
 				"post", bulkActionDropdownItems.remove(8));
 		}
 
-		Assert.assertEquals(
-			bulkActionDropdownItems.toString(), 15,
-			bulkActionDropdownItems.size());
-
 		FrontendDataSetTestUtil.assertFDSActionDropdownItem(
 			"trash", "delete", "Delete", null, bulkActionDropdownItems.get(0));
 		FrontendDataSetTestUtil.assertFDSActionDropdownItem(
@@ -137,6 +135,10 @@ public class ViewFilesSectionDisplayContextTest
 			"password-policies", "reset-to-default-permissions",
 			"Reset to Default Permissions", null,
 			bulkActionDropdownItems.get(14));
+
+		Assert.assertEquals(
+			bulkActionDropdownItems.toString(), 15,
+			bulkActionDropdownItems.size());
 	}
 
 	@Test
@@ -155,6 +157,31 @@ public class ViewFilesSectionDisplayContextTest
 			},
 			fdsActionDropdownItems);
 		assertUpdateDatesFDSActionDropdownItem(fdsActionDropdownItems.get(11));
+
+		try (SafeCloseable safeCloseable =
+				FeatureFlagTestUtil.setFeatureFlagsWithSafeCloseable(
+					true, "LPD-103654")) {
+
+			fdsActionDropdownItems = getFDSActionDropdownItems();
+
+			assertFDSActionDropdownItemIds(
+				new String[] {
+					"editFolder", "actionLink", "edit-image", "view-content",
+					"view-file", "actionLinkFolder", "show-details",
+					"translate", "download", "download-folder", "expire",
+					"update-dates-menu", "subscribe", "unsubscribe",
+					"version-history", "move", "copy-menu",
+					"export-for-translation", "import-translation", "share",
+					"permissions-menu", "delete"
+				},
+				fdsActionDropdownItems);
+			FrontendDataSetTestUtil.assertFDSActionDropdownItem(
+				"bell-on", "subscribe", "Subscribe", "post",
+				fdsActionDropdownItems.get(12));
+			FrontendDataSetTestUtil.assertFDSActionDropdownItem(
+				"bell-off", "unsubscribe", "Unsubscribe", "post",
+				fdsActionDropdownItems.get(13));
+		}
 	}
 
 	@Override

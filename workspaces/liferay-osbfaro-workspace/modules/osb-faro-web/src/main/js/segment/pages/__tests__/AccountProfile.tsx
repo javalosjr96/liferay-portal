@@ -1,16 +1,12 @@
 import * as API from 'shared/api';
 import AccountProfile from '../AccountProfile';
 import DataSourcesProvider from 'shared/context/dataSources';
-import mockStore from 'test/mock-store';
 import React from 'react';
-import {ChannelContext} from 'shared/context/channel';
-import {cleanup, fireEvent, render, screen} from '@testing-library/react';
-import {mockChannelContext} from 'test/mock-channel-context';
+import {cleanup, fireEvent, render, screen} from 'test/render';
 import {mockSegment} from 'test/data';
-import {Provider} from 'react-redux';
 import {Segment} from 'shared/util/records';
 import {SegmentCategories, SegmentStates} from 'shared/util/constants';
-import {MemoryRouter} from 'react-router';
+import {WorkspacePage} from 'test/mock-page-context';
 
 type FakeFilter = {
 	id: string;
@@ -51,28 +47,23 @@ jest.mock('shared/hooks/useTimeZone', () => ({
 
 const renderAccountProfile = (data = {}) =>
 	render(
-		<Provider store={mockStore()}>
-			<MemoryRouter>
-				<ChannelContext.Provider value={mockChannelContext() as any}>
-					<DataSourcesProvider groupId="23">
-						<AccountProfile
-							channelId="123"
-							groupId="23"
-							segment={
-								new Segment(
-									mockSegment(0, {
-										externalReferenceCode: 'my-erc',
-										segmentCategory:
-											SegmentCategories.Account,
-										...data,
-									})
-								)
-							}
-						/>
-					</DataSourcesProvider>
-				</ChannelContext.Provider>
-			</MemoryRouter>
-		</Provider>
+		<WorkspacePage channelId="123" params={{id: '0'}}>
+			<DataSourcesProvider groupId="23">
+				<AccountProfile
+					channelId="123"
+					groupId="23"
+					segment={
+						new Segment(
+							mockSegment(0, {
+								externalReferenceCode: 'my-erc',
+								segmentCategory: SegmentCategories.Account,
+								...data,
+							})
+						)
+					}
+				/>
+			</DataSourcesProvider>
+		</WorkspacePage>
 	);
 
 describe('AccountProfile', () => {
@@ -87,9 +78,13 @@ describe('AccountProfile', () => {
 	it('should render the segment name, its type and its external reference code', () => {
 		renderAccountProfile();
 
-		expect(screen.getByRole('heading', {name: 'Seattle0'})).toBeTruthy();
-		expect(screen.getByText(/^account batch segment$/i)).toBeTruthy();
-		expect(screen.getByText('ERC: my-erc')).toBeTruthy();
+		expect(
+			screen.getByRole('heading', {name: 'Seattle0'})
+		).toBeInTheDocument();
+		expect(
+			screen.getByText(/^account batch segment$/i)
+		).toBeInTheDocument();
+		expect(screen.getByText('ERC: my-erc')).toBeInTheDocument();
 	});
 
 	it('should warn that the membership is still being processed', () => {
@@ -99,7 +94,7 @@ describe('AccountProfile', () => {
 			screen.getByText(
 				/^segment data is processing, please check back later\.$/i
 			)
-		).toBeTruthy();
+		).toBeInTheDocument();
 	});
 
 	it('should warn that the segment is disabled', () => {
@@ -109,7 +104,7 @@ describe('AccountProfile', () => {
 			screen.getByText(
 				/^this segment is disabled because some criteria has been affected by removal of a data source\. to continue using this segment please update the criteria\.$/i
 			)
-		).toBeTruthy();
+		).toBeInTheDocument();
 	});
 
 	it('should not show any alert when the segment is ready', () => {
@@ -124,10 +119,8 @@ describe('AccountProfile', () => {
 		fireEvent.click(screen.getByRole('button', {name: /^menu$/i}));
 
 		expect(
-			screen
-				.getByRole('menuitem', {name: /^edit segment$/i})
-				.getAttribute('href')
-		).toMatch(/\/segments\/0\/edit$/);
+			screen.getByRole('menuitem', {name: /^edit segment$/i})
+		).toHaveAttribute('href', '/edit-segment?id=0');
 	});
 
 	it('should list the accounts matching the segment', async () => {
@@ -135,7 +128,7 @@ describe('AccountProfile', () => {
 
 		await screen.findByTestId('fds-component');
 
-		expect(screen.getByText('SEGMENT MEMBERSHIP')).toBeTruthy();
+		expect(screen.getByText('SEGMENT MEMBERSHIP')).toBeInTheDocument();
 		expect(lastApiURL).toBe(
 			'/o/faro/contacts/23/account/search?channelId=123&segmentId=0'
 		);
@@ -180,7 +173,7 @@ describe('AccountProfile', () => {
 
 		expect(
 			screen.getByRole('menuitem', {name: /^download csv$/i})
-		).toBeTruthy();
+		).toBeInTheDocument();
 	});
 
 	it('should display the segment criteria', () => {
@@ -189,9 +182,9 @@ describe('AccountProfile', () => {
 				"accounts.filter(filter='industry eq ''Technology''')",
 		});
 
-		expect(screen.getByText(/^industry$/i)).toBeTruthy();
-		expect(screen.getByText(/^segment criteria$/i)).toBeTruthy();
-		expect(screen.getByText('"Technology"')).toBeTruthy();
+		expect(screen.getByText(/^industry$/i)).toBeInTheDocument();
+		expect(screen.getByText(/^segment criteria$/i)).toBeInTheDocument();
+		expect(screen.getByText('"Technology"')).toBeInTheDocument();
 	});
 
 	it('should open the manage notifications modal with the workspace and segment IDs', async () => {

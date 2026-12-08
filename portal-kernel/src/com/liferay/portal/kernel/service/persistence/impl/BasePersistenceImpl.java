@@ -36,6 +36,7 @@ import com.liferay.portal.kernel.change.tracking.CTCollectionThreadLocal;
 import com.liferay.portal.kernel.configuration.Configuration;
 import com.liferay.portal.kernel.configuration.Filter;
 import com.liferay.portal.kernel.dao.db.DB;
+import com.liferay.portal.kernel.dao.db.DBInParametersUtil;
 import com.liferay.portal.kernel.dao.db.DBManagerUtil;
 import com.liferay.portal.kernel.dao.db.DBType;
 import com.liferay.portal.kernel.dao.orm.Dialect;
@@ -104,7 +105,6 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -372,7 +372,8 @@ public class BasePersistenceImpl
 			FinderPath finderPath = new FinderPath(
 				FinderPath.encodeDSLQueryCacheName(tableNames), "dslQuery",
 				ArrayUtil.append(
-					sb.getStrings(), _getAliasTypes(select.getExpressions())),
+					ArrayUtil.subset(sb.getStrings(), 0, sb.index()),
+					_getAliasTypes(select.getExpressions())),
 				new String[0], projectionType == ProjectionType.MODELS);
 
 			Object[] arguments = _getArguments(defaultASTNodeListener);
@@ -1454,6 +1455,80 @@ public class BasePersistenceImpl
 	}
 
 	@SuppressWarnings("unchecked")
+	private void _fetchByPrimaryKeys(
+		CTPersistenceHelper ctPersistenceHelper, EntityCache entityCache,
+		Map<Serializable, T> map,
+		Collection<Serializable> uncachedPrimaryKeys) {
+
+		StringBundler sb = new StringBundler(
+			(2 * uncachedPrimaryKeys.size()) + 5);
+
+		sb.append(getSelectSQL());
+		sb.append(" WHERE ");
+		sb.append(_entityAliasPrefix);
+		sb.append(getPKFieldName());
+		sb.append(" IN (");
+
+		if (_modelPKType == ModelPKType.STRING) {
+			for (int i = 0; i < uncachedPrimaryKeys.size(); i++) {
+				sb.append("?");
+
+				sb.append(",");
+			}
+		}
+		else {
+			for (Serializable primaryKey : uncachedPrimaryKeys) {
+				sb.append((long)primaryKey);
+
+				sb.append(",");
+			}
+		}
+
+		sb.setIndex(sb.index() - 1);
+
+		sb.append(")");
+
+		String sql = sb.toString();
+
+		Session session = null;
+
+		try {
+			session = openSession();
+
+			Query query = session.createQuery(sql);
+
+			if (_modelPKType == ModelPKType.STRING) {
+				QueryPos queryPos = QueryPos.getInstance(query);
+
+				for (Serializable primaryKey : uncachedPrimaryKeys) {
+					queryPos.add(primaryKey);
+				}
+			}
+
+			for (T model : (List<T>)query.list()) {
+				map.put(model.getPrimaryKeyObj(), model);
+
+				cacheResult(model);
+
+				uncachedPrimaryKeys.remove(model.getPrimaryKeyObj());
+			}
+
+			if (ctPersistenceHelper == null) {
+				for (Serializable primaryKey : uncachedPrimaryKeys) {
+					entityCache.putResult(
+						_modelImplClass, primaryKey, nullModel);
+				}
+			}
+		}
+		catch (Exception exception) {
+			throw processException(exception);
+		}
+		finally {
+			closeSession(session);
+		}
+	}
+
+	@SuppressWarnings("unchecked")
 	private Map<Serializable, T> _fetchByPrimaryKeys(
 		Set<Serializable> primaryKeys,
 		CTPersistenceHelper ctPersistenceHelper) {
@@ -1533,92 +1608,10 @@ public class BasePersistenceImpl
 			return map;
 		}
 
-		if ((databaseInMaxParameters > 0) &&
-			(uncachedPrimaryKeys.size() > databaseInMaxParameters)) {
-
-			Iterator<Serializable> iterator = uncachedPrimaryKeys.iterator();
-
-			while (iterator.hasNext()) {
-				Set<Serializable> page = new HashSet<>();
-
-				for (int i = 0;
-					 (i < databaseInMaxParameters) && iterator.hasNext(); i++) {
-
-					page.add(iterator.next());
-				}
-
-				map.putAll(fetchByPrimaryKeys(page));
-			}
-
-			return map;
-		}
-
-		StringBundler sb = new StringBundler(
-			(2 * uncachedPrimaryKeys.size()) + 5);
-
-		sb.append(getSelectSQL());
-		sb.append(" WHERE ");
-		sb.append(_entityAliasPrefix);
-		sb.append(getPKFieldName());
-		sb.append(" IN (");
-
-		if (_modelPKType == ModelPKType.STRING) {
-			for (int i = 0; i < uncachedPrimaryKeys.size(); i++) {
-				sb.append("?");
-
-				sb.append(",");
-			}
-		}
-		else {
-			for (Serializable primaryKey : uncachedPrimaryKeys) {
-				sb.append((long)primaryKey);
-
-				sb.append(",");
-			}
-		}
-
-		sb.setIndex(sb.index() - 1);
-
-		sb.append(")");
-
-		String sql = sb.toString();
-
-		Session session = null;
-
-		try {
-			session = openSession();
-
-			Query query = session.createQuery(sql);
-
-			if (_modelPKType == ModelPKType.STRING) {
-				QueryPos queryPos = QueryPos.getInstance(query);
-
-				for (Serializable primaryKey : uncachedPrimaryKeys) {
-					queryPos.add(primaryKey);
-				}
-			}
-
-			for (T model : (List<T>)query.list()) {
-				map.put(model.getPrimaryKeyObj(), model);
-
-				cacheResult(model);
-
-				uncachedPrimaryKeys.remove(model.getPrimaryKeyObj());
-			}
-
-			if (ctPersistenceHelper == null) {
-				for (Serializable primaryKey : uncachedPrimaryKeys) {
-					entityCache.putResult(
-						_modelImplClass, primaryKey, nullModel);
-				}
-			}
-		}
-		catch (Exception exception) {
-			throw processException(exception);
-		}
-		finally {
-			closeSession(session);
-		}
+		DBInParametersUtil.forEach(
+			uncachedPrimaryKeys, databaseInMaxParameters,
+			primaryKeysBatch -> _fetchByPrimaryKeys(
+				ctPersistenceHelper, entityCache, map, primaryKeysBatch));
 
 		return map;
 	}

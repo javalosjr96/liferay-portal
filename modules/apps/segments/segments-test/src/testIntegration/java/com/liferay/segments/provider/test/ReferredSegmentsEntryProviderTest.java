@@ -12,10 +12,8 @@ import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.model.Organization;
 import com.liferay.portal.kernel.model.RoleConstants;
 import com.liferay.portal.kernel.model.User;
-import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.rule.DeleteAfterTestRun;
 import com.liferay.portal.kernel.test.rule.Sync;
-import com.liferay.portal.kernel.test.rule.SynchronousDestinationTestRule;
 import com.liferay.portal.kernel.test.util.GroupTestUtil;
 import com.liferay.portal.kernel.test.util.OrganizationTestUtil;
 import com.liferay.portal.kernel.test.util.UserTestUtil;
@@ -53,10 +51,8 @@ public class ReferredSegmentsEntryProviderTest {
 
 	@ClassRule
 	@Rule
-	public static final AggregateTestRule aggregateTestRule =
-		new AggregateTestRule(
-			new LiferayIntegrationTestRule(),
-			SynchronousDestinationTestRule.INSTANCE);
+	public static final LiferayIntegrationTestRule liferayIntegrationTestRule =
+		new LiferayIntegrationTestRule();
 
 	@Before
 	public void setUp() throws Exception {
@@ -529,9 +525,10 @@ public class ReferredSegmentsEntryProviderTest {
 				context);
 
 		Assert.assertEquals(
-			Arrays.toString(segmentsEntryIds), 1, segmentsEntryIds.length);
-		Assert.assertEquals(
 			segmentsEntry.getSegmentsEntryId(), segmentsEntryIds[0]);
+
+		Assert.assertEquals(
+			Arrays.toString(segmentsEntryIds), 1, segmentsEntryIds.length);
 	}
 
 	@Test
@@ -645,9 +642,10 @@ public class ReferredSegmentsEntryProviderTest {
 				new Context());
 
 		Assert.assertEquals(
-			Arrays.toString(segmentsEntryIds), 1, segmentsEntryIds.length);
-		Assert.assertEquals(
 			segmentsEntry.getSegmentsEntryId(), segmentsEntryIds[0]);
+
+		Assert.assertEquals(
+			Arrays.toString(segmentsEntryIds), 1, segmentsEntryIds.length);
 	}
 
 	@Test
@@ -676,9 +674,10 @@ public class ReferredSegmentsEntryProviderTest {
 				new Context());
 
 		Assert.assertEquals(
-			Arrays.toString(segmentsEntryIds), 1, segmentsEntryIds.length);
-		Assert.assertEquals(
 			segmentsEntry.getSegmentsEntryId(), segmentsEntryIds[0]);
+
+		Assert.assertEquals(
+			Arrays.toString(segmentsEntryIds), 1, segmentsEntryIds.length);
 	}
 
 	@Inject(

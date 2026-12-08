@@ -25,7 +25,6 @@ import com.liferay.petra.string.StringPool;
 import com.liferay.portal.dao.orm.common.SQLTransformer;
 import com.liferay.portal.events.StartupHelperUtil;
 import com.liferay.portal.image.ImageToolUtil;
-import com.liferay.portal.kernel.bean.BeanPropertiesUtil;
 import com.liferay.portal.kernel.change.tracking.CTCollectionPreviewThreadLocal;
 import com.liferay.portal.kernel.cluster.ClusterExecutorUtil;
 import com.liferay.portal.kernel.cluster.ClusterInvokeThreadLocal;
@@ -285,6 +284,7 @@ import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.LongConsumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -5391,9 +5391,11 @@ public class PortalImpl implements Portal {
 			userName = auditedModel.getUserName();
 		}
 		else {
-			userId = BeanPropertiesUtil.getLongSilent(baseModel, "userId");
-			userName = BeanPropertiesUtil.getStringSilent(
-				baseModel, "userName");
+			Map<String, Object> modelAttributes =
+				baseModel.getModelAttributes();
+
+			userId = GetterUtil.getLong(modelAttributes.get("userId"));
+			userName = GetterUtil.getString(modelAttributes.get("userName"));
 		}
 
 		if (userId == 0) {
@@ -6403,17 +6405,16 @@ public class PortalImpl implements Portal {
 
 	@Override
 	public void updateImageId(
-			BaseModel<?> baseModel, boolean hasImage, byte[] bytes,
-			String fieldName, long maxSize, int maxHeight, int maxWidth)
+			long companyId, long imageId, LongConsumer imageIdConsumer,
+			boolean hasImage, byte[] bytes, long maxSize, int maxHeight,
+			int maxWidth)
 		throws PortalException {
-
-		long imageId = BeanPropertiesUtil.getLong(baseModel, fieldName);
 
 		if (!hasImage) {
 			if (imageId > 0) {
 				ImageLocalServiceUtil.deleteImage(imageId);
 
-				BeanPropertiesUtil.setProperty(baseModel, fieldName, 0);
+				imageIdConsumer.accept(0);
 			}
 
 			return;
@@ -6455,12 +6456,10 @@ public class PortalImpl implements Portal {
 		}
 		else {
 			image = ImageLocalServiceUtil.updateImage(
-				BeanPropertiesUtil.getLong(baseModel, "companyId"),
-				CounterLocalServiceUtil.increment(), bytes);
+				companyId, CounterLocalServiceUtil.increment(), bytes);
 		}
 
-		BeanPropertiesUtil.setProperty(
-			baseModel, fieldName, image.getImageId());
+		imageIdConsumer.accept(image.getImageId());
 	}
 
 	@Override

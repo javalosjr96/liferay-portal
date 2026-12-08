@@ -12,12 +12,15 @@ import co.elastic.clients.elasticsearch.indices.CreateIndexResponse;
 import co.elastic.clients.elasticsearch.indices.DeleteIndexRequest;
 import co.elastic.clients.elasticsearch.indices.ElasticsearchIndicesClient;
 import co.elastic.clients.elasticsearch.indices.ExistsRequest;
+import co.elastic.clients.elasticsearch.indices.GetAliasRequest;
+import co.elastic.clients.elasticsearch.indices.GetAliasResponse;
 import co.elastic.clients.elasticsearch.indices.IndexSettings;
 import co.elastic.clients.elasticsearch.indices.OpenRequest;
 import co.elastic.clients.elasticsearch.indices.PutIndicesSettingsRequest;
 import co.elastic.clients.json.JsonpMapper;
 import co.elastic.clients.transport.endpoints.BooleanResponse;
 
+import com.liferay.osgi.service.tracker.collections.ActivationScope;
 import com.liferay.osgi.service.tracker.collections.EagerServiceTrackerCustomizer;
 import com.liferay.osgi.service.tracker.collections.list.ServiceTrackerList;
 import com.liferay.osgi.service.tracker.collections.list.ServiceTrackerListFactory;
@@ -30,14 +33,13 @@ import com.liferay.portal.kernel.log.Log;
 import com.liferay.portal.kernel.log.LogFactoryUtil;
 import com.liferay.portal.kernel.model.CompanyConstants;
 import com.liferay.portal.kernel.service.CompanyLocalService;
-import com.liferay.portal.kernel.util.PortalRunMode;
+import com.liferay.portal.kernel.util.ListUtil;
 import com.liferay.portal.kernel.util.SetUtil;
 import com.liferay.portal.kernel.util.Validator;
 import com.liferay.portal.search.elasticsearch8.internal.configuration.ElasticsearchConfigurationWrapper;
 import com.liferay.portal.search.elasticsearch8.internal.connection.ElasticsearchConnectionManager;
 import com.liferay.portal.search.elasticsearch8.internal.connection.ElasticsearchConnectionNotInitializedException;
 import com.liferay.portal.search.elasticsearch8.internal.index.constants.IndexSettingsConstants;
-import com.liferay.portal.search.elasticsearch8.internal.index.util.IndexFactoryCompanyIdRegistryUtil;
 import com.liferay.portal.search.elasticsearch8.internal.settings.SettingsHelper;
 import com.liferay.portal.search.elasticsearch8.internal.util.JsonpUtil;
 import com.liferay.portal.search.elasticsearch8.internal.util.ResourceUtil;
@@ -51,20 +53,48 @@ import jakarta.json.spi.JsonProvider;
 
 import java.io.IOException;
 
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 
 import org.osgi.framework.BundleContext;
 import org.osgi.framework.ServiceReference;
-import org.osgi.service.component.annotations.Activate;
-import org.osgi.service.component.annotations.Component;
-import org.osgi.service.component.annotations.Deactivate;
-import org.osgi.service.component.annotations.Reference;
 
 /**
  * @author João Victor Alves
  */
-@Component(service = CompanyIndexHelper.class)
 public class CompanyIndexHelper {
+
+	public CompanyIndexHelper(
+		ActivationScope activationScope, BundleContext bundleContext,
+		CompanyLocalService companyLocalService,
+		ElasticsearchConfigurationWrapper elasticsearchConfigurationWrapper,
+		ElasticsearchConnectionManager elasticsearchConnectionManager,
+		IndexNameBuilder indexNameBuilder, JSONFactory jsonFactory,
+		SearchEngineInformation searchEngineInformation) {
+
+		_companyLocalService = companyLocalService;
+		_elasticsearchConfigurationWrapper = elasticsearchConfigurationWrapper;
+		_elasticsearchConnectionManager = elasticsearchConnectionManager;
+		_indexNameBuilder = indexNameBuilder;
+		_jsonFactory = jsonFactory;
+		_searchEngineInformation = searchEngineInformation;
+
+		_companyIndexListenerServiceTrackerList = activationScope.add(
+			ServiceTrackerListFactory.open(
+				bundleContext, CompanyIndexListener.class));
+		_companyIndexMappingsContributorServiceTrackerList =
+			activationScope.add(
+				_openServiceTrackerList(
+					bundleContext, CompanyIndexMappingsContributor.class,
+					this::_processCompanyIndexMappingsContributor));
+		_companyIndexSettingsContributorServiceTrackerList =
+			activationScope.add(
+				_openServiceTrackerList(
+					bundleContext, CompanyIndexSettingsContributor.class,
+					this::_processCompanyIndexSettingsContributor));
+	}
 
 	public void createIndex(
 		long companyId, ElasticsearchIndicesClient elasticsearchIndicesClient,
@@ -135,6 +165,33 @@ public class CompanyIndexHelper {
 		}
 	}
 
+	public String fetchIndexName(
+			long companyId,
+			ElasticsearchIndicesClient elasticsearchIndicesClient)
+		throws IOException {
+
+		GetAliasResponse getAliasResponse = elasticsearchIndicesClient.getAlias(
+			GetAliasRequest.of(
+				getAliasRequest -> getAliasRequest.ignoreUnavailable(
+					true
+				).index(
+					getIndexName(companyId)
+				)));
+
+		List<String> indexNames = ListUtil.fromMapKeys(
+			getAliasResponse.result());
+
+		if (indexNames.isEmpty()) {
+			return null;
+		}
+
+		return indexNames.get(0);
+	}
+
+	public Set<Long> getCompanyIds() {
+		return _companyIds;
+	}
+
 	public String getIndexName(long companyId) {
 		return _indexNameBuilder.getIndexName(companyId);
 	}
@@ -155,6 +212,14 @@ public class CompanyIndexHelper {
 		}
 	}
 
+	public void registerCompanyId(long companyId) {
+		_companyIds.add(companyId);
+	}
+
+	public void unregisterCompanyId(long companyId) {
+		_companyIds.remove(companyId);
+	}
+
 	public void updateIndex(
 		long companyId, ElasticsearchIndicesClient elasticsearchIndicesClient,
 		String indexName) {
@@ -170,37 +235,6 @@ public class CompanyIndexHelper {
 		mappingsHelper.putDefaultOrOverrideMappings();
 
 		_putNondefaultMappings(mappingsHelper);
-	}
-
-	@Activate
-	protected void activate(BundleContext bundleContext) {
-		_companyIndexListenerServiceTrackerList =
-			ServiceTrackerListFactory.open(
-				bundleContext, CompanyIndexListener.class);
-
-		_companyIndexMappingsContributorServiceTrackerList =
-			_openServiceTrackerList(
-				bundleContext, CompanyIndexMappingsContributor.class,
-				this::_processCompanyIndexMappingsContributor);
-		_companyIndexSettingsContributorServiceTrackerList =
-			_openServiceTrackerList(
-				bundleContext, CompanyIndexSettingsContributor.class,
-				this::_processCompanyIndexSettingsContributor);
-	}
-
-	@Deactivate
-	protected void deactivate() {
-		if (_companyIndexListenerServiceTrackerList != null) {
-			_companyIndexListenerServiceTrackerList.close();
-		}
-
-		if (_companyIndexMappingsContributorServiceTrackerList != null) {
-			_companyIndexMappingsContributorServiceTrackerList.close();
-		}
-
-		if (_companyIndexSettingsContributorServiceTrackerList != null) {
-			_companyIndexSettingsContributorServiceTrackerList.close();
-		}
 	}
 
 	private PutIndicesSettingsRequest _buildPutIndicesSettingsRequest(
@@ -345,17 +379,6 @@ public class CompanyIndexHelper {
 				getClass(), IndexSettingsConstants.INDEX_SETTINGS_FILE_NAME));
 	}
 
-	private void _loadTestModeSettings(SettingsHelper settingsHelper) {
-		if (!PortalRunMode.isTestMode()) {
-			return;
-		}
-
-		settingsHelper.put("index.refresh_interval", "1ms");
-		settingsHelper.put("index.search.slowlog.threshold.fetch.warn", "-1");
-		settingsHelper.put("index.search.slowlog.threshold.query.warn", "-1");
-		settingsHelper.put("index.translog.sync_interval", "100ms");
-	}
-
 	private <T> ServiceTrackerList<T> _openServiceTrackerList(
 		BundleContext bundleContext, Class<T> clazz, Consumer<T> consumer) {
 
@@ -399,9 +422,7 @@ public class CompanyIndexHelper {
 
 		String mappings = companyIndexMappingsContributor.contributeMappings();
 
-		for (long companyId :
-				IndexFactoryCompanyIdRegistryUtil.getCompanyIds()) {
-
+		for (long companyId : _companyIds) {
 			String indexName = getIndexName(companyId);
 
 			MappingsHelper mappingsHelper = new MappingsHelper(
@@ -433,9 +454,7 @@ public class CompanyIndexHelper {
 			return;
 		}
 
-		for (long companyId :
-				IndexFactoryCompanyIdRegistryUtil.getCompanyIds()) {
-
+		for (long companyId : _companyIds) {
 			SettingsHelper settingsHelper = new SettingsHelper();
 
 			settingsHelper.loadFromSource(
@@ -513,8 +532,6 @@ public class CompanyIndexHelper {
 
 		_loadDefaultSettings(settingsHelper);
 
-		_loadTestModeSettings(settingsHelper);
-
 		_loadAdditionalSettings(companyId, settingsHelper, true);
 
 		builder.settings(
@@ -555,30 +572,20 @@ public class CompanyIndexHelper {
 	private static final Log _log = LogFactoryUtil.getLog(
 		CompanyIndexHelper.class);
 
-	private ServiceTrackerList<CompanyIndexListener>
+	private final Set<Long> _companyIds = ConcurrentHashMap.newKeySet();
+	private final ServiceTrackerList<CompanyIndexListener>
 		_companyIndexListenerServiceTrackerList;
-	private ServiceTrackerList<CompanyIndexMappingsContributor>
+	private final ServiceTrackerList<CompanyIndexMappingsContributor>
 		_companyIndexMappingsContributorServiceTrackerList;
-	private ServiceTrackerList<CompanyIndexSettingsContributor>
+	private final ServiceTrackerList<CompanyIndexSettingsContributor>
 		_companyIndexSettingsContributorServiceTrackerList;
-
-	@Reference
-	private CompanyLocalService _companyLocalService;
-
-	@Reference
-	private ElasticsearchConfigurationWrapper
+	private final CompanyLocalService _companyLocalService;
+	private final ElasticsearchConfigurationWrapper
 		_elasticsearchConfigurationWrapper;
-
-	@Reference
-	private ElasticsearchConnectionManager _elasticsearchConnectionManager;
-
-	@Reference
-	private IndexNameBuilder _indexNameBuilder;
-
-	@Reference
-	private JSONFactory _jsonFactory;
-
-	@Reference
-	private SearchEngineInformation _searchEngineInformation;
+	private final ElasticsearchConnectionManager
+		_elasticsearchConnectionManager;
+	private final IndexNameBuilder _indexNameBuilder;
+	private final JSONFactory _jsonFactory;
+	private final SearchEngineInformation _searchEngineInformation;
 
 }

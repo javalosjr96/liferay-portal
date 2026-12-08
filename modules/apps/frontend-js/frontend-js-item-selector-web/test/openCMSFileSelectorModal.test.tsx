@@ -13,6 +13,8 @@ import {
 	setLastBreadcrumbFolders,
 } from '../src/main/resources/META-INF/resources/item_selector/lastBreadcrumbFoldersMemory';
 import openCMSFileSelectorModal from '../src/main/resources/META-INF/resources/item_selector/openCMSFileSelectorModal';
+import {clearSitesCache} from '../src/main/resources/META-INF/resources/utils/fetchSites';
+import {decodeSearchURL} from './__lib__';
 
 const FOLDER_MEMORY_KEY = 'test-field';
 
@@ -50,9 +52,7 @@ const mockedFetch = fetch as jest.Mock;
 
 function getDecodedSearchURLs() {
 	return mockedFetch.mock.calls
-		.map(([url]) =>
-			decodeURIComponent(url?.toString?.() ?? '').replace(/\+/g, ' ')
-		)
+		.map(([url]) => decodeSearchURL(url?.toString?.() ?? ''))
 		.filter((url) => url.includes('/o/search/v1.0/search'));
 }
 
@@ -318,6 +318,82 @@ describe('openCMSFileSelectorModal', () => {
 		});
 	});
 
+	it('reopens at the root when a remembered DL folder was deleted', async () => {
+		setLastBreadcrumbFolders(FOLDER_MEMORY_KEY, [
+			{id: null, label: 'Files'},
+			{id: 555, label: 'Folder', scopeId: 1, type: 'dl'},
+		]);
+
+		mockedFetch.mockImplementation((url) => {
+			if (url.toString().includes('/document-folders/555')) {
+				return Promise.resolve({ok: false, status: 404});
+			}
+
+			return jsonResponse([fileItem]);
+		});
+
+		openModal({
+			folderMemoryKey: FOLDER_MEMORY_KEY,
+			groupId: 123,
+			onSelect: jest.fn(),
+		});
+
+		await screen.findByRole('dialog');
+
+		await waitFor(() => {
+			expect(getLastBreadcrumbFolders(FOLDER_MEMORY_KEY)).toBeNull();
+		});
+
+		await waitFor(() => {
+			expect(
+				getDecodedSearchURLs().some(
+					(url) => !url.includes('folderId eq ')
+				)
+			).toBe(true);
+		});
+
+		expect(
+			mockedFetch.mock.calls.some(([url]) =>
+				url?.toString?.().includes('/document-folders/555')
+			)
+		).toBe(true);
+	});
+
+	it('keeps a remembered DL folder when its validation request fails transiently', async () => {
+		setLastBreadcrumbFolders(FOLDER_MEMORY_KEY, [
+			{id: null, label: 'Files'},
+			{id: 555, label: 'Folder', scopeId: 1, type: 'dl'},
+		]);
+
+		mockedFetch.mockImplementation((url) => {
+			if (url.toString().includes('/document-folders/555')) {
+				return Promise.resolve({ok: false, status: 500});
+			}
+
+			return jsonResponse([fileItem]);
+		});
+
+		openModal({
+			folderMemoryKey: FOLDER_MEMORY_KEY,
+			groupId: 123,
+			onSelect: jest.fn(),
+		});
+
+		await screen.findByRole('dialog');
+
+		await waitFor(() => {
+			expect(getDecodedSearchURLs().length).toBeGreaterThan(0);
+		});
+
+		expect(getLastBreadcrumbFolders(FOLDER_MEMORY_KEY)).not.toBeNull();
+
+		expect(
+			getDecodedSearchURLs().every((url) =>
+				url.includes('folderId eq 555')
+			)
+		).toBe(true);
+	});
+
 	it('does not restore a folder remembered by a different field', async () => {
 		setLastBreadcrumbFolders(FOLDER_MEMORY_KEY, [
 			{id: null, label: 'Files'},
@@ -339,5 +415,133 @@ describe('openCMSFileSelectorModal', () => {
 		expect(
 			getDecodedSearchURLs().every((url) => !url.includes('folderId eq '))
 		).toBe(true);
+	});
+
+	describe('with Sites sidebar enabled (LPD-95652)', () => {
+		beforeAll(() => {
+			Object.assign(Liferay.ThemeDisplay, {
+				getCompanyGroupId: () => 999,
+			});
+		});
+
+		afterAll(() => {
+			Object.assign(Liferay.ThemeDisplay, {
+				getCompanyGroupId: undefined,
+			});
+		});
+
+		beforeEach(() => {
+			clearSitesCache();
+
+			Liferay.FeatureFlags['LPD-95652'] = true;
+
+			mockedFetch.mockImplementation((url: string | URL) => {
+				if (url.toString().includes('/my-user-account/sites')) {
+					return Promise.resolve({
+						json: () =>
+							Promise.resolve({
+								items: [
+									{
+										descriptiveName: 'Site A',
+										id: 456,
+										name: 'Site A',
+									},
+								],
+							}),
+						ok: true,
+					});
+				}
+
+				return jsonResponse([fileItem]);
+			});
+		});
+
+		afterEach(() => {
+			Liferay.FeatureFlags['LPD-95652'] = false;
+		});
+
+		it('switches to DL search API when clicking a site in the sidebar', async () => {
+			const user = userEvent.setup();
+
+			openModal({
+				allowedExtensions: 'mp4',
+				groupId: 123,
+				onSelect: jest.fn(),
+			});
+
+			await screen.findByRole('dialog');
+
+			await user.click(await screen.findByText('Site A'));
+
+			await waitFor(() => {
+				expect(
+					getDecodedSearchURLs().some(
+						(url) =>
+							url.includes('scopeGroupId eq 456') &&
+							url.includes('folderId eq 0') &&
+							url.includes(
+								'com.liferay.document.library.kernel.model.DLFolder'
+							)
+					)
+				).toBe(true);
+			});
+		});
+
+		it('applies the extension filter to DL search request even when filters prop is also passed', async () => {
+			const user = userEvent.setup();
+
+			openModal({
+				allowedExtensions: 'mp4',
+				filters: ['(videoURL ne null)'],
+				groupId: 123,
+				onSelect: jest.fn(),
+			});
+
+			await screen.findByRole('dialog');
+
+			await user.click(await screen.findByText('Site A'));
+
+			await waitFor(() => {
+				expect(
+					getDecodedSearchURLs().some(
+						(url) =>
+							url.includes('scopeGroupId eq 456') &&
+							url.includes("extension in ('mp4')")
+					)
+				).toBe(true);
+			});
+		});
+
+		it('shows the site name in the breadcrumb root when reopening on a remembered DM source', async () => {
+			const user = userEvent.setup();
+
+			root = openModal({
+				folderMemoryKey: 'dm-remember-test',
+				groupId: 123,
+				onSelect: jest.fn(),
+			}) as {unmount?: () => void};
+
+			await user.click(await screen.findByText('Site A'));
+
+			root.unmount?.();
+			document.body.innerHTML = '';
+			root = undefined;
+
+			clearSitesCache();
+
+			openModal({
+				folderMemoryKey: 'dm-remember-test',
+				onSelect: jest.fn(),
+			});
+
+			await waitFor(() => {
+				const breadcrumbWrapper = document.querySelector(
+					'.item-selector-modal-breadcrumb-wrapper'
+				);
+
+				expect(breadcrumbWrapper).toHaveTextContent('Site A');
+				expect(breadcrumbWrapper).not.toHaveTextContent('files');
+			});
+		});
 	});
 });

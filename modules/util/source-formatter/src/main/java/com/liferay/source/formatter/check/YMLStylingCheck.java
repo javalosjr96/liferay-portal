@@ -17,6 +17,7 @@ import com.liferay.source.formatter.check.util.YMLSourceUtil;
 
 import java.io.IOException;
 
+import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -43,6 +44,7 @@ public class YMLStylingCheck extends BaseFileCheck {
 		content = content.replaceAll(
 			"(\\A|\n)( *#)@? ?(review)(\\Z|\n)", "$1$2 @$3$4");
 		content = _formatDescription(content);
+		content = _formatFlowSequences(content);
 
 		return _formatQuotes(content);
 	}
@@ -95,34 +97,27 @@ public class YMLStylingCheck extends BaseFileCheck {
 			s = CharPool.QUOTE + unquotedValue + CharPool.QUOTE;
 		}
 
-		if ((s.charAt(0) == CharPool.QUOTE) &&
-			(s.charAt(s.length() - 1) == CharPool.QUOTE)) {
+		if ((s.charAt(0) != CharPool.QUOTE) ||
+			(s.charAt(s.length() - 1) != CharPool.QUOTE) || (s.length() == 2)) {
 
-			if (s.length() == 2) {
-				return s;
-			}
-
-			String unquotedValue = s.substring(1, s.length() - 1);
-
-			if (unquotedValue.contains(": ") || unquotedValue.contains("\\") ||
-				unquotedValue.endsWith(":") ||
-				unquotedValue.matches("-?\\d+(\\.\\d*)?") ||
-				unquotedValue.startsWith("#") ||
-				unquotedValue.startsWith("%") ||
-				unquotedValue.startsWith("&") ||
-				unquotedValue.startsWith("*") ||
-				unquotedValue.startsWith("[") ||
-				unquotedValue.startsWith("{") ||
-				_containsLogicalOperator(unquotedValue) ||
-				_isBooleanValue(unquotedValue) || _isNullValue(unquotedValue)) {
-
-				return s;
-			}
-
-			return s.substring(1, s.length() - 1);
+			return s;
 		}
 
-		return s;
+		String unquotedValue = s.substring(1, s.length() - 1);
+
+		if (unquotedValue.contains(": ") || unquotedValue.contains("\\") ||
+			unquotedValue.contains("{{") || unquotedValue.endsWith(":") ||
+			unquotedValue.matches("-?\\d+(\\.\\d*)?") ||
+			unquotedValue.startsWith("#") || unquotedValue.startsWith("%") ||
+			unquotedValue.startsWith("&") || unquotedValue.startsWith("*") ||
+			unquotedValue.startsWith("[") || unquotedValue.startsWith("{") ||
+			_containsLogicalOperator(unquotedValue) ||
+			_isBooleanValue(unquotedValue) || _isNullValue(unquotedValue)) {
+
+			return s;
+		}
+
+		return s.substring(1, s.length() - 1);
 	}
 
 	private String _formatDescription(String content) {
@@ -168,6 +163,64 @@ public class YMLStylingCheck extends BaseFileCheck {
 		return sb.toString();
 	}
 
+	private String _formatFlowSequences(String content) throws IOException {
+		try (UnsyncBufferedReader unsyncBufferedReader =
+				new UnsyncBufferedReader(new UnsyncStringReader(content))) {
+
+			String blockStyleLeadingSpaces = null;
+			boolean insideBlockStyle = false;
+			String line = null;
+			int lineNumber = 0;
+
+			while ((line = unsyncBufferedReader.readLine()) != null) {
+				lineNumber++;
+
+				if (insideBlockStyle) {
+					String leadingSpaces = SourceUtil.getLeadingSpaces(line);
+
+					if (Validator.isNull(line) ||
+						(leadingSpaces.length() >
+							blockStyleLeadingSpaces.length())) {
+
+						continue;
+					}
+
+					insideBlockStyle = false;
+				}
+
+				if (YMLSourceUtil.isBlockStyle(line)) {
+					blockStyleLeadingSpaces = SourceUtil.getLeadingSpaces(line);
+					insideBlockStyle = true;
+
+					continue;
+				}
+
+				Matcher matcher = _flowSequencePattern.matcher(line);
+
+				if (!matcher.matches()) {
+					continue;
+				}
+
+				String blockSequence = _getBlockSequence(
+					matcher.group(1) + StringPool.FOUR_SPACES,
+					matcher.group(3));
+
+				if (blockSequence == null) {
+					continue;
+				}
+
+				return StringUtil.replaceFirst(
+					content, line,
+					StringBundler.concat(
+						matcher.group(1), matcher.group(2), StringPool.COLON,
+						blockSequence),
+					getLineStartPos(content, lineNumber));
+			}
+		}
+
+		return content;
+	}
+
 	private String _formatQuotes(String content) throws IOException {
 		try (UnsyncBufferedReader unsyncBufferedReader =
 				new UnsyncBufferedReader(new UnsyncStringReader(content))) {
@@ -177,9 +230,14 @@ public class YMLStylingCheck extends BaseFileCheck {
 			String leadingSpaces = null;
 			String line = null;
 			int lineNumber = 0;
+			String trimmedLine = null;
 
 			while ((line = unsyncBufferedReader.readLine()) != null) {
 				lineNumber++;
+
+				String previousTrimmedLine = trimmedLine;
+
+				trimmedLine = StringUtil.trimLeading(line);
 
 				if (insideBlockStyle) {
 					leadingSpaces = SourceUtil.getLeadingSpaces(line);
@@ -198,12 +256,22 @@ public class YMLStylingCheck extends BaseFileCheck {
 					insideBlockStyle = true;
 				}
 
-				String trimmedLine = StringUtil.trimLeading(line);
-
 				int x = trimmedLine.indexOf(": ");
 
 				if (x == -1) {
-					continue;
+					if (!Objects.equals(previousTrimmedLine, "-")) {
+						continue;
+					}
+
+					String newValue = _fixQuotes(trimmedLine);
+
+					if (trimmedLine.equals(newValue)) {
+						continue;
+					}
+
+					return StringUtil.replaceFirst(
+						content, trimmedLine, newValue,
+						getLineStartPos(content, lineNumber));
 				}
 
 				String key = trimmedLine.substring(0, x);
@@ -234,6 +302,53 @@ public class YMLStylingCheck extends BaseFileCheck {
 		}
 
 		return content;
+	}
+
+	private String _getBlockSequence(
+		String indent, String flowSequenceEntries) {
+
+		if (flowSequenceEntries.contains("[") ||
+			flowSequenceEntries.contains("]") ||
+			flowSequenceEntries.contains("{")) {
+
+			return null;
+		}
+
+		StringBundler sb = new StringBundler();
+
+		for (String value : StringUtil.split(flowSequenceEntries)) {
+			value = StringUtil.trim(value);
+
+			if (Validator.isNull(value)) {
+				continue;
+			}
+
+			char firstChar = value.charAt(0);
+			char lastChar = value.charAt(value.length() - 1);
+
+			if (((firstChar == CharPool.APOSTROPHE) ||
+				 (firstChar == CharPool.QUOTE) ||
+				 (lastChar == CharPool.APOSTROPHE) ||
+				 (lastChar == CharPool.QUOTE)) &&
+				((value.length() == 1) || (firstChar != lastChar))) {
+
+				return null;
+			}
+
+			sb.append(StringPool.NEW_LINE);
+			sb.append(indent);
+			sb.append(StringPool.DASH);
+			sb.append(StringPool.NEW_LINE);
+			sb.append(indent);
+			sb.append(StringPool.FOUR_SPACES);
+			sb.append(value);
+		}
+
+		if (sb.index() == 0) {
+			return null;
+		}
+
+		return sb.toString();
 	}
 
 	private boolean _isBooleanFalse(String s) {
@@ -278,5 +393,7 @@ public class YMLStylingCheck extends BaseFileCheck {
 
 	private static final Pattern _descriptionPattern = Pattern.compile(
 		"(\\A|\n)( *)description:((?!\n.+:\n)(\n\\2 +.+)+)");
+	private static final Pattern _flowSequencePattern = Pattern.compile(
+		"( *)([^#:]+): \\[(.*)\\]");
 
 }

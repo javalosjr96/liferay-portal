@@ -47,6 +47,7 @@ import com.liferay.portal.kernel.workflow.WorkflowConstants;
 import com.liferay.portal.test.rule.FeatureFlag;
 import com.liferay.portal.test.rule.Inject;
 import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
+import com.liferay.portal.test.rule.PermissionCheckerMethodTestRule;
 import com.liferay.portal.test.rule.SynchronousMailTestRule;
 
 import java.util.Collections;
@@ -71,7 +72,9 @@ public class MentionsMessageServiceWrapperTest {
 	@Rule
 	public static final AggregateTestRule aggregateTestRule =
 		new AggregateTestRule(
-			new LiferayIntegrationTestRule(), SynchronousMailTestRule.INSTANCE);
+			new LiferayIntegrationTestRule(),
+			PermissionCheckerMethodTestRule.INSTANCE,
+			SynchronousMailTestRule.INSTANCE);
 
 	@Test
 	public void testUpdateStatus() throws Exception {
@@ -119,10 +122,6 @@ public class MentionsMessageServiceWrapperTest {
 			UserNotificationEventTestUtil.getUserNotificationEvents(
 				user1.getUserId());
 
-		Assert.assertEquals(
-			userNotificationEvents.toString(), 1,
-			userNotificationEvents.size());
-
 		UserNotificationFeedEntry userNotificationFeedEntry =
 			UserNotificationManagerUtil.interpret(
 				StringPool.BLANK, userNotificationEvents.get(0),
@@ -131,6 +130,10 @@ public class MentionsMessageServiceWrapperTest {
 		String body = userNotificationFeedEntry.getBody();
 
 		Assert.assertTrue(body.contains(" mentioned you in a comment in a "));
+
+		Assert.assertEquals(
+			userNotificationEvents.toString(), 1,
+			userNotificationEvents.size());
 
 		Assert.assertEquals(
 			0,

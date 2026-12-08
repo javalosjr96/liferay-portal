@@ -10,7 +10,6 @@ import com.liferay.asset.kernel.service.AssetEntryLocalService;
 import com.liferay.asset.link.constants.AssetLinkConstants;
 import com.liferay.asset.link.model.AssetLink;
 import com.liferay.asset.link.service.AssetLinkLocalService;
-import com.liferay.diff.DiffHtml;
 import com.liferay.document.library.helper.DLURLHelper;
 import com.liferay.document.library.kernel.exception.NoSuchFileEntryException;
 import com.liferay.expando.kernel.model.ExpandoBridge;
@@ -59,7 +58,6 @@ import com.liferay.petra.string.StringPool;
 import com.liferay.portal.aop.AopService;
 import com.liferay.portal.configuration.metatype.bnd.util.ConfigurableUtil;
 import com.liferay.portal.configuration.module.configuration.ConfigurationProvider;
-import com.liferay.portal.kernel.bean.BeanProperties;
 import com.liferay.portal.kernel.dao.orm.Conjunction;
 import com.liferay.portal.kernel.dao.orm.Criterion;
 import com.liferay.portal.kernel.dao.orm.Disjunction;
@@ -118,6 +116,7 @@ import com.liferay.portal.kernel.util.Constants;
 import com.liferay.portal.kernel.util.ContentTypes;
 import com.liferay.portal.kernel.util.GetterUtil;
 import com.liferay.portal.kernel.util.GroupThreadLocal;
+import com.liferay.portal.kernel.util.HashMapBuilder;
 import com.liferay.portal.kernel.util.HtmlParser;
 import com.liferay.portal.kernel.util.HttpComponentsUtil;
 import com.liferay.portal.kernel.util.ListUtil;
@@ -159,6 +158,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
 
 import org.osgi.service.component.annotations.Activate;
 import org.osgi.service.component.annotations.Component;
@@ -2200,27 +2200,30 @@ public class KBArticleLocalServiceImpl extends KBArticleLocalServiceBaseImpl {
 		return kbGroupServiceConfiguration.emailKBArticleUpdatedBody();
 	}
 
-	private Map<String, String> _getEmailKBArticleDiffs(KBArticle kbArticle) {
-		Map<String, String> emailKBArticleDiffs = new HashMap<>();
+	private String _getEmailKBArticleDiff(
+		KBArticle kbArticle,
+		Function<KBArticle, String> kbArticleAttributeGetterFunction) {
 
-		for (String param : new String[] {"content", "title"}) {
-			String value = _beanProperties.getString(kbArticle, param);
-
-			try {
-				value = KBArticleDiffUtil.getKBArticleDiff(
-					version -> getKBArticle(
-						kbArticle.getResourcePrimKey(), version),
-					kbArticle.getVersion() - 1, kbArticle.getVersion(), param,
-					_diffHtml);
-			}
-			catch (Exception exception) {
-				_log.error(exception);
-			}
-
-			emailKBArticleDiffs.put(param, value);
+		try {
+			return KBArticleDiffUtil.getKBArticleDiff(
+				version -> getKBArticle(
+					kbArticle.getResourcePrimKey(), version),
+				kbArticle.getVersion() - 1, kbArticle.getVersion(),
+				kbArticleAttributeGetterFunction);
+		}
+		catch (Exception exception) {
+			_log.error(exception);
 		}
 
-		return emailKBArticleDiffs;
+		return kbArticleAttributeGetterFunction.apply(kbArticle);
+	}
+
+	private Map<String, String> _getEmailKBArticleDiffs(KBArticle kbArticle) {
+		return HashMapBuilder.put(
+			"content", _getEmailKBArticleDiff(kbArticle, KBArticle::getContent)
+		).put(
+			"title", _getEmailKBArticleDiff(kbArticle, KBArticle::getTitle)
+		).build();
 	}
 
 	private long _getKBArticleCheckInterval() {
@@ -2348,6 +2351,9 @@ public class KBArticleLocalServiceImpl extends KBArticleLocalServiceBaseImpl {
 					KBArticleTable.INSTANCE.reviewDate.gt(reviewDateGT)
 				).and(
 					KBArticleTable.INSTANCE.reviewDate.lte(reviewDateLTE)
+				).and(
+					KBArticleTable.INSTANCE.status.neq(
+						WorkflowConstants.STATUS_IN_TRASH)
 				)
 			));
 	}
@@ -3117,9 +3123,6 @@ public class KBArticleLocalServiceImpl extends KBArticleLocalServiceBaseImpl {
 	private AssetLinkLocalService _assetLinkLocalService;
 
 	@Reference
-	private BeanProperties _beanProperties;
-
-	@Reference
 	private ClassNameLocalService _classNameLocalService;
 
 	@Reference
@@ -3129,9 +3132,6 @@ public class KBArticleLocalServiceImpl extends KBArticleLocalServiceBaseImpl {
 	private ConfigurationProvider _configurationProvider;
 
 	private final Map<Long, Date> _dates = new ConcurrentHashMap<>();
-
-	@Reference
-	private DiffHtml _diffHtml;
 
 	@Reference
 	private DLURLHelper _dlURLHelper;

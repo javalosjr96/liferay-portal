@@ -10,6 +10,7 @@ import {formsPagesTest} from '../../../fixtures/formsPagesTest';
 import {loginTest} from '../../../fixtures/loginTest';
 import {getRandomInt} from '../../../utils/getRandomInt';
 import getRandomString from '../../../utils/getRandomString';
+import {waitForAlert} from '../../../utils/waitForAlert';
 import {deleteItems} from './utils/deleteItems';
 
 const test = mergeTests(
@@ -27,6 +28,40 @@ const xssDisabledTest = mergeTests(
 		'LPD-31212': {enabled: false},
 	})
 );
+
+const addParagraphField = async (
+	formBuilderPage,
+	formBuilderSidePanelPage,
+	formTitle
+) => {
+	await formBuilderPage.goToNew();
+
+	await expect(formBuilderPage.newFormHeading).toBeVisible();
+
+	await formBuilderPage.fillFormTitle(formTitle);
+
+	await formBuilderSidePanelPage.addFieldByDoubleClick('Paragraph');
+
+	const paragraphEditor = formBuilderPage.page.getByRole('textbox', {
+		name: 'Rich Text Editor. Editing area: main',
+	});
+
+	await paragraphEditor.click();
+
+	return paragraphEditor;
+};
+
+const saveAndReopenForm = async (formBuilderPage, formsPage, formTitle) => {
+	await formBuilderPage.clickSaveButton();
+
+	await waitForAlert(formBuilderPage.page);
+
+	await formsPage.goTo();
+
+	await formsPage.clickFormTitle(formTitle);
+
+	await expect(formBuilderPage.formTitle).toHaveValue(formTitle);
+};
 
 [test, xssDisabledTest].forEach((testSuite) => {
 	testSuite.afterEach(async ({formsPage}) => {
@@ -104,6 +139,315 @@ test(
 		await expect(richTextEditor).toBeFocused();
 
 		await expect(page.getByText('This field is required.')).toBeVisible();
+	}
+);
+
+test(
+	'"Paragraph" field cannot be saved or published without body text',
+	{
+		tag: ['@LPD-117765'],
+	},
+	async ({formBuilderPage, formBuilderSidePanelPage, page}) => {
+		const paragraphEditor = await addParagraphField(
+			formBuilderPage,
+			formBuilderSidePanelPage,
+			'Form' + getRandomInt()
+		);
+
+		await expect(
+			page
+				.locator('label', {hasText: 'Body Text'})
+				.locator('.ddm-label-required')
+		).toBeVisible();
+
+		await formBuilderPage.clickSaveButton();
+
+		await waitForAlert(
+			page,
+			'Setting (Body Text) of field Paragraph is invalid.',
+			{type: 'danger'}
+		);
+
+		await formBuilderPage.publishButton.click();
+
+		await waitForAlert(
+			page,
+			'Setting (Body Text) of field Paragraph is invalid.',
+			{type: 'danger'}
+		);
+
+		await page
+			.locator('.ddm-field-container', {
+				has: page.getByText('Paragraph', {exact: true}),
+			})
+			.click();
+
+		await paragraphEditor.pressSequentially('Test');
+
+		await expect(
+			page.locator('.liferay-ddm-form-field-paragraph-text')
+		).toHaveText('Test');
+
+		await formBuilderPage.clickSaveButton();
+
+		await waitForAlert(page);
+
+		await formBuilderPage.publishButton.click();
+
+		await waitForAlert(page, 'The form was published successfully.');
+	}
+);
+
+test(
+	'"Paragraph" field keeps the heading chosen from the editor toolbar',
+	{
+		tag: ['@LPD-117628'],
+	},
+	async ({formBuilderPage, formBuilderSidePanelPage, formsPage, page}) => {
+		const formTitle = 'Form' + getRandomInt();
+
+		const paragraphEditor = await addParagraphField(
+			formBuilderPage,
+			formBuilderSidePanelPage,
+			formTitle
+		);
+
+		await paragraphEditor.pressSequentially('Test');
+
+		const paragraphText = page.locator(
+			'.liferay-ddm-form-field-paragraph-text'
+		);
+
+		await page.getByRole('button', {name: 'Normal, Heading'}).click();
+
+		await page.getByRole('menuitemradio', {name: 'Heading 2'}).click();
+
+		await expect(
+			paragraphText.getByRole('heading', {level: 2, name: 'Test'})
+		).toBeVisible();
+
+		await saveAndReopenForm(formBuilderPage, formsPage, formTitle);
+
+		await expect(
+			paragraphText.getByRole('heading', {level: 2, name: 'Test'})
+		).toBeVisible();
+
+		await paragraphText.click();
+
+		await paragraphEditor.click();
+
+		await page.getByRole('button', {name: 'Heading 2, Heading'}).click();
+
+		await page.getByRole('menuitemradio', {name: 'Heading 3'}).click();
+
+		await expect(
+			paragraphText.getByRole('heading', {level: 3, name: 'Test'})
+		).toBeVisible();
+
+		await formBuilderPage.clickPublishFormButton();
+
+		await formsPage.goTo();
+
+		await formsPage.clickFormTitle(formTitle);
+
+		await expect(
+			paragraphText.getByRole('heading', {level: 2})
+		).toHaveCount(0);
+		await expect(
+			paragraphText.getByRole('heading', {level: 3, name: 'Test'})
+		).toBeVisible();
+	}
+);
+
+test(
+	'"Paragraph" field keeps the link added from the editor toolbar',
+	{
+		tag: ['@LPD-117841'],
+	},
+	async ({formBuilderPage, formBuilderSidePanelPage, formsPage, page}) => {
+		const formTitle = 'Form' + getRandomInt();
+
+		const paragraphEditor = await addParagraphField(
+			formBuilderPage,
+			formBuilderSidePanelPage,
+			formTitle
+		);
+
+		await paragraphEditor.pressSequentially('Test');
+		await paragraphEditor.press('ControlOrMeta+a');
+
+		await page.getByRole('button', {exact: true, name: 'Link'}).click();
+
+		const linkDialog = page.getByRole('dialog', {name: 'Link'});
+
+		await linkDialog.getByLabel('Link URL').fill('http://www.liferay.com');
+
+		await linkDialog.getByRole('button', {name: 'Done'}).click();
+
+		const paragraphLink = page
+			.locator('.liferay-ddm-form-field-paragraph-text')
+			.getByRole('link', {name: 'Test'});
+
+		await expect(paragraphLink).toHaveAttribute(
+			'href',
+			'http://www.liferay.com'
+		);
+
+		await saveAndReopenForm(formBuilderPage, formsPage, formTitle);
+
+		await expect(paragraphLink).toHaveAttribute(
+			'href',
+			'http://www.liferay.com'
+		);
+	}
+);
+
+test(
+	'"Paragraph" field keeps the lists added from the editor toolbar',
+	{
+		tag: ['@LPD-117848'],
+	},
+	async ({formBuilderPage, formBuilderSidePanelPage, formsPage, page}) => {
+		const formTitle = 'Form' + getRandomInt();
+
+		const paragraphEditor = await addParagraphField(
+			formBuilderPage,
+			formBuilderSidePanelPage,
+			formTitle
+		);
+
+		await paragraphEditor.pressSequentially('Test A');
+		await paragraphEditor.press('Enter');
+		await paragraphEditor.pressSequentially('Test B');
+		await paragraphEditor.press('Enter');
+		await paragraphEditor.pressSequentially('Test C');
+		await paragraphEditor.press('ControlOrMeta+a');
+
+		await page.getByRole('button', {name: 'Bulleted List'}).click();
+
+		const paragraphText = page.locator(
+			'.liferay-ddm-form-field-paragraph-text'
+		);
+
+		await expect(
+			paragraphText.locator('ul').getByRole('listitem')
+		).toHaveText(['Test A', 'Test B', 'Test C']);
+
+		await saveAndReopenForm(formBuilderPage, formsPage, formTitle);
+
+		await expect(
+			paragraphText.locator('ul').getByRole('listitem')
+		).toHaveText(['Test A', 'Test B', 'Test C']);
+
+		await paragraphText.click();
+
+		await paragraphEditor.click();
+		await paragraphEditor.press('ControlOrMeta+a');
+
+		await page.getByRole('button', {name: 'Numbered List'}).click();
+
+		await expect(
+			paragraphText.locator('ol').getByRole('listitem')
+		).toHaveText(['Test A', 'Test B', 'Test C']);
+
+		await saveAndReopenForm(formBuilderPage, formsPage, formTitle);
+
+		await expect(
+			paragraphText.locator('ol').getByRole('listitem')
+		).toHaveText(['Test A', 'Test B', 'Test C']);
+		await expect(paragraphText.locator('ul')).toHaveCount(0);
+	}
+);
+
+test(
+	'"Paragraph" field keeps the table added from the editor toolbar until it is deleted',
+	{
+		tag: ['@LPD-117848'],
+	},
+	async ({formBuilderPage, formBuilderSidePanelPage, formsPage, page}) => {
+		const formTitle = 'Form' + getRandomInt();
+
+		const paragraphEditor = await addParagraphField(
+			formBuilderPage,
+			formBuilderSidePanelPage,
+			formTitle
+		);
+
+		await page.getByRole('button', {name: 'Insert table'}).click();
+
+		await page.getByRole('button', {name: '2 × 2'}).click();
+
+		const paragraphText = page.locator(
+			'.liferay-ddm-form-field-paragraph-text'
+		);
+
+		await expect(paragraphText.getByRole('cell')).toHaveCount(4);
+
+		await saveAndReopenForm(formBuilderPage, formsPage, formTitle);
+
+		await expect(paragraphText.getByRole('cell')).toHaveCount(4);
+
+		await paragraphText.click();
+
+		await paragraphEditor.locator('.ck-widget__selection-handle').click();
+
+		await paragraphEditor.press('Backspace');
+		await paragraphEditor.pressSequentially('Test');
+
+		await expect(paragraphText).toHaveText('Test');
+		await expect(paragraphText.getByRole('table')).toHaveCount(0);
+
+		await saveAndReopenForm(formBuilderPage, formsPage, formTitle);
+
+		await expect(paragraphText).toHaveText('Test');
+		await expect(paragraphText.getByRole('table')).toHaveCount(0);
+	}
+);
+
+test(
+	'"Paragraph" field keeps the text styles added from the editor toolbar',
+	{
+		tag: ['@LPD-117848'],
+	},
+	async ({formBuilderPage, formBuilderSidePanelPage, formsPage, page}) => {
+		const formTitle = 'Form' + getRandomInt();
+
+		const paragraphEditor = await addParagraphField(
+			formBuilderPage,
+			formBuilderSidePanelPage,
+			formTitle
+		);
+
+		await paragraphEditor.pressSequentially('Test');
+		await paragraphEditor.press('ControlOrMeta+a');
+
+		const boldButton = page.getByRole('button', {name: 'Bold'});
+		const italicButton = page.getByRole('button', {name: 'Italic'});
+		const paragraphText = page.locator(
+			'.liferay-ddm-form-field-paragraph-text'
+		);
+
+		await boldButton.click();
+
+		await expect(paragraphText.getByRole('strong')).toHaveText('Test');
+
+		await boldButton.click();
+		await italicButton.click();
+
+		await expect(paragraphText.locator('i')).toHaveText('Test');
+		await expect(paragraphText.getByRole('strong')).toHaveCount(0);
+
+		await italicButton.click();
+
+		await page.getByRole('button', {name: 'Underline'}).click();
+
+		await expect(paragraphText.locator('u')).toHaveText('Test');
+		await expect(paragraphText.locator('i')).toHaveCount(0);
+
+		await saveAndReopenForm(formBuilderPage, formsPage, formTitle);
+
+		await expect(paragraphText.locator('u')).toHaveText('Test');
+		await expect(paragraphText.locator('i')).toHaveCount(0);
 	}
 );
 

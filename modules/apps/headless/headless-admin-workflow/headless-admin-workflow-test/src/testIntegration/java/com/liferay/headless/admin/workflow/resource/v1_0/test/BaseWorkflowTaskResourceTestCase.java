@@ -52,7 +52,7 @@ import com.liferay.portal.test.rule.Inject;
 import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
 import com.liferay.portal.test.rule.PermissionCheckerMethodTestRule;
 import com.liferay.portal.vulcan.accept.language.AcceptLanguage;
-import com.liferay.portal.vulcan.crud.VulcanCRUDItemDelegate;
+import com.liferay.portal.vulcan.crud.VulcanCRUDItemDelegateBuilder.VulcanCRUDItemDelegateSafeCloseable;
 import com.liferay.portal.vulcan.crud.VulcanCRUDItemDelegateBuilderRegistry;
 import com.liferay.portal.vulcan.resource.EntityModelResource;
 
@@ -820,53 +820,57 @@ public abstract class BaseWorkflowTaskResourceTestCase {
 		WorkflowTask getWorkflowTask = workflowTaskResource.getWorkflowTask(
 			postWorkflowTask.getId());
 
-		VulcanCRUDItemDelegate vulcanCRUDItemDelegate =
-			_vulcanCRUDItemDelegateBuilderRegistry.builder(
-				testCompany,
-				"com.liferay.headless.admin.workflow.dto.v1_0.WorkflowTask"
-			).acceptLanguage(
-				new AcceptLanguage() {
+		try (VulcanCRUDItemDelegateSafeCloseable<?>
+				vulcanCRUDItemDelegateSafeCloseable =
+					_vulcanCRUDItemDelegateBuilderRegistry.builder(
+						testCompany,
+						"com.liferay.headless.admin.workflow.dto.v1_0.WorkflowTask"
+					).acceptLanguage(
+						new AcceptLanguage() {
 
-					@Override
-					public List<Locale> getLocales() {
-						return Arrays.asList(LocaleUtil.getDefault());
-					}
+							@Override
+							public List<Locale> getLocales() {
+								return Arrays.asList(LocaleUtil.getDefault());
+							}
 
-					@Override
-					public String getPreferredLanguageId() {
-						return LocaleUtil.toLanguageId(LocaleUtil.getDefault());
-					}
+							@Override
+							public String getPreferredLanguageId() {
+								return LocaleUtil.toLanguageId(
+									LocaleUtil.getDefault());
+							}
 
-					@Override
-					public Locale getPreferredLocale() {
-						return LocaleUtil.getDefault();
-					}
+							@Override
+							public Locale getPreferredLocale() {
+								return LocaleUtil.getDefault();
+							}
 
-				}
-			).groupLocalService(
-				_groupLocalService
-			).httpServletRequest(
-				testVulcanCRUDItemDelegate_getHttpServletRequest()
-			).httpServletResponse(
-				new MockHttpServletResponse()
-			).resourceActionLocalService(
-				_resourceActionLocalService
-			).resourcePermissionLocalService(
-				_resourcePermissionLocalService
-			).roleLocalService(
-				_roleLocalService
-			).scopeChecker(
-				_scopeChecker
-			).uriInfo(
-				testVulcanCRUDItemDelegate_getUriInfo()
-			).user(
-				testVulcanCRUDItemDelegate_getUser()
-			).build();
+						}
+					).groupLocalService(
+						_groupLocalService
+					).httpServletRequest(
+						testVulcanCRUDItemDelegate_getHttpServletRequest()
+					).httpServletResponse(
+						new MockHttpServletResponse()
+					).resourceActionLocalService(
+						_resourceActionLocalService
+					).resourcePermissionLocalService(
+						_resourcePermissionLocalService
+					).roleLocalService(
+						_roleLocalService
+					).scopeChecker(
+						_scopeChecker
+					).uriInfo(
+						testVulcanCRUDItemDelegate_getUriInfo()
+					).user(
+						testVulcanCRUDItemDelegate_getUser()
+					).buildWithSafeCloseable()) {
 
-		Object item = vulcanCRUDItemDelegate.getItem(postWorkflowTask.getId());
+			Object item = vulcanCRUDItemDelegateSafeCloseable.getItem(
+				postWorkflowTask.getId());
 
-		assertEquals(
-			getWorkflowTask, WorkflowTaskSerDes.toDTO(item.toString()));
+			assertEquals(
+				getWorkflowTask, WorkflowTaskSerDes.toDTO(item.toString()));
+		}
 	}
 
 	protected HttpServletRequest
@@ -2293,6 +2297,14 @@ public abstract class BaseWorkflowTaskResourceTestCase {
 				continue;
 			}
 
+			if (Objects.equals("slaResults", additionalAssertFieldName)) {
+				if (workflowTask.getSlaResults() == null) {
+					valid = false;
+				}
+
+				continue;
+			}
+
 			if (Objects.equals(
 					"workflowDefinitionId", additionalAssertFieldName)) {
 
@@ -2616,6 +2628,17 @@ public abstract class BaseWorkflowTaskResourceTestCase {
 				if (!Objects.deepEquals(
 						workflowTask1.getObjectReviewed(),
 						workflowTask2.getObjectReviewed())) {
+
+					return false;
+				}
+
+				continue;
+			}
+
+			if (Objects.equals("slaResults", additionalAssertFieldName)) {
+				if (!Objects.deepEquals(
+						workflowTask1.getSlaResults(),
+						workflowTask2.getSlaResults())) {
 
 					return false;
 				}
@@ -3067,6 +3090,11 @@ public abstract class BaseWorkflowTaskResourceTestCase {
 		}
 
 		if (entityFieldName.equals("objectReviewed")) {
+			throw new IllegalArgumentException(
+				"Invalid entity field " + entityFieldName);
+		}
+
+		if (entityFieldName.equals("slaResults")) {
 			throw new IllegalArgumentException(
 				"Invalid entity field " + entityFieldName);
 		}
@@ -3536,4 +3564,4 @@ public abstract class BaseWorkflowTaskResourceTestCase {
 		_vulcanCRUDItemDelegateBuilderRegistry;
 
 }
-// LIFERAY-REST-BUILDER-HASH:-1052208513
+// LIFERAY-REST-BUILDER-HASH:259955757

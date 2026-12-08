@@ -5,8 +5,7 @@
 
 package com.liferay.object.rest.internal.odata.filter.expression.field.predicate.provider;
 
-import com.liferay.object.constants.ObjectFieldConstants;
-import com.liferay.object.odata.filter.expression.field.predicate.provider.FieldPredicateProvider;
+import com.liferay.object.model.ObjectDefinition;
 import com.liferay.petra.sql.dsl.Column;
 import com.liferay.petra.sql.dsl.DSLFunctionFactoryUtil;
 import com.liferay.petra.sql.dsl.expression.Expression;
@@ -22,24 +21,17 @@ import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
 
-import org.osgi.service.component.annotations.Component;
-
 /**
  * @author Sergio Jiménez del Coso
  */
-@Component(
-	property = "field.predicate.provider.key=" + ObjectFieldConstants.BUSINESS_TYPE_MULTISELECT_PICKLIST,
-	service = FieldPredicateProvider.class
-)
 public class MultiselectPicklistFieldPredicateProvider
 	implements FieldPredicateProvider {
 
 	@Override
 	public Predicate getBinaryExpressionPredicate(
-		Object left,
+		Object left, ObjectDefinition objectDefinition,
 		Function<String, Column<?, ?>> objectDefinitionColumnSupplier,
-		long objectDefinitionId, BinaryExpression.Operation operation,
-		Object right) {
+		BinaryExpression.Operation operation, Object right) {
 
 		Expression<String> expression =
 			(Expression<String>)objectDefinitionColumnSupplier.apply(
@@ -61,9 +53,8 @@ public class MultiselectPicklistFieldPredicateProvider
 
 	@Override
 	public Predicate getContainsPredicate(
-		String fieldName, Object fieldValue,
-		Function<String, Column<?, ?>> objectDefinitionColumnSupplier,
-		long objectDefinitionId) {
+		String fieldName, Object fieldValue, ObjectDefinition objectDefinition,
+		Function<String, Column<?, ?>> objectDefinitionColumnSupplier) {
 
 		return objectDefinitionColumnSupplier.apply(
 			fieldName
@@ -75,9 +66,9 @@ public class MultiselectPicklistFieldPredicateProvider
 
 	@Override
 	public Predicate getInPredicate(
-		Object left,
+		Object left, ObjectDefinition objectDefinition,
 		Function<String, Column<?, ?>> objectDefinitionColumnSupplier,
-		long objectDefinitionId, List<Object> rights) {
+		List<Object> rights) {
 
 		if (ListUtil.isEmpty(rights)) {
 			return null;
@@ -88,15 +79,14 @@ public class MultiselectPicklistFieldPredicateProvider
 		for (Object right : rights) {
 			if (predicate == null) {
 				predicate = getBinaryExpressionPredicate(
-					left, objectDefinitionColumnSupplier, objectDefinitionId,
+					left, objectDefinition, objectDefinitionColumnSupplier,
 					BinaryExpression.Operation.EQ, right);
 			}
 			else {
 				predicate = predicate.or(
 					getBinaryExpressionPredicate(
-						left, objectDefinitionColumnSupplier,
-						objectDefinitionId, BinaryExpression.Operation.EQ,
-						right));
+						left, objectDefinition, objectDefinitionColumnSupplier,
+						BinaryExpression.Operation.EQ, right));
 			}
 		}
 
@@ -105,9 +95,8 @@ public class MultiselectPicklistFieldPredicateProvider
 
 	@Override
 	public Predicate getIsNotEmptyPredicate(
-		String fieldName,
-		Function<String, Column<?, ?>> objectDefinitionColumnSupplier,
-		long objectDefinitionId) {
+		String fieldName, ObjectDefinition objectDefinition,
+		Function<String, Column<?, ?>> objectDefinitionColumnSupplier) {
 
 		return objectDefinitionColumnSupplier.apply(
 			fieldName
@@ -116,9 +105,8 @@ public class MultiselectPicklistFieldPredicateProvider
 
 	@Override
 	public Predicate getStartsWithPredicate(
-		String fieldName, Object fieldValue,
-		Function<String, Column<?, ?>> objectDefinitionColumnSupplier,
-		long objectDefinitionId) {
+		String fieldName, Object fieldValue, ObjectDefinition objectDefinition,
+		Function<String, Column<?, ?>> objectDefinitionColumnSupplier) {
 
 		return _getDelimitedLikePredicate(
 			(Expression<String>)objectDefinitionColumnSupplier.apply(fieldName),

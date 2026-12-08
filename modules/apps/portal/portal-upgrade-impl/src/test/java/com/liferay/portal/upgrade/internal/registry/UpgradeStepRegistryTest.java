@@ -6,9 +6,10 @@
 package com.liferay.portal.upgrade.internal.registry;
 
 import com.liferay.portal.kernel.module.util.SystemBundleUtil;
-import com.liferay.portal.kernel.test.ReflectionTestUtil;
+import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.upgrade.DummyUpgradeStep;
 import com.liferay.portal.kernel.upgrade.UpgradeProcess;
+import com.liferay.portal.kernel.upgrade.UpgradeProcessFactory;
 import com.liferay.portal.kernel.upgrade.UpgradeStep;
 import com.liferay.portal.kernel.util.ArrayUtil;
 import com.liferay.portal.test.rule.LiferayUnitTestRule;
@@ -48,18 +49,18 @@ public class UpgradeStepRegistryTest {
 
 		List<UpgradeInfo> upgradeInfos = upgradeStepRegistry.getUpgradeInfos();
 
-		Assert.assertEquals(upgradeInfos.toString(), 1, upgradeInfos.size());
-
 		UpgradeInfo upgradeInfo = upgradeInfos.get(0);
 
 		Assert.assertEquals("0.0.0", upgradeInfo.getFromSchemaVersionString());
+		Assert.assertFalse(upgradeInfo.isInitialization());
 		Assert.assertEquals("1.0.0", upgradeInfo.getToSchemaVersionString());
 		Assert.assertEquals(
 			Arrays.asList(
 				testUpgradeStep, testUpgradeStep, testUpgradeStep,
 				testUpgradeStep),
-			ReflectionTestUtil.getFieldValue(
-				upgradeInfo.getUpgradeStep(), "arg$1"));
+			upgradeInfo.getUpgradeSteps());
+
+		Assert.assertEquals(upgradeInfos.toString(), 1, upgradeInfos.size());
 	}
 
 	@Test
@@ -85,10 +86,11 @@ public class UpgradeStepRegistryTest {
 
 		List<UpgradeInfo> upgradeInfos = upgradeStepRegistry.getUpgradeInfos();
 
-		Assert.assertEquals(upgradeInfos.toString(), 1, upgradeInfos.size());
 		Assert.assertEquals(
 			new UpgradeInfo("0.0.0", "1.0.0", testUpgradeStep),
 			upgradeInfos.get(0));
+
+		Assert.assertEquals(upgradeInfos.toString(), 1, upgradeInfos.size());
 	}
 
 	@Test
@@ -113,6 +115,39 @@ public class UpgradeStepRegistryTest {
 	}
 
 	@Test
+	public void testCreateUpgradeInfosWithSourceStackTraceElements() {
+		UpgradeStepRegistry upgradeStepRegistry = _createUpgradeStepRegistry(
+			true);
+
+		upgradeStepRegistry.register(
+			"0.0.0", "1.0.0", new TestUpgradeStep(), new TestUpgradeProcess());
+
+		List<UpgradeInfo> upgradeInfos = upgradeStepRegistry.getUpgradeInfos();
+
+		UpgradeInfo upgradeInfo = upgradeInfos.get(0);
+
+		List<StackTraceElement> sourceStackTraceElements =
+			upgradeInfo.getSourceStackTraceElements();
+
+		_assertStackTraceElement(
+			UpgradeStepRegistryTest.class,
+			"testCreateUpgradeInfosWithSourceStackTraceElements",
+			sourceStackTraceElements.get(0));
+		Assert.assertNull(sourceStackTraceElements.get(1));
+		_assertStackTraceElement(
+			TestUpgradeProcess.class, "getPostUpgradeSteps",
+			sourceStackTraceElements.get(3));
+		_assertStackTraceElement(
+			UpgradeStepRegistryTest.class,
+			"testCreateUpgradeInfosWithSourceStackTraceElements",
+			sourceStackTraceElements.get(2));
+
+		Assert.assertEquals(
+			sourceStackTraceElements.toString(), 4,
+			sourceStackTraceElements.size());
+	}
+
+	@Test
 	public void testGetInitializationStep() {
 		UpgradeStepRegistry upgradeStepRegistry = _createUpgradeStepRegistry(
 			true);
@@ -121,14 +156,25 @@ public class UpgradeStepRegistryTest {
 
 		List<UpgradeInfo> upgradeInfos = upgradeStepRegistry.getUpgradeInfos();
 
-		Assert.assertEquals(upgradeInfos.toString(), 1, upgradeInfos.size());
-
 		UpgradeInfo upgradeInfo = upgradeInfos.get(0);
 
 		Assert.assertEquals("0.0.0", upgradeInfo.getFromSchemaVersionString());
+		Assert.assertTrue(upgradeInfo.isInitialization());
 		Assert.assertEquals("1.0.0", upgradeInfo.getToSchemaVersionString());
-		Assert.assertTrue(
-			upgradeInfo.getUpgradeStep() instanceof DummyUpgradeStep);
+
+		List<UpgradeStep> upgradeSteps = upgradeInfo.getUpgradeSteps();
+
+		Assert.assertTrue(upgradeSteps.get(0) instanceof DummyUpgradeStep);
+		Assert.assertEquals(upgradeSteps.toString(), 1, upgradeSteps.size());
+
+		List<StackTraceElement> sourceStackTraceElements =
+			upgradeInfo.getSourceStackTraceElements();
+
+		_assertStackTraceElement(
+			UpgradeStepRegistryTest.class, "testGetInitializationStep",
+			sourceStackTraceElements.get(0));
+
+		Assert.assertEquals(upgradeInfos.toString(), 1, upgradeInfos.size());
 	}
 
 	@Test
@@ -142,14 +188,43 @@ public class UpgradeStepRegistryTest {
 
 		List<UpgradeInfo> upgradeInfos = upgradeStepRegistry.getUpgradeInfos();
 
-		Assert.assertEquals(upgradeInfos.toString(), 2, upgradeInfos.size());
-
 		UpgradeInfo upgradeInfo = upgradeInfos.get(0);
 
 		Assert.assertEquals("0.0.0", upgradeInfo.getFromSchemaVersionString());
+		Assert.assertTrue(upgradeInfo.isInitialization());
 		Assert.assertEquals("2.0.0", upgradeInfo.getToSchemaVersionString());
-		Assert.assertTrue(
-			upgradeInfo.getUpgradeStep() instanceof DummyUpgradeStep);
+
+		List<UpgradeStep> upgradeSteps = upgradeInfo.getUpgradeSteps();
+
+		Assert.assertTrue(upgradeSteps.get(0) instanceof DummyUpgradeStep);
+		Assert.assertEquals(upgradeSteps.toString(), 1, upgradeSteps.size());
+
+		Assert.assertEquals(upgradeInfos.toString(), 2, upgradeInfos.size());
+	}
+
+	@Test
+	public void testGetReleaseCreationSourceStackTraceElements() {
+		UpgradeStepRegistry upgradeStepRegistry = _createUpgradeStepRegistry(
+			true);
+
+		upgradeStepRegistry.registerReleaseCreationUpgradeSteps(
+			new TestUpgradeStep(), new TestUpgradeProcess());
+
+		List<StackTraceElement> sourceStackTraceElements =
+			upgradeStepRegistry.getReleaseCreationSourceStackTraceElements();
+
+		_assertStackTraceElement(
+			UpgradeStepRegistryTest.class,
+			"testGetReleaseCreationSourceStackTraceElements",
+			sourceStackTraceElements.get(0));
+		_assertStackTraceElement(
+			UpgradeStepRegistryTest.class,
+			"testGetReleaseCreationSourceStackTraceElements",
+			sourceStackTraceElements.get(1));
+
+		Assert.assertEquals(
+			sourceStackTraceElements.toString(), 2,
+			sourceStackTraceElements.size());
 	}
 
 	@Test
@@ -165,10 +240,11 @@ public class UpgradeStepRegistryTest {
 
 		List<UpgradeInfo> upgradeInfos = upgradeStepRegistry.getUpgradeInfos();
 
-		Assert.assertEquals(upgradeInfos.toString(), 1, upgradeInfos.size());
 		Assert.assertEquals(
 			new UpgradeInfo("1.0.0", "2.0.0", testUpgradeStep),
 			upgradeInfos.get(0));
+
+		Assert.assertEquals(upgradeInfos.toString(), 1, upgradeInfos.size());
 	}
 
 	@Test
@@ -181,6 +257,17 @@ public class UpgradeStepRegistryTest {
 		List<UpgradeInfo> upgradeInfos = upgradeStepRegistry.getUpgradeInfos();
 
 		Assert.assertEquals(upgradeInfos.toString(), 0, upgradeInfos.size());
+	}
+
+	private void _assertStackTraceElement(
+		Class<?> expectedClass, String expectedMethodName,
+		StackTraceElement stackTraceElement) {
+
+		Assert.assertEquals(
+			expectedClass.getName(), stackTraceElement.getClassName());
+		Assert.assertTrue(stackTraceElement.getLineNumber() > 0);
+		Assert.assertEquals(
+			expectedMethodName, stackTraceElement.getMethodName());
 	}
 
 	private UpgradeStepRegistry _createUpgradeStepRegistry(
@@ -231,16 +318,34 @@ public class UpgradeStepRegistryTest {
 
 		List<UpgradeInfo> upgradeInfos = upgradeStepRegistry.getUpgradeInfos();
 
-		Assert.assertEquals(upgradeInfos.toString(), 1, upgradeInfos.size());
-
 		UpgradeInfo upgradeInfo = upgradeInfos.get(0);
 
 		Assert.assertEquals("0.0.0", upgradeInfo.getFromSchemaVersionString());
 		Assert.assertEquals("1.0.0", upgradeInfo.getToSchemaVersionString());
 		Assert.assertEquals(
-			Arrays.asList(sortedUpgradeSteps),
-			ReflectionTestUtil.getFieldValue(
-				upgradeInfo.getUpgradeStep(), "arg$1"));
+			Arrays.asList(sortedUpgradeSteps), upgradeInfo.getUpgradeSteps());
+
+		Assert.assertEquals(upgradeInfos.toString(), 1, upgradeInfos.size());
+	}
+
+	private static class TestUpgradeProcess extends UpgradeProcess {
+
+		@Override
+		protected void doUpgrade() {
+		}
+
+		@Override
+		protected UpgradeStep[] getPostUpgradeSteps() {
+			return new UpgradeStep[] {
+				UpgradeProcessFactory.dropTables(RandomTestUtil.randomString())
+			};
+		}
+
+		@Override
+		protected UpgradeStep[] getPreUpgradeSteps() {
+			return new UpgradeStep[] {new TestUpgradeStep()};
+		}
+
 	}
 
 	private static class TestUpgradeStep implements UpgradeStep {

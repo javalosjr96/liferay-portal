@@ -23,11 +23,17 @@ import com.liferay.portal.kernel.search.Sort;
 import com.liferay.portal.kernel.service.PortletLocalServiceUtil;
 import com.liferay.portal.kernel.util.ArrayUtil;
 import com.liferay.portal.kernel.util.GetterUtil;
+import com.liferay.portal.kernel.util.ListUtil;
 import com.liferay.portal.kernel.util.MapUtil;
 import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.kernel.util.Validator;
 
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
 
 /**
  * @author Daniel Raposo
@@ -83,6 +89,38 @@ public class BackgroundTaskUtil {
 		}
 	}
 
+	public static List<BackgroundTask> filterAndSortByName(
+		List<BackgroundTask> backgroundTasks, String search, Sort[] sorts) {
+
+		Map<BackgroundTask, String> names = new HashMap<>();
+
+		if (Validator.isNotNull(search)) {
+			backgroundTasks = ListUtil.filter(
+				backgroundTasks,
+				backgroundTask -> StringUtil.containsIgnoreCase(
+					names.computeIfAbsent(
+						backgroundTask, BackgroundTaskUtil::getName),
+					search));
+		}
+
+		if (ArrayUtil.isEmpty(sorts) ||
+			!Objects.equals(sorts[0].getFieldName(), "name")) {
+
+			return backgroundTasks;
+		}
+
+		Comparator<BackgroundTask> comparator = Comparator.comparing(
+			backgroundTask -> names.computeIfAbsent(
+				backgroundTask, BackgroundTaskUtil::getName),
+			String.CASE_INSENSITIVE_ORDER);
+
+		if (sorts[0].isReverse()) {
+			comparator = comparator.reversed();
+		}
+
+		return ListUtil.sort(backgroundTasks, comparator);
+	}
+
 	public static String getErrorMessage(
 		BackgroundTask backgroundTask, Locale locale) {
 
@@ -108,18 +146,25 @@ public class BackgroundTaskUtil {
 	public static String getName(BackgroundTask backgroundTask) {
 		String name = backgroundTask.getName();
 
-		if (!ArrayUtil.contains(
-				new String[] {
-					BackgroundTaskExecutorNames.
-						PORTLET_EXPORT_BACKGROUND_TASK_EXECUTOR,
-					BackgroundTaskExecutorNames.
-						PORTLET_IMPORT_BACKGROUND_TASK_EXECUTOR,
-					BackgroundTaskExecutorNames.
-						PORTLET_REMOTE_STAGING_BACKGROUND_TASK_EXECUTOR,
-					BackgroundTaskExecutorNames.
-						PORTLET_STAGING_BACKGROUND_TASK_EXECUTOR
-				},
-				backgroundTask.getTaskExecutorClassName())) {
+		String taskExecutorClassName =
+			backgroundTask.getTaskExecutorClassName();
+
+		if (!StringUtil.equals(
+				taskExecutorClassName,
+				BackgroundTaskExecutorNames.
+					PORTLET_EXPORT_BACKGROUND_TASK_EXECUTOR) &&
+			!StringUtil.equals(
+				taskExecutorClassName,
+				BackgroundTaskExecutorNames.
+					PORTLET_IMPORT_BACKGROUND_TASK_EXECUTOR) &&
+			!StringUtil.equals(
+				taskExecutorClassName,
+				BackgroundTaskExecutorNames.
+					PORTLET_REMOTE_STAGING_BACKGROUND_TASK_EXECUTOR) &&
+			!StringUtil.equals(
+				taskExecutorClassName,
+				BackgroundTaskExecutorNames.
+					PORTLET_STAGING_BACKGROUND_TASK_EXECUTOR)) {
 
 			return name;
 		}

@@ -7,6 +7,8 @@ package com.liferay.content.marketing.platform.web.internal.upgrade.registry;
 
 import com.liferay.content.marketing.platform.web.internal.upgrade.v2_0_0.CMPDescriptionObjectFieldUpgradeProcess;
 import com.liferay.content.marketing.platform.web.internal.upgrade.v2_1_0.CMPDescriptionDisplayPageTemplateUpgradeProcess;
+import com.liferay.content.marketing.platform.web.internal.upgrade.v2_1_1.CMPFragmentEntryLinkRendererKeyUpgradeProcess;
+import com.liferay.content.marketing.platform.web.internal.upgrade.v2_2_0.CMPTaskDisplayPageTemplateUpgradeProcess;
 import com.liferay.fragment.service.FragmentEntryLinkLocalService;
 import com.liferay.layout.page.template.service.LayoutPageTemplateEntryLocalService;
 import com.liferay.layout.page.template.service.LayoutPageTemplateStructureLocalService;
@@ -16,7 +18,9 @@ import com.liferay.portal.kernel.service.ClassNameLocalService;
 import com.liferay.portal.kernel.service.CompanyLocalService;
 import com.liferay.portal.kernel.service.GroupLocalService;
 import com.liferay.portal.kernel.service.LayoutLocalService;
+import com.liferay.portal.kernel.service.ReleaseLocalService;
 import com.liferay.portal.upgrade.registry.UpgradeStepRegistrator;
+import com.liferay.portal.upgrade.release.ReleaseRenamingUpgradeStep;
 import com.liferay.segments.service.SegmentsExperienceLocalService;
 
 import org.osgi.service.component.annotations.Component;
@@ -33,6 +37,11 @@ public class CMPSiteInitializerUpgradeStepRegistrator
 	public void register(Registry registry) {
 		registry.registerInitialization();
 
+		registry.registerReleaseCreationUpgradeSteps(
+			new ReleaseRenamingUpgradeStep(
+				"com.liferay.content.marketing.platform.web",
+				"com.liferay.site.cmp.site.initializer", _releaseLocalService));
+
 		registry.register(
 			"1.0.0", "2.0.0",
 			new CMPDescriptionObjectFieldUpgradeProcess(
@@ -42,6 +51,20 @@ public class CMPSiteInitializerUpgradeStepRegistrator
 		registry.register(
 			"2.0.0", "2.1.0",
 			new CMPDescriptionDisplayPageTemplateUpgradeProcess(
+				_classNameLocalService, _companyLocalService,
+				_fragmentEntryLinkLocalService, _groupLocalService,
+				_layoutLocalService, _layoutPageTemplateEntryLocalService,
+				_layoutPageTemplateStructureLocalService,
+				_objectDefinitionLocalService,
+				_segmentsExperienceLocalService));
+
+		registry.register(
+			"2.1.0", "2.1.1",
+			new CMPFragmentEntryLinkRendererKeyUpgradeProcess());
+
+		registry.register(
+			"2.1.1", "2.2.0",
+			new CMPTaskDisplayPageTemplateUpgradeProcess(
 				_classNameLocalService, _companyLocalService,
 				_fragmentEntryLinkLocalService, _groupLocalService,
 				_layoutLocalService, _layoutPageTemplateEntryLocalService,
@@ -78,6 +101,9 @@ public class CMPSiteInitializerUpgradeStepRegistrator
 
 	@Reference
 	private ObjectFieldLocalService _objectFieldLocalService;
+
+	@Reference
+	private ReleaseLocalService _releaseLocalService;
 
 	@Reference
 	private SegmentsExperienceLocalService _segmentsExperienceLocalService;

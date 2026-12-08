@@ -9,10 +9,8 @@ import ConfirmationModal from 'shared/components/ConfirmationModal';
 import React, {useState} from 'react';
 import RowActions from 'shared/components/RowActions';
 import URLConstants from 'shared/util/url-constants';
-import {addAlert} from 'shared/actions/alerts';
+import {addAlert} from 'shared/util/alerts';
 import {Alert} from 'shared/types';
-import {compose} from 'shared/hoc';
-import {connect, ConnectedProps} from 'react-redux';
 import {
 	CREATED_BY_USER_NAME,
 	createOrderIOMap,
@@ -31,40 +29,33 @@ import {
 import {getPluralMessage} from 'shared/util/lang';
 import {mapListResultsToProps} from 'shared/util/mappers';
 import {NameCell} from 'shared/components/table/cell-components';
-import {Routes, toRoute} from 'shared/util/router';
 import {Sizes} from 'shared/util/constants';
 import {useMutation, useQuery} from '@apollo/client';
 import {useModal} from '@clayui/modal';
-import {useParams} from 'react-router-dom';
 import {useQueryPagination} from 'shared/hooks/useQueryPagination';
 import {useQueryRangeSelectors} from 'shared/hooks/useQueryRangeSelectors';
 import {
 	useSelectionContext,
 	withSelectionProvider,
 } from 'shared/context/selection';
+import {usePageConfig} from 'shared/context/pageConfig';
+import {setUriQueryValues} from 'shared/util/url';
 
-const connector = connect(null, {addAlert});
-
-type PropsFromRedux = ConnectedProps<typeof connector>;
-
-interface EventAnalysisListCardProps extends PropsFromRedux {
+interface EventAnalysisListCardProps {
 	onItemsChange: () => void;
 }
 
 const EventAnalysisListCard: React.FC<EventAnalysisListCardProps> = ({
-	addAlert,
 	onItemsChange,
 }) => {
+	const {channelId = '', editEventAnalysisURL} = usePageConfig();
+
 	const {selectedItems, selectionDispatch} = useSelectionContext();
 
 	const {delta, orderIOMap, page, query} = useQueryPagination({
 		initialOrderIOMap: createOrderIOMap(NAME),
 	});
 
-	const {channelId = '', groupId = ''} = useParams<{
-		channelId: string;
-		groupId: string;
-	}>();
 	const rangeSelectors = useQueryRangeSelectors();
 
 	const paginationVariables = getGraphQLVariablesFromPagination({
@@ -231,11 +222,10 @@ const EventAnalysisListCard: React.FC<EventAnalysisListCardProps> = ({
 							cellRenderer: NameCell,
 							cellRendererProps: {
 								routeFn: ({data: {id}}: {data: {id: string}}) =>
-									toRoute(Routes.EVENT_ANALYSIS_EDIT, {
-										channelId,
-										groupId,
-										id,
-									}),
+									setUriQueryValues(
+										{id},
+										editEventAnalysisURL
+									),
 							},
 							className: 'table-cell-expand',
 							label: Liferay.Language.get('name'),
@@ -319,7 +309,4 @@ const EventAnalysisListCard: React.FC<EventAnalysisListCardProps> = ({
 	);
 };
 
-export default compose<React.ComponentType<any>>(
-	withSelectionProvider,
-	connector
-)(EventAnalysisListCard);
+export default withSelectionProvider(EventAnalysisListCard);

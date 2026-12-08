@@ -13,26 +13,19 @@ import {
 import {getISODate} from 'shared/util/date';
 import {mockGetDateNow} from 'test/mock-date';
 import {Provider} from 'react-redux';
-import {MemoryRouter} from 'react-router';
 import {waitForLoadingToBeRemoved} from 'test/helpers';
-
-jest.mock('react-router-dom', () => ({
-	...jest.requireActual('react-router-dom'),
-	useParams: () => ({
-		groupId: '23'
-	})
-}));
+import {WorkspacePage} from 'test/mock-page-context';
 
 const defaultProps = {
 	groupId: '23'
 };
 
 const DefaultComponent = props => (
-	<MemoryRouter>
+	<WorkspacePage>
 		<Provider store={mockStore()}>
 			<AccessTokenList {...defaultProps} {...props} />
 		</Provider>
-	</MemoryRouter>
+	</WorkspacePage>
 );
 
 describe('AccessTokenList', () => {
@@ -53,11 +46,11 @@ describe('AccessTokenList', () => {
 	it('should display the card with the options to create a new token if there is no token', async () => {
 		API.apiTokens.search.mockReturnValueOnce(Promise.resolve([]));
 
-		const {container, queryByTestId} = render(<DefaultComponent />);
+		const {container, getByTestId} = render(<DefaultComponent />);
 
 		await waitForLoadingToBeRemoved(container);
 
-		expect(queryByTestId('generate-token-button')).toBeTruthy();
+		expect(getByTestId('generate-token-button')).toBeInTheDocument();
 		expect(container.querySelector('.table-root')).toBeNull();
 	});
 
@@ -71,7 +64,7 @@ describe('AccessTokenList', () => {
 		await waitForLoadingToBeRemoved(container);
 
 		expect(container.querySelector('.table-root')).toBeNull();
-		expect(queryByTestId('generate-token-button')).toBeTruthy();
+		expect(getByTestId('generate-token-button')).toBeInTheDocument();
 
 		fireEvent.click(getByTestId('generate-token-button'));
 
@@ -108,7 +101,7 @@ describe('AccessTokenList', () => {
 
 		expect(
 			getByText(container.querySelector('.card-body'), 'Generate Token')
-		).toBeTruthy();
+		).toBeInTheDocument();
 		expect(container.querySelector('.table-root')).toMatchSnapshot();
 	});
 

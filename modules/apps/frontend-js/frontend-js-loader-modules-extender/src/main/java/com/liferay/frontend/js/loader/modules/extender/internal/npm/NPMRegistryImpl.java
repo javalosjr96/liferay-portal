@@ -28,14 +28,7 @@ import com.liferay.petra.concurrent.DCLSingleton;
 import com.liferay.petra.lang.CentralizedThreadLocal;
 import com.liferay.petra.string.StringBundler;
 import com.liferay.petra.string.StringPool;
-import com.liferay.portal.configuration.metatype.bnd.util.ConfigurableUtil;
-import com.liferay.portal.kernel.json.JSONFactory;
-import com.liferay.portal.kernel.json.JSONObject;
-import com.liferay.portal.kernel.log.Log;
-import com.liferay.portal.kernel.log.LogFactoryUtil;
-import com.liferay.portal.kernel.util.GetterUtil;
 import com.liferay.portal.kernel.util.ProxyFactory;
-import com.liferay.portal.kernel.util.URLUtil;
 import com.liferay.portal.kernel.util.Validator;
 
 import jakarta.servlet.ServletContext;
@@ -45,7 +38,6 @@ import java.net.URL;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
-import java.util.Dictionary;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -59,7 +51,6 @@ import org.osgi.framework.ServiceReference;
 import org.osgi.service.component.annotations.Activate;
 import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Deactivate;
-import org.osgi.service.component.annotations.Modified;
 import org.osgi.service.component.annotations.Reference;
 import org.osgi.util.tracker.BundleTracker;
 import org.osgi.util.tracker.BundleTrackerCustomizer;
@@ -72,10 +63,7 @@ import org.osgi.util.tracker.ServiceTrackerCustomizer;
  *
  * @author Iván Zaera
  */
-@Component(
-	configurationPid = "com.liferay.frontend.js.loader.modules.extender.internal.configuration.Details",
-	service = NPMRegistry.class
-)
+@Component(service = NPMRegistry.class)
 public class NPMRegistryImpl implements NPMRegistry {
 
 	/**
@@ -90,11 +78,6 @@ public class NPMRegistryImpl implements NPMRegistry {
 		_setDataBagSupplier(() -> _createDataBag(null));
 
 		JSLoaderModulesUtil.updateETag();
-	}
-
-	@Override
-	public Map<String, String> getGlobalAliases() {
-		return _globalAliases;
 	}
 
 	/**
@@ -218,18 +201,6 @@ public class NPMRegistryImpl implements NPMRegistry {
 			return mapModuleName(mappedModuleName);
 		}
 
-		for (Map.Entry<String, String> entry : _globalAliases.entrySet()) {
-			String resolvedId = entry.getKey();
-
-			if (resolvedId.equals(moduleName) ||
-				moduleName.startsWith(resolvedId + StringPool.SLASH)) {
-
-				return mapModuleName(
-					entry.getValue() +
-						moduleName.substring(resolvedId.length()));
-			}
-		}
-
 		for (JSConfigGeneratorPackage jsConfigGeneratorPackage :
 				_serviceTrackerList) {
 
@@ -315,9 +286,7 @@ public class NPMRegistryImpl implements NPMRegistry {
 	}
 
 	@Activate
-	protected void activate(
-		BundleContext bundleContext, Map<String, Object> properties) {
-
+	protected void activate(BundleContext bundleContext) {
 		_bundleContext = bundleContext;
 
 		_bundleTracker = new BundleTracker<>(
@@ -334,11 +303,6 @@ public class NPMRegistryImpl implements NPMRegistry {
 
 		_setDataBagSupplier(() -> _createDataBag(tracked.values()));
 
-		Details details = ConfigurableUtil.createConfigurable(
-			Details.class, properties);
-
-		_applyVersioning = details.applyVersioning();
-
 		_serviceTrackerList = _openServiceTrackerList();
 	}
 
@@ -351,20 +315,6 @@ public class NPMRegistryImpl implements NPMRegistry {
 		_bundleTracker.close();
 
 		_activation.set(Boolean.FALSE);
-	}
-
-	@Modified
-	protected void modified(Map<String, Object> properties) {
-		Details details = ConfigurableUtil.createConfigurable(
-			Details.class, properties);
-
-		if (details.applyVersioning() != _applyVersioning) {
-			_applyVersioning = details.applyVersioning();
-
-			_serviceTrackerList.close();
-
-			_serviceTrackerList = _openServiceTrackerList();
-		}
 	}
 
 	private DataBag _createDataBag(Collection<JSBundle> jsBundles) {
@@ -428,25 +378,6 @@ public class NPMRegistryImpl implements NPMRegistry {
 		return _dataBagDCLSingleton.getSingleton(_dataBagSupplier);
 	}
 
-	private JSONObject _getPackageJSONObject(Bundle bundle) {
-		try {
-			URL url = bundle.getEntry("package.json");
-
-			if (url == null) {
-				return null;
-			}
-
-			return _jsonFactory.createJSONObject(URLUtil.toString(url));
-		}
-		catch (Exception exception) {
-			if (_log.isDebugEnabled()) {
-				_log.debug(exception);
-			}
-
-			return null;
-		}
-	}
-
 	private ServiceTrackerList<JSConfigGeneratorPackage>
 		_openServiceTrackerList() {
 
@@ -469,10 +400,7 @@ public class NPMRegistryImpl implements NPMRegistry {
 						return null;
 					}
 
-					return new JSConfigGeneratorPackage(
-						_applyVersioning, bundle,
-						(String)serviceReference.getProperty(
-							"osgi.web.contextpath"));
+					return new JSConfigGeneratorPackage(bundle);
 				}
 
 				@Override
@@ -490,31 +418,6 @@ public class NPMRegistryImpl implements NPMRegistry {
 			});
 	}
 
-	private void _processLegacyBridges(Bundle bundle) {
-		Dictionary<String, String> headers = bundle.getHeaders(
-			StringPool.BLANK);
-
-		String jsSubmodulesBridge = GetterUtil.getString(
-			headers.get("Liferay-JS-Submodules-Bridge"));
-
-		if (Validator.isNotNull(jsSubmodulesBridge)) {
-			String[] bridges = jsSubmodulesBridge.split(",");
-
-			JSONObject packageJSONObject = _getPackageJSONObject(bundle);
-
-			for (String bridge : bridges) {
-				bridge = bridge.trim();
-
-				_globalAliases.put(
-					bridge,
-					StringBundler.concat(
-						packageJSONObject.getString("name"), StringPool.AT,
-						packageJSONObject.getString("version"), "/bridge/",
-						bridge));
-			}
-		}
-	}
-
 	private void _setDataBagSupplier(Supplier<DataBag> dataBagSupplier) {
 		_dataBagSupplier = dataBagSupplier;
 		_dataBagDCLSingleton.destroy(null);
@@ -523,30 +426,21 @@ public class NPMRegistryImpl implements NPMRegistry {
 	private static final JSPackage _NULL_JS_PACKAGE =
 		ProxyFactory.newDummyInstance(JSPackage.class);
 
-	private static final Log _log = LogFactoryUtil.getLog(
-		NPMRegistryImpl.class);
-
 	private static final ThreadLocal<Boolean> _activation =
 		new CentralizedThreadLocal<>(
 			NPMRegistryImpl.class.getName() + "._activation",
 			() -> Boolean.FALSE);
 
-	private volatile Boolean _applyVersioning;
 	private BundleContext _bundleContext;
 	private BundleTracker<JSBundle> _bundleTracker;
 	private final DCLSingleton<DataBag> _dataBagDCLSingleton =
 		new DCLSingleton<>();
 	private volatile Supplier<DataBag> _dataBagSupplier;
-	private final Map<String, String> _globalAliases = new HashMap<>();
 
 	@Reference
 	private JSBundleProcessor _jsBundleProcessor;
 
-	@Reference
-	private JSONFactory _jsonFactory;
-
-	private volatile ServiceTrackerList<JSConfigGeneratorPackage>
-		_serviceTrackerList;
+	private ServiceTrackerList<JSConfigGeneratorPackage> _serviceTrackerList;
 
 	private static class DataBag {
 
@@ -603,8 +497,6 @@ public class NPMRegistryImpl implements NPMRegistry {
 			if (jsBundle == null) {
 				return null;
 			}
-
-			_processLegacyBridges(bundle);
 
 			if (!_activation.get()) {
 				Map<Bundle, JSBundle> tracked = _bundleTracker.getTracked();

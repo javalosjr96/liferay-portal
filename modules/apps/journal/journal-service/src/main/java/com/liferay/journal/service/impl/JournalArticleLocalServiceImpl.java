@@ -20,7 +20,7 @@ import com.liferay.asset.kernel.service.AssetTagLocalService;
 import com.liferay.asset.link.constants.AssetLinkConstants;
 import com.liferay.asset.link.model.AssetLink;
 import com.liferay.asset.link.service.AssetLinkLocalService;
-import com.liferay.diff.DiffHtml;
+import com.liferay.diff.util.DiffHtmlUtil;
 import com.liferay.document.library.helper.DLFileEntryJSONHelper;
 import com.liferay.document.library.helper.DLURLHelper;
 import com.liferay.document.library.kernel.model.DLFolderConstants;
@@ -92,7 +92,6 @@ import com.liferay.journal.service.persistence.JournalArticleResourcePersistence
 import com.liferay.journal.service.persistence.JournalFolderPersistence;
 import com.liferay.journal.util.JournalContent;
 import com.liferay.journal.util.JournalConverter;
-import com.liferay.journal.util.JournalDefaultTemplateProvider;
 import com.liferay.journal.util.JournalHelper;
 import com.liferay.journal.util.comparator.ArticleVersionComparator;
 import com.liferay.layout.display.page.LayoutDisplayPageProviderRegistry;
@@ -169,6 +168,11 @@ import com.liferay.portal.kernel.settings.GroupServiceSettingsLocator;
 import com.liferay.portal.kernel.social.SocialActivityManagerUtil;
 import com.liferay.portal.kernel.systemevent.SystemEvent;
 import com.liferay.portal.kernel.systemevent.SystemEventHierarchyEntryThreadLocal;
+import com.liferay.portal.kernel.template.TemplateConstants;
+import com.liferay.portal.kernel.template.TemplateHandler;
+import com.liferay.portal.kernel.template.TemplateHandlerRegistryUtil;
+import com.liferay.portal.kernel.template.TemplateVariableDefinition;
+import com.liferay.portal.kernel.template.TemplateVariableGroup;
 import com.liferay.portal.kernel.templateparser.TransformerListener;
 import com.liferay.portal.kernel.theme.ThemeDisplay;
 import com.liferay.portal.kernel.transaction.TransactionCallbackUtil;
@@ -182,6 +186,7 @@ import com.liferay.portal.kernel.util.GetterUtil;
 import com.liferay.portal.kernel.util.GroupSubscriptionCheckSubscriptionSender;
 import com.liferay.portal.kernel.util.GroupThreadLocal;
 import com.liferay.portal.kernel.util.HashMapBuilder;
+import com.liferay.portal.kernel.util.HtmlUtil;
 import com.liferay.portal.kernel.util.HttpComponentsUtil;
 import com.liferay.portal.kernel.util.ListUtil;
 import com.liferay.portal.kernel.util.LocaleUtil;
@@ -222,6 +227,7 @@ import java.io.Serializable;
 
 import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
@@ -6249,10 +6255,9 @@ public class JournalArticleLocalServiceImpl
 			else {
 				DDMStructure ddmStructure = article.getDDMStructure();
 
-				script = _journalDefaultTemplateProvider.getScript(
-					ddmStructure.getStructureId());
+				script = _getScript(ddmStructure.getStructureId());
 
-				cacheable = _journalDefaultTemplateProvider.isCacheable();
+				cacheable = false;
 			}
 
 			content = _journalTransformer.transform(
@@ -7703,7 +7708,7 @@ public class JournalArticleLocalServiceImpl
 				previousApprovedArticle.getVersion(), article.getVersion(),
 				LocaleUtil.toLanguageId(locale), null, null);
 
-			return _diffHtml.replaceStyles(articleDiffs);
+			return DiffHtmlUtil.replaceStyles(articleDiffs);
 		}
 		catch (Exception exception) {
 			if (_log.isDebugEnabled()) {
@@ -8073,6 +8078,56 @@ public class JournalArticleLocalServiceImpl
 			groupId, targetArticleId, WorkflowConstants.STATUS_ANY);
 
 		return latestArticle.getResourcePrimKey();
+	}
+
+	private String _getScript(long ddmStructureId) throws Exception {
+		TemplateHandler templateHandler =
+			TemplateHandlerRegistryUtil.getTemplateHandler(
+				JournalArticle.class.getName());
+
+		Map<String, TemplateVariableGroup> templateVariableGroups =
+			templateHandler.getTemplateVariableGroups(
+				ddmStructureId, TemplateConstants.LANG_TYPE_FTL,
+				LocaleUtil.getMostRelevantLocale());
+
+		TemplateVariableGroup templateVariableGroup =
+			templateVariableGroups.get("fields");
+
+		if (templateVariableGroup == null) {
+			return StringPool.BLANK;
+		}
+
+		Collection<TemplateVariableDefinition> templateVariableDefinitions =
+			templateVariableGroup.getTemplateVariableDefinitions();
+
+		StringBundler sb = new StringBundler(
+			(templateVariableDefinitions.size() * 5) + 2);
+
+		sb.append("<dl>");
+
+		for (TemplateVariableDefinition templateVariableDefinition :
+				templateVariableDefinitions) {
+
+			if ((templateVariableDefinition == null) ||
+				(templateVariableDefinition.getTemplateVariableCodeHandler() ==
+					null)) {
+
+				continue;
+			}
+
+			String code = templateVariableDefinition.generateCode(
+				TemplateConstants.LANG_TYPE_FTL)[0];
+
+			sb.append("<dt class=\"text-capitalize\">");
+			sb.append(HtmlUtil.escape(templateVariableDefinition.getLabel()));
+			sb.append("</dt><dd>");
+			sb.append(code);
+			sb.append("</dd>");
+		}
+
+		sb.append("</dl>");
+
+		return sb.toString();
 	}
 
 	private int _getSmallImageSource(boolean smallImage, String smallImageURL) {
@@ -8517,9 +8572,6 @@ public class JournalArticleLocalServiceImpl
 	private DDMStructureVersionLocalService _ddmStructureVersionLocalService;
 
 	@Reference
-	private DiffHtml _diffHtml;
-
-	@Reference
 	private DLAppLocalService _dlAppLocalService;
 
 	@Reference
@@ -8561,9 +8613,6 @@ public class JournalArticleLocalServiceImpl
 
 	@Reference
 	private JournalConverter _journalConverter;
-
-	@Reference
-	private JournalDefaultTemplateProvider _journalDefaultTemplateProvider;
 
 	@Reference
 	private JournalFolderPersistence _journalFolderPersistence;

@@ -22,11 +22,11 @@ import {
 } from 'shared/util/constants';
 import {get} from 'lodash';
 import {Option, Picker} from '@clayui/core';
-import {Routes, toRoute} from 'shared/util/router';
 import {sub} from 'shared/util/lang';
-import {useCurrentUser} from 'shared/hooks/useCurrentUser';
 import {useModal} from '@clayui/modal';
 import {useMutation, useQuery} from '@apollo/client';
+import {usePageConfig} from 'shared/context/pageConfig';
+import {setUriQueryValues} from 'shared/util/url';
 
 let RETENTION_OPTIONS = [SEVEN_MONTHS, THIRTEEN_MONTHS];
 
@@ -73,13 +73,13 @@ interface IOverviewProps {
 }
 
 export const Overview: React.FC<IOverviewProps> = ({groupId}) => {
+	const {currentUser, dataPrivacyURL, ldpEnabled} = usePageConfig();
+
 	const [updatePreference] = useMutation(PreferenceMutation);
 
 	const {data} = useQuery(PreferenceQuery, {
 		variables: {key: DATA_RETENTION_PERIOD_KEY},
 	});
-
-	const currentUser = useCurrentUser();
 
 	const requestLogModal = useModal();
 	const retentionModal = useModal();
@@ -144,14 +144,21 @@ export const Overview: React.FC<IOverviewProps> = ({groupId}) => {
 											</div>
 
 											<p className="text-secondary">
-												{Liferay.Language.get(
-													'analytics-cloud-stores-event-data-and-inactive-anonymous-individuals-for-the-period-specified.-known-profile-data-will-be-stored-indefinitely-unless-it-is-removed-from-the-source-or-requested-to-be-deleted.-contact-sales-to-customize-retention-period'
-												)}
+												{ldpEnabled
+													? Liferay.Language.get(
+															'liferay-data-platform-stores-event-data-and-inactive-anonymous-individuals-for-the-period-specified.-known-profile-data-will-be-stored-indefinitely-unless-it-is-removed-from-the-source-or-requested-to-be-deleted.-contact-sales-to-customize-the-retention-period'
+														)
+													: Liferay.Language.get(
+															'analytics-cloud-stores-event-data-and-inactive-anonymous-individuals-for-the-period-specified.-known-profile-data-will-be-stored-indefinitely-unless-it-is-removed-from-the-source-or-requested-to-be-deleted.-contact-sales-to-customize-retention-period'
+														)}
 											</p>
 										</div>
 
 										<div className="col-lg-auto align-self-center">
 											<Picker
+												aria-label={Liferay.Language.get(
+													'retention-period'
+												)}
 												data-testid="data-retention-period-select-input"
 												disabled={
 													!currentUser.isAdmin()
@@ -187,9 +194,13 @@ export const Overview: React.FC<IOverviewProps> = ({groupId}) => {
 											</div>
 
 											<p className="text-secondary">
-												{Liferay.Language.get(
-													'data-subjects-and-your-organization-can-request-access,-deletion,-and-suppression-of-their-data-in-analytics-cloud.-some-requests-may-take-up-to-7-days-to-complete.-we-will-notify-the-requestor-by-email-once-the-download-is-ready'
-												)}
+												{ldpEnabled
+													? Liferay.Language.get(
+															'data-subjects-and-your-organization-can-request-access,-deletion,-and-suppression-of-their-data-in-liferay-data-platform.-some-requests-may-take-up-to-7-days-to-complete.-we-will-notify-the-requestor-by-email-once-the-download-is-ready'
+														)
+													: Liferay.Language.get(
+															'data-subjects-and-your-organization-can-request-access,-deletion,-and-suppression-of-their-data-in-analytics-cloud.-some-requests-may-take-up-to-7-days-to-complete.-we-will-notify-the-requestor-by-email-once-the-download-is-ready'
+														)}
 											</p>
 										</div>
 
@@ -199,9 +210,11 @@ export const Overview: React.FC<IOverviewProps> = ({groupId}) => {
 												button
 												className="button-root mb-2"
 												displayType="secondary"
-												href={toRoute(
-													Routes.SETTINGS_DATA_PRIVACY_REQUEST_LOG,
-													{groupId}
+												href={setUriQueryValues(
+													{
+														view: 'request-log',
+													},
+													dataPrivacyURL
 												)}
 											>
 												{Liferay.Language.get('manage')}
@@ -243,9 +256,11 @@ export const Overview: React.FC<IOverviewProps> = ({groupId}) => {
 												button
 												className="button-root mb-2"
 												displayType="secondary"
-												href={toRoute(
-													Routes.SETTINGS_DATA_PRIVACY_SUPPRESSED_USERS,
-													{groupId}
+												href={setUriQueryValues(
+													{
+														view: 'suppressed-users',
+													},
+													dataPrivacyURL
 												)}
 											>
 												{Liferay.Language.get('manage')}

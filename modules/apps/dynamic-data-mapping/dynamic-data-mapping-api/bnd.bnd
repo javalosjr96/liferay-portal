@@ -19,15 +19,12 @@ Export-Package:\
 	com.liferay.dynamic.data.mapping.form.evaluator,\
 	com.liferay.dynamic.data.mapping.form.field.type,\
 	com.liferay.dynamic.data.mapping.form.field.type.image,\
-	com.liferay.dynamic.data.mapping.form.page.change,\
 	com.liferay.dynamic.data.mapping.form.renderer,\
 	com.liferay.dynamic.data.mapping.form.renderer.constants,\
 	com.liferay.dynamic.data.mapping.form.validation,\
 	com.liferay.dynamic.data.mapping.form.validation.util,\
 	com.liferay.dynamic.data.mapping.form.values.factory,\
 	com.liferay.dynamic.data.mapping.form.values.query,\
-	com.liferay.dynamic.data.mapping.info.display.field,\
-	com.liferay.dynamic.data.mapping.info.field.converter,\
 	com.liferay.dynamic.data.mapping.info.item.provider,\
 	com.liferay.dynamic.data.mapping.io,\
 	com.liferay.dynamic.data.mapping.io.exporter,\

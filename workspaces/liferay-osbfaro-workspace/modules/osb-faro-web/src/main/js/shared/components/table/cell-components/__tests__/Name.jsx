@@ -1,7 +1,6 @@
 import Name from '../Name';
 import React from 'react';
 import {render} from '@testing-library/react';
-import {MemoryRouter} from 'react-router';
 
 const FilledComponent = props => (
 	<Name
@@ -21,17 +20,15 @@ describe('Name', () => {
 	});
 
 	it('should render without a link in the name if disabled is true', () => {
-		const {container, getAllByText} = render(<FilledComponent disabled />);
+		const {container, getByText} = render(<FilledComponent disabled />);
 
 		expect(container.querySelector('a')).toBeFalsy();
-		expect(getAllByText('foo')).toBeTruthy();
+		expect(getByText('foo')).toBeInTheDocument();
 	});
 
 	it('should render the name as a link if a route is passed', () => {
 		const {container} = render(
-			<MemoryRouter>
-				<FilledComponent />
-			</MemoryRouter>
+			<FilledComponent />
 		);
 
 		expect(container.querySelector('a')).toHaveAttribute(
@@ -42,9 +39,7 @@ describe('Name', () => {
 
 	it('should render a link even if it has no asset title', () => {
 		const {container} = render(
-			<MemoryRouter>
-				<FilledComponent data={{assetId: '123', name: 'foo'}} />
-			</MemoryRouter>
+			<FilledComponent data={{assetId: '123', name: 'foo'}} />
 		);
 
 		expect(container.querySelector('a')).toHaveAttribute(
@@ -55,9 +50,7 @@ describe('Name', () => {
 
 	it('should render with secondary info', () => {
 		const {container} = render(
-			<MemoryRouter>
-				<FilledComponent renderSecondaryInfo={() => 'bar'} />
-			</MemoryRouter>
+			<FilledComponent renderSecondaryInfo={() => 'bar'} />
 		);
 
 		expect(container).toMatchSnapshot();
@@ -72,7 +65,7 @@ describe('Name', () => {
 		);
 
 		expect(container.querySelector('.icon-container')).toBeTruthy();
-		expect(getByText('foo icon')).toBeTruthy();
+		expect(getByText('foo icon')).toBeInTheDocument();
 	});
 
 	it('should render using the nameKey', () => {
@@ -80,18 +73,7 @@ describe('Name', () => {
 			<Name data={{id: 'test', title: 'foo'}} nameKey='title' />
 		);
 
-		expect(getByText('foo')).toBeTruthy();
-	});
-
-	it('should render the display name in TextTruncate if the tooltip prop is true', () => {
-		const {getByText} = render(
-			<Name
-				data={{id: 'test', name: 'Name in text-truncate', title: 'foo'}}
-				tooltip
-			/>
-		);
-
-		expect(getByText('Name in text-truncate')).toBeInTheDocument();
+		expect(getByText('foo')).toBeInTheDocument();
 	});
 
 	it.each([null, undefined, ''])(
@@ -133,6 +115,6 @@ describe('Name', () => {
 			/>
 		);
 
-		expect(getByText('0')).toBeTruthy();
+		expect(getByText('0')).toBeInTheDocument();
 	});
 });

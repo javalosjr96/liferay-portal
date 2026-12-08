@@ -5,12 +5,11 @@ import getCN from 'classnames';
 import Loading, {Align} from 'shared/components/Loading';
 import EditEmailReportsModal from 'shared/components/modals/EditEmailReportsModal';
 import React, {useEffect, useState} from 'react';
-import {addAlert} from 'shared/actions/alerts';
+import {addAlert} from 'shared/util/alerts';
 import {Alert} from 'shared/types';
-import {connect, ConnectedProps} from 'react-redux';
 import {sub} from 'shared/util/lang';
 import {useModal} from '@clayui/modal';
-import {useParams} from 'react-router-dom';
+import {usePageConfig} from 'shared/context/pageConfig';
 
 export enum Frequency {
 	Daily = 'daily',
@@ -31,26 +30,17 @@ export const FREQUENCIES: {[key: string]: string} = {
 
 export const FREQUENCY_KEYS = Object.keys(FREQUENCIES);
 
-interface IEmailReportsProps
-	extends React.HTMLAttributes<HTMLElement>,
-		PropsFromRedux {
+interface IEmailReportsProps extends React.HTMLAttributes<HTMLElement> {
 	channelId: string;
 	sitesSynced?: boolean;
 }
 
-const connector = connect(null, {
-	addAlert,
-});
-
-type PropsFromRedux = ConnectedProps<typeof connector>;
-
 const EmailReports: React.FC<IEmailReportsProps> = ({
-	addAlert,
 	channelId,
 	className,
 	sitesSynced = false,
 }) => {
-	const {groupId} = useParams();
+	const {groupId} = usePageConfig();
 	const [report, setReport] = useState<Report | null>(null);
 
 	const emailReportsModal = useModal();
@@ -152,4 +142,4 @@ const EmailReports: React.FC<IEmailReportsProps> = ({
 	);
 };
 
-export default connector(EmailReports);
+export default EmailReports;

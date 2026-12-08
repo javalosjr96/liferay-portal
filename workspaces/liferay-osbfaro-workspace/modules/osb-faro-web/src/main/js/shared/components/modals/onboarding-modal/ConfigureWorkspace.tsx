@@ -10,27 +10,25 @@ import Form, {
 } from 'shared/components/form';
 import Loading, {Align} from 'shared/components/Loading';
 import React, {useRef, useState} from 'react';
-import {addAlert} from 'shared/actions/alerts';
+import {addAlert} from 'shared/util/alerts';
 import {Alert} from 'shared/types';
-import {compose, withHistory} from 'shared/hoc';
+import {compose} from 'shared/hoc';
 import {connect, ConnectedProps, useStore} from 'react-redux';
 import {FormikHelpers} from 'formik';
-import {Routes, toRoute} from 'shared/util/router';
 import {sequence} from 'shared/util/promise';
 import {sub} from 'shared/util/lang';
 import {Text} from '@clayui/core';
 import {updateProject} from 'shared/actions/projects';
-import {useCurrentUser} from 'shared/hooks/useCurrentUser';
 import {useRequest} from 'shared/hooks/useRequest';
 import {
 	validateEmailDomain,
 	validateEmailDomainArr,
 } from 'shared/util/email-validators';
+import {usePageConfig} from 'shared/context/pageConfig';
 
 const {faroURL} = Constants;
 
 const connector = connect(null, {
-	addAlert,
 	updateProject,
 });
 
@@ -40,9 +38,6 @@ interface IConfigureWorkspaceProps extends PropsFromRedux {
 	emailAddressDomains: string[];
 	emailAddressDomainsLoading: boolean;
 	groupId: string;
-	history: {
-		replace: (value: any) => void;
-	};
 	onClose: () => void;
 	onNext?: (increment?: number) => void;
 }
@@ -50,16 +45,15 @@ interface IConfigureWorkspaceProps extends PropsFromRedux {
 const ConfigureWorkspaceWithEmailAddressDomains: React.FC<
 	IConfigureWorkspaceProps
 > = ({
-	addAlert,
 	emailAddressDomains: initialEmailAddressDomains,
 	groupId,
-	history,
 	onNext,
 	updateProject,
 }) => {
+	const {currentUser, workspaceSettingsURL} = usePageConfig();
+
 	const store = useStore();
 	const project = store.getState().getIn(['projects', groupId, 'data']);
-	const currentUser = useCurrentUser();
 	const disabled = !currentUser.isAdmin();
 	const formRef = useRef<any>(null);
 	const [emailAddressDomains, setEmailAddressDomains] = useState(
@@ -101,11 +95,7 @@ const ConfigureWorkspaceWithEmailAddressDomains: React.FC<
 				}
 
 				if (values.friendlyURL !== groupId) {
-					history.replace(
-						toRoute(Routes.SETTINGS_WORKSPACE, {
-							groupId: values.friendlyURL || project.groupId,
-						})
-					);
+					window.location.replace(workspaceSettingsURL);
 				}
 
 				addAlert({
@@ -196,7 +186,7 @@ const ConfigureWorkspaceWithEmailAddressDomains: React.FC<
 											Liferay.Language.get('e.g.-x'),
 											[
 												<React.Fragment key="WORKSPACE_URL">
-													<span>{faroURL}</span>
+													<span>{`${faroURL}/web`}</span>
 													<strong>
 														{'/workspace-name'}
 													</strong>
@@ -337,4 +327,4 @@ const ConfigureWorkspace: React.FC<IConfigureWorkspaceProps> = (props) => {
 	);
 };
 
-export default compose(connector, withHistory)(ConfigureWorkspace) as any;
+export default compose(connector)(ConfigureWorkspace) as any;

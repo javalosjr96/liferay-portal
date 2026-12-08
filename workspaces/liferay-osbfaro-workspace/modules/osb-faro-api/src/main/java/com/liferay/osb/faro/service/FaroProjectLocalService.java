@@ -260,8 +260,11 @@ public interface FaroProjectLocalService
 	public List<FaroProject> getFaroProjects(String serverLocation);
 
 	@Transactional(propagation = Propagation.SUPPORTS, readOnly = true)
+	public List<FaroProject> getFaroProjectsByCompanyId(long companyId);
+
+	@Transactional(propagation = Propagation.SUPPORTS, readOnly = true)
 	public List<FaroProject> getFaroProjectsByEmailAddressDomain(
-		String emailAddressDomains);
+		String emailAddressDomain);
 
 	@Transactional(propagation = Propagation.SUPPORTS, readOnly = true)
 	public List<FaroProject> getFaroProjectsByUserId(long userId);
@@ -323,4 +326,4 @@ public interface FaroProjectLocalService
 		long faroProjectId, String subscription);
 
 }
-// LIFERAY-SERVICE-BUILDER-HASH:1356163985
+// LIFERAY-SERVICE-BUILDER-HASH:-1767167609

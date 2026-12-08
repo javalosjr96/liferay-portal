@@ -19,6 +19,7 @@ import React, {useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {CSSTransition} from 'react-transition-group';
 
 import {FocusTrap} from '../focus-trap';
+import {useIsFirstRender} from '../hooks';
 import {ResizeHandle} from '../resize-handle';
 import {Body} from './Body';
 import {Footer} from './Footer';
@@ -128,6 +129,12 @@ export type Props = {
 	'externalSidePanelRef'?: React.RefObject<HTMLDivElement>;
 
 	/**
+	 * Flag to show the open SidePanel over the content instead of pushing its
+	 * container. It has no effect on mobile devices or when `backdrop` is set.
+	 */
+	'floating'?: boolean;
+
+	/**
 	 * Property to determine whether the panel behaves in a fluid manner.
 	 */
 	'fluid'?: boolean;
@@ -176,6 +183,7 @@ export function SidePanel({
 	direction = 'right',
 	displayType = 'light',
 	externalSidePanelRef,
+	floating = false,
 	fluid = false,
 	fullHeight = false,
 	'id': externalId,
@@ -187,6 +195,7 @@ export function SidePanel({
 	...otherProps
 }: Props) {
 	const [resizeWidth, setResizeWidth] = useState(window.innerWidth / 2);
+	const [shown, setShown] = useState(false);
 	const internalSidePanelRef = useRef<HTMLDivElement>(null);
 	const slideoutRef = useRef<HTMLDivElement>(null);
 
@@ -195,6 +204,8 @@ export function SidePanel({
 	const isMobile = useIsMobileDevice();
 	const sidePanelObservedMaxWidth = useObservedMaxWidth(sidePanelRef);
 	const {prefersReducedMotion} = useProvider();
+
+	const shouldPushContent = !floating || isMobile || backdrop;
 
 	const closeOnEscape = isMobile || backdrop || externalCloseOnEscape;
 	const isResizable = fluid && !isMobile;
@@ -208,16 +219,56 @@ export function SidePanel({
 		value: externalOpen,
 	});
 
+	const isContentPushed = !!open && shouldPushContent;
+
+	const pushClassName =
+		direction === 'left' ? 'c-slideout-push-start' : 'c-slideout-push-end';
+
 	useEffect(() => {
-
-		// Ensures SidePanel is open when initial state is open.
-
-		if (open) {
-			containerRef.current?.classList.add(
-				`c-slideout-push-${direction === 'left' ? 'start' : 'end'}`
-			);
+		if (isContentPushed) {
+			containerRef.current?.classList.add(pushClassName);
 		}
 	}, []);
+
+	const isFirstRender = useIsFirstRender();
+
+	useLayoutEffect(() => {
+		if (isFirstRender && !isContentPushed) {
+			return;
+		}
+
+		const container = containerRef.current;
+
+		container?.classList.add('c-slideout-transition');
+		container?.classList.toggle(
+			'c-slideout-transition-in',
+			isContentPushed
+		);
+		container?.classList.toggle(
+			'c-slideout-transition-out',
+			!isContentPushed
+		);
+		container?.classList.toggle(pushClassName, isContentPushed);
+
+		const timer = setTimeout(
+			() => {
+				container?.classList.remove(
+					'c-slideout-transition',
+					'c-slideout-transition-in',
+					'c-slideout-transition-out'
+				);
+			},
+			prefersReducedMotion ? 0 : 140
+		);
+
+		return () => clearTimeout(timer);
+	}, [isContentPushed]);
+
+	const shouldPushContentRef = useRef(shouldPushContent);
+
+	useLayoutEffect(() => {
+		shouldPushContentRef.current = shouldPushContent;
+	}, [shouldPushContent]);
 
 	useEffect(() => {
 		if (open) {
@@ -231,7 +282,23 @@ export function SidePanel({
 				null;
 
 			return () => {
+				const slideout = slideoutRef.current;
+
+				if (!slideout || shouldPushContentRef.current) {
+					element?.focus();
+
+					return;
+				}
+
+				if (!slideout.contains(document.activeElement)) {
+					return;
+				}
+
 				element?.focus();
+
+				if (slideout.contains(document.activeElement)) {
+					triggerRef?.current?.focus();
+				}
 			};
 		}
 	}, [open]);
@@ -293,14 +360,13 @@ export function SidePanel({
 	return (
 		<>
 			<div
-				className={classnames(
-					`c-slideout c-slideout-${position} c-slideout-push`,
-					{
-						'c-slideout-end': direction === 'right',
-						'c-slideout-height-full': heightFull,
-						'c-slideout-start': direction === 'left',
-					}
-				)}
+				className={classnames(`c-slideout c-slideout-${position}`, {
+					'c-slideout-end': direction === 'right',
+					'c-slideout-height-full': heightFull,
+					'c-slideout-push': shouldPushContent,
+					'c-slideout-shown': shown,
+					'c-slideout-start': direction === 'left',
+				})}
 				ref={slideoutRef}
 				style={
 					position === 'fixed'
@@ -324,24 +390,10 @@ export function SidePanel({
 						exitActive: '',
 					}}
 					in={open}
-					onEnter={() => {
-						containerRef.current?.classList.add(
-							'c-slideout-transition',
-							'c-slideout-transition-in',
-							`c-slideout-push-${
-								direction === 'left' ? 'start' : 'end'
-							}`
-						);
-					}}
 					onEntered={(_, isAppearing) => {
-						slideoutRef.current?.classList.add('c-slideout-shown');
+						setShown(true);
 
-						containerRef.current?.classList.remove(
-							'c-slideout-transition',
-							'c-slideout-transition-in'
-						);
-
-						if (!isAppearing) {
+						if (!isAppearing && shouldPushContent) {
 
 							// Move focus to sidepanel when opening but not if
 							// opened on first load.
@@ -349,29 +401,10 @@ export function SidePanel({
 							sidePanelRef.current?.focus({preventScroll: true});
 						}
 					}}
-					onExit={() => {
-						containerRef.current?.classList.add(
-							'c-slideout-transition',
-							'c-slideout-transition-out'
-						);
-
-						containerRef.current?.classList.remove(
-							`c-slideout-push-${
-								direction === 'left' ? 'start' : 'end'
-							}`
-						);
-					}}
 					onExited={() => {
-						slideoutRef.current?.classList.remove(
-							'c-slideout-shown'
-						);
-
-						containerRef.current?.classList.remove(
-							'c-slideout-transition',
-							'c-slideout-transition-out'
-						);
+						setShown(false);
 					}}
-					timeout={prefersReducedMotion ? 0 : open ? 300 : 200}
+					timeout={prefersReducedMotion ? 0 : 140}
 				>
 					<As
 						{...otherProps}

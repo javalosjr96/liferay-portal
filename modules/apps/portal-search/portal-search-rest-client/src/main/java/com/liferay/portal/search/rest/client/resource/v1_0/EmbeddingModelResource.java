@@ -133,6 +133,12 @@ public interface EmbeddingModelResource {
 			return this;
 		}
 
+		public Builder timeout(int timeout) {
+			_timeout = timeout;
+
+			return this;
+		}
+
 		private Builder() {
 		}
 
@@ -145,6 +151,7 @@ public interface EmbeddingModelResource {
 		private Map<String, String> _parameters = new LinkedHashMap<>();
 		private int _port = 8080;
 		private String _scheme = "http";
+		private int _timeout;
 
 	}
 
@@ -236,13 +243,15 @@ public interface EmbeddingModelResource {
 				httpInvoker.header(entry.getKey(), entry.getValue());
 			}
 
+			httpInvoker.httpMethod(HttpInvoker.HttpMethod.GET);
+
 			for (Map.Entry<String, String> entry :
 					_builder._parameters.entrySet()) {
 
 				httpInvoker.parameter(entry.getKey(), entry.getValue());
 			}
 
-			httpInvoker.httpMethod(HttpInvoker.HttpMethod.GET);
+			httpInvoker.timeout(_builder._timeout);
 
 			if (provider != null) {
 				httpInvoker.parameter("provider", String.valueOf(provider));
@@ -284,4 +293,4 @@ public interface EmbeddingModelResource {
 	}
 
 }
-// LIFERAY-REST-BUILDER-HASH:-246595280
+// LIFERAY-REST-BUILDER-HASH:131384980

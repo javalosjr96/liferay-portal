@@ -18,28 +18,18 @@ import com.liferay.portal.kernel.exception.PortalException;
 import java.util.List;
 import java.util.Objects;
 
-import org.osgi.service.component.annotations.Component;
-import org.osgi.service.component.annotations.Reference;
-
 /**
  * @author Riccardo Alberti
  */
-@Component(
-	property = {
-		"commerce.discount.validator.key=" + OrderCommerceDiscountValidator.KEY,
-		"commerce.discount.validator.priority:Integer=40",
-		"commerce.discount.validator.type=" + CommerceDiscountConstants.VALIDATOR_TYPE_TARGET
-	},
-	service = CommerceDiscountValidator.class
-)
 public class OrderCommerceDiscountValidator
 	implements CommerceDiscountValidator {
 
 	public static final String KEY = "order";
 
-	@Override
-	public String getKey() {
-		return KEY;
+	public OrderCommerceDiscountValidator(
+		CommerceDiscountLocalService commerceDiscountLocalService) {
+
+		_commerceDiscountLocalService = commerceDiscountLocalService;
 	}
 
 	@Override
@@ -79,7 +69,6 @@ public class OrderCommerceDiscountValidator
 			"the-discount-is-not-applicable-to-the-current-order");
 	}
 
-	@Reference
-	private CommerceDiscountLocalService _commerceDiscountLocalService;
+	private final CommerceDiscountLocalService _commerceDiscountLocalService;
 
 }

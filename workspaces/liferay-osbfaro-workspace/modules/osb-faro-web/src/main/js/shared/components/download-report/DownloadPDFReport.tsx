@@ -1,7 +1,7 @@
 import ClayForm, {ClayCheckbox} from '@clayui/form';
 import html2canvas from 'html2canvas-pro';
 import React, {useEffect, useMemo, useState} from 'react';
-import {addAlert} from 'shared/actions/alerts';
+import {addAlert} from 'shared/util/alerts';
 import {Alert} from 'shared/types';
 import {DownloadReportButton} from './DownloadReportButton';
 import {DownloadReportModal} from './DownloadReportModal';
@@ -15,11 +15,9 @@ import {
 } from './jsPDF';
 import {sub} from 'shared/util/lang';
 import {Text} from '@clayui/core';
-import {useDispatch} from 'react-redux';
 import {useDownloadReportContext} from './DownloadReportContext';
-import {useLDPEnabled} from 'shared/hooks/useLDPEnabled';
 import {useModal} from '@clayui/modal';
-import {useParams} from 'react-router-dom';
+import {usePageConfig} from 'shared/context/pageConfig';
 
 export enum ReportContainer {
 	AcquisitionsCard = 'container.report.acquisitionsCard',
@@ -380,15 +378,12 @@ const DownloadPDFReport: React.FC<IDownloadReport> = ({
 	title,
 	url,
 }) => {
+	const {ldpEnabled} = usePageConfig();
+
 	const [loading, setLoading] = useState(false);
 	const {observer, onOpenChange, open} = useModal();
 	const {reportContainers} = useDownloadReportContext();
 	const [containers, setContainers] = useState<ContainerList | {}>({});
-	const {groupId = ''} = useParams<{groupId?: string}>();
-
-	const ldpEnabled = useLDPEnabled({groupId});
-
-	const dispatch = useDispatch();
 
 	useEffect(() => {
 		if (open) {
@@ -425,17 +420,15 @@ const DownloadPDFReport: React.FC<IDownloadReport> = ({
 					observer={observer}
 					onClose={() => onOpenChange(false)}
 					onSubmit={() => {
-						dispatch(
-							addAlert({
-								alertType: Alert.Types.Default,
-								message: sub(
-									Liferay.Language.get(
-										'the-x-file-is-being-generated-and-your-download-will-start-soon'
-									),
-									['PDF']
-								) as string,
-							})
-						);
+						addAlert({
+							alertType: Alert.Types.Default,
+							message: sub(
+								Liferay.Language.get(
+									'the-x-file-is-being-generated-and-your-download-will-start-soon'
+								),
+								['PDF']
+							) as string,
+						});
 
 						setLoading(true);
 

@@ -235,10 +235,11 @@ public class OrderResourceTest extends BaseOrderResourceTestCase {
 
 		OrderItem[] actualOrderItems = actualOrder.getOrderItems();
 
+		Assert.assertNotNull(actualOrderItems[0].getShippingAddress());
+
 		Assert.assertEquals(
 			Arrays.toString(actualOrderItems), expectedOrderItems.length,
 			actualOrderItems.length);
-		Assert.assertNotNull(actualOrderItems[0].getShippingAddress());
 	}
 
 	@Override
@@ -547,13 +548,13 @@ public class OrderResourceTest extends BaseOrderResourceTestCase {
 			_commerceOrderItemLocalService.getCommerceOrderItems(
 				commerceOrderId, QueryUtil.ALL_POS, QueryUtil.ALL_POS);
 
-		Assert.assertEquals(
-			commerceOrderItems.toString(), 1, commerceOrderItems.size());
-
 		CommerceOrderItem commerceOrderItem = commerceOrderItems.get(0);
 
 		Assert.assertEquals(
 			shippingAddressId, commerceOrderItem.getShippingAddressId());
+
+		Assert.assertEquals(
+			commerceOrderItems.toString(), 1, commerceOrderItems.size());
 	}
 
 	private void _assertProblemException(
@@ -723,6 +724,9 @@ public class OrderResourceTest extends BaseOrderResourceTestCase {
 			accountEntry1.getExternalReferenceCode());
 		randomOrder1.setAccountId(accountEntry1.getAccountEntryId());
 
+		randomOrder1.setBillingAddressId(0L);
+		randomOrder1.setShippingAddressId(0L);
+
 		testGetOrdersPage_addOrder(randomOrder1);
 
 		Order randomOrder2 = randomOrder();
@@ -736,6 +740,9 @@ public class OrderResourceTest extends BaseOrderResourceTestCase {
 		randomOrder2.setAccountExternalReferenceCode(
 			accountEntry2.getExternalReferenceCode());
 		randomOrder2.setAccountId(accountEntry2.getAccountEntryId());
+
+		randomOrder2.setBillingAddressId(0L);
+		randomOrder2.setShippingAddressId(0L);
 
 		testGetOrdersPage_addOrder(randomOrder2);
 
@@ -819,6 +826,9 @@ public class OrderResourceTest extends BaseOrderResourceTestCase {
 		randomOrder.setAccountExternalReferenceCode(
 			accountEntry.getExternalReferenceCode());
 		randomOrder.setAccountId(accountEntry.getAccountEntryId());
+
+		randomOrder.setBillingAddressId(0L);
+		randomOrder.setShippingAddressId(0L);
 
 		Order order = testGetOrdersPage_addOrder(randomOrder);
 
@@ -909,7 +919,7 @@ public class OrderResourceTest extends BaseOrderResourceTestCase {
 		Order postOrder = orderResource.postOrder(randomOrder());
 
 		_assertProblemException(
-			"FORBIDDEN",
+			"NOT_FOUND",
 			new Order() {
 				{
 					billingAddressId = commerceAddress1.getCommerceAddressId();
@@ -918,7 +928,7 @@ public class OrderResourceTest extends BaseOrderResourceTestCase {
 			patchOrder -> orderResource.patchOrder(
 				postOrder.getId(), patchOrder));
 		_assertProblemException(
-			"FORBIDDEN",
+			"NOT_FOUND",
 			new Order() {
 				{
 					billingAddressExternalReferenceCode =
@@ -928,7 +938,7 @@ public class OrderResourceTest extends BaseOrderResourceTestCase {
 			patchOrder -> orderResource.patchOrder(
 				postOrder.getId(), patchOrder));
 		_assertProblemException(
-			"FORBIDDEN",
+			"NOT_FOUND",
 			new Order() {
 				{
 					shippingAddressId = commerceAddress1.getCommerceAddressId();
@@ -937,7 +947,7 @@ public class OrderResourceTest extends BaseOrderResourceTestCase {
 			patchOrder -> orderResource.patchOrder(
 				postOrder.getId(), patchOrder));
 		_assertProblemException(
-			"FORBIDDEN",
+			"NOT_FOUND",
 			new Order() {
 				{
 					shippingAddressExternalReferenceCode =
@@ -952,7 +962,7 @@ public class OrderResourceTest extends BaseOrderResourceTestCase {
 			BigDecimal.valueOf(RandomTestUtil.randomDouble()));
 
 		_assertProblemException(
-			"FORBIDDEN",
+			"NOT_FOUND",
 			new Order() {
 				{
 					orderItems = new OrderItem[] {
@@ -971,7 +981,7 @@ public class OrderResourceTest extends BaseOrderResourceTestCase {
 			patchOrder -> orderResource.patchOrder(
 				postOrder.getId(), patchOrder));
 		_assertProblemException(
-			"FORBIDDEN",
+			"NOT_FOUND",
 			new Order() {
 				{
 					orderItems = new OrderItem[] {
@@ -1286,7 +1296,7 @@ public class OrderResourceTest extends BaseOrderResourceTestCase {
 
 		order.setBillingAddressId(commerceAddress1.getCommerceAddressId());
 
-		_assertProblemException("FORBIDDEN", order, orderResource::postOrder);
+		_assertProblemException("NOT_FOUND", order, orderResource::postOrder);
 
 		order = randomOrder();
 
@@ -1294,13 +1304,13 @@ public class OrderResourceTest extends BaseOrderResourceTestCase {
 			commerceAddress1.getExternalReferenceCode());
 		order.setBillingAddressId(0L);
 
-		_assertProblemException("FORBIDDEN", order, orderResource::postOrder);
+		_assertProblemException("NOT_FOUND", order, orderResource::postOrder);
 
 		order = randomOrder();
 
 		order.setShippingAddressId(commerceAddress1.getCommerceAddressId());
 
-		_assertProblemException("FORBIDDEN", order, orderResource::postOrder);
+		_assertProblemException("NOT_FOUND", order, orderResource::postOrder);
 
 		order = randomOrder();
 
@@ -1308,7 +1318,7 @@ public class OrderResourceTest extends BaseOrderResourceTestCase {
 			commerceAddress1.getExternalReferenceCode());
 		order.setShippingAddressId(0L);
 
-		_assertProblemException("FORBIDDEN", order, orderResource::postOrder);
+		_assertProblemException("NOT_FOUND", order, orderResource::postOrder);
 
 		CommerceAddress commerceAddress2 = _addCommerceAddress(
 			_accountEntry.getAccountEntryId());

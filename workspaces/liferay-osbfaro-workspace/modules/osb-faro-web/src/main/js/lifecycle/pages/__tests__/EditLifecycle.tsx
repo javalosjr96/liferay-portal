@@ -1,13 +1,11 @@
 import * as API from 'shared/api';
 import EditLifecycle from '../EditLifecycle';
-import mockStore from 'test/mock-store';
 import React from 'react';
 import {Alert} from 'shared/types';
-import {fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {ILifecycleStage} from 'shared/api/lifecycle';
-import {MemoryRouter} from 'react-router-dom';
-import {Provider} from 'react-redux';
-import {Routes, toRoute} from 'shared/util/router';
+import {fireEvent, render, screen, waitFor} from 'test/render';
+import {addAlert} from 'shared/util/alerts';
+import {mockCurrentUser, WorkspacePage} from 'test/mock-page-context';
 import {useLifecycleAccountData} from 'lifecycle/hooks/useLifecycleAccountData';
 import {useRequest} from 'shared/hooks/useRequest';
 import {useUnsavedChangesPrompt} from 'shared/hooks/useUnsavedChangesPrompt';
@@ -17,31 +15,15 @@ jest.mock('shared/hooks/useRequest', () => ({
 	useRequest: jest.fn(),
 }));
 
-const mockDispatch = jest.fn();
-
-jest.mock('react-redux', () => ({
-	...jest.requireActual('react-redux'),
-	useDispatch: () => mockDispatch,
-}));
-
 jest.mock('lifecycle/hooks/useLifecycleAccountData', () => ({
 	useLifecycleAccountData: jest.fn(),
 }));
 
-jest.mock('shared/hooks/useCurrentUser', () => ({
-	useCurrentUser: () => ({isAdmin: () => true}),
-}));
+beforeEach(() => mockCurrentUser());
 
-jest.mock('shared/actions/alerts', () => ({
-	...jest.requireActual('shared/actions/alerts'),
+jest.mock('shared/util/alerts', () => ({
+	...jest.requireActual('shared/util/alerts'),
 	addAlert: jest.fn((alert) => alert),
-}));
-
-const mockPush = jest.fn();
-
-jest.mock('react-router-dom', () => ({
-	...jest.requireActual('react-router-dom'),
-	useParams: () => ({channelId: '123', groupId: '23', lifecycleId: 'erc-9'}),
 }));
 
 jest.mock('shared/hooks/useUnsavedChangesPrompt', () => ({
@@ -50,10 +32,6 @@ jest.mock('shared/hooks/useUnsavedChangesPrompt', () => ({
 
 jest.mock('shared/hooks/useTimeZone', () => ({
 	useTimeZone: () => ({timeZoneId: 'UTC'}),
-}));
-
-jest.mock('shared/hooks/useHistoryAdapter', () => ({
-	useHistoryAdapter: () => ({push: mockPush}),
 }));
 
 const mockedUseRequest = useRequest as jest.Mock;
@@ -91,57 +69,59 @@ const lifecycle = {
 	processedDate: 1700000000000,
 };
 
-const mockCatalog =
-	(error = false, refetch = jest.fn()) =>
-	(props: any) => {
-		if (props.dataSourceFn === (API as any).catalog.fetchCatalogFields) {
-			return {
-				data: error ? null : {items: []},
-				error,
-				loading: false,
-				refetch,
-			};
-		}
-
-		return {data: lifecycle, error: false, loading: false};
-	};
+const mockLifecycleRequest = (lifecycleRequest: object) =>
+	mockedUseRequest.mockImplementation(({dataSourceFn}) =>
+		dataSourceFn === API.catalog.fetchCatalogFields
+			? {data: {items: []}, error: false, loading: false}
+			: lifecycleRequest
+	);
 
 const renderPage = () =>
 	render(
-		<Provider store={mockStore()}>
-			<MemoryRouter>
-				<EditLifecycle />
-			</MemoryRouter>
-		</Provider>
+		<WorkspacePage
+			channelId="123"
+			groupId="23"
+			params={{lifecycleId: 'erc-9'}}
+		>
+			<EditLifecycle />
+		</WorkspacePage>
 	);
 
-const lifecycleURL = toRoute(Routes.LIFECYCLE_DASHBOARD, {
-	channelId: '123',
-	groupId: '23',
-	lifecycleId: 'erc-9',
-});
+const lifecycleURL = '/lifecycle?lifecycleId=erc-9';
+
+const originalLocation = window.location;
+
+const navigate = Liferay.Util.navigate as jest.Mock;
 
 describe('EditLifecycle', () => {
+	beforeAll(() => {
+		Object.defineProperty(window, 'location', {
+			configurable: true,
+			value: {...originalLocation, replace: jest.fn()},
+		});
+	});
+
+	afterAll(() => {
+		Object.defineProperty(window, 'location', {
+			configurable: true,
+			value: originalLocation,
+		});
+	});
+
 	beforeEach(() => {
 		jest.clearAllMocks();
 
-		(API as any).catalog = {fetchCatalogFields: jest.fn()};
+		(API.lifecycle.fetchLifecyclesPage as jest.Mock).mockResolvedValue({
+			items: [
+				{
+					externalReferenceCode: 'erc-9',
+					id: '9',
+					name: 'Growth and Retention Hub',
+				},
+			],
+		});
 
-		(API as any).lifecycle = {
-			fetchLifecycle: jest.fn(),
-			fetchLifecyclesPage: jest.fn().mockResolvedValue({
-				items: [
-					{
-						externalReferenceCode: 'erc-9',
-						id: '9',
-						name: 'Growth and Retention Hub',
-					},
-				],
-			}),
-			updateLifecycle: jest.fn().mockResolvedValue({}),
-		};
-
-		mockedUseRequest.mockImplementation(mockCatalog());
+		mockLifecycleRequest({data: lifecycle, error: false, loading: false});
 
 		(useLifecycleAccountData as jest.Mock).mockReturnValue({
 			refetch: jest.fn(),
@@ -150,26 +130,13 @@ describe('EditLifecycle', () => {
 	});
 
 	describe('when the channel has no account data', () => {
-		const renderWithStore = () =>
-			render(
-				<Provider store={mockStore()}>
-					<MemoryRouter
-						initialEntries={[
-							'/workspace/23/123/lifecycle/erc-9/edit',
-						]}
-					>
-						<EditLifecycle />
-					</MemoryRouter>
-				</Provider>
-			);
-
 		it('shows the empty state instead of the editor', () => {
 			(useLifecycleAccountData as jest.Mock).mockReturnValue({
 				refetch: jest.fn(),
 				status: AccountDataStatus.NoAccountData,
 			});
 
-			renderWithStore();
+			renderPage();
 
 			expect(
 				screen.getByText(/no account data available/i)
@@ -190,7 +157,7 @@ describe('EditLifecycle', () => {
 				status: AccountDataStatus.Error,
 			});
 
-			renderWithStore();
+			renderPage();
 
 			fireEvent.click(screen.getByRole('button', {name: /reload/i}));
 
@@ -282,10 +249,6 @@ describe('EditLifecycle', () => {
 			target: {value: 'Engaged'},
 		});
 
-		expect(
-			screen.getByRole('group', {name: /^engaged$/i})
-		).toBeInTheDocument();
-
 		fireEvent.click(screen.getByRole('button', {name: /save lifecycle/i}));
 
 		await waitFor(() =>
@@ -300,7 +263,7 @@ describe('EditLifecycle', () => {
 			expect.objectContaining({id: 'stage-1', name: 'Engaged'})
 		);
 		expect(payload.stages[0].name).toBe('Aware');
-	}, 15000);
+	});
 
 	it('moves the selection to the next stage when the selected one is removed', () => {
 		renderPage();
@@ -402,7 +365,10 @@ describe('EditLifecycle', () => {
 			screen.getByRole('group', {name: /configuration summary/i})
 		);
 
-		expect(mockedPrompt).toHaveBeenLastCalledWith(false, expect.anything());
+		expect(mockedPrompt).toHaveBeenLastCalledWith(
+			false,
+			expect.any(String)
+		);
 	});
 
 	it('warns about unsaved changes after editing a stage', () => {
@@ -416,7 +382,7 @@ describe('EditLifecycle', () => {
 			target: {value: 'Changed'},
 		});
 
-		expect(mockedPrompt).toHaveBeenLastCalledWith(true, expect.anything());
+		expect(mockedPrompt).toHaveBeenLastCalledWith(true, expect.any(String));
 	});
 
 	it('warns about unsaved changes after reordering the stages', () => {
@@ -432,7 +398,7 @@ describe('EditLifecycle', () => {
 		fireEvent.keyDown(handle, {key: 'ArrowDown'});
 		fireEvent.keyDown(handle, {key: 'Enter'});
 
-		expect(mockedPrompt).toHaveBeenLastCalledWith(true, expect.anything());
+		expect(mockedPrompt).toHaveBeenLastCalledWith(true, expect.any(String));
 	});
 
 	it('blocks Save when the last stage is removed', () => {
@@ -453,7 +419,7 @@ describe('EditLifecycle', () => {
 	});
 
 	it('shows the save failure alert when the server rejects the lifecycle', async () => {
-		(API.lifecycle.updateLifecycle as jest.Mock).mockRejectedValue(
+		(API.lifecycle.updateLifecycle as jest.Mock).mockRejectedValueOnce(
 			new Error('failed')
 		);
 
@@ -462,16 +428,16 @@ describe('EditLifecycle', () => {
 		fireEvent.click(screen.getByRole('button', {name: /save lifecycle/i}));
 
 		await waitFor(() =>
-			expect(mockDispatch).toHaveBeenCalledWith(
+			expect(addAlert).toHaveBeenCalledWith(
 				expect.objectContaining({alertType: Alert.Types.Error})
 			)
 		);
 
-		expect(mockPush).not.toHaveBeenCalled();
+		expect(navigate).not.toHaveBeenCalled();
 	});
 
 	it('tells the user to reload when someone else changed the lifecycle', async () => {
-		(API.lifecycle.updateLifecycle as jest.Mock).mockRejectedValue(
+		(API.lifecycle.updateLifecycle as jest.Mock).mockRejectedValueOnce(
 			Object.assign(new Error('Request error'), {status: 409})
 		);
 
@@ -480,7 +446,7 @@ describe('EditLifecycle', () => {
 		fireEvent.click(screen.getByRole('button', {name: /save lifecycle/i}));
 
 		await waitFor(() =>
-			expect(mockDispatch).toHaveBeenCalledWith(
+			expect(addAlert).toHaveBeenCalledWith(
 				expect.objectContaining({
 					alertType: Alert.Types.Error,
 					message: expect.stringMatching(/changed.by.another.user/i),
@@ -488,7 +454,7 @@ describe('EditLifecycle', () => {
 			)
 		);
 
-		expect(mockPush).not.toHaveBeenCalled();
+		expect(navigate).not.toHaveBeenCalled();
 	});
 
 	it('renders a loading state while the lifecycle is loading', () => {
@@ -500,19 +466,9 @@ describe('EditLifecycle', () => {
 	});
 
 	it('shows the dashboard not found state when the lifecycle is missing', () => {
-		mockedUseRequest.mockImplementation((props: any) =>
-			props.dataSourceFn === (API as any).catalog.fetchCatalogFields
-				? {data: {items: []}, error: false, loading: false}
-				: {data: null, error: true, loading: false}
-		);
+		mockLifecycleRequest({data: null, error: true, loading: false});
 
-		render(
-			<Provider store={mockStore()}>
-				<MemoryRouter>
-					<EditLifecycle />
-				</MemoryRouter>
-			</Provider>
-		);
+		renderPage();
 
 		expect(screen.queryByText(/edit lifecycle/i)).toBeNull();
 		expect(
@@ -520,10 +476,7 @@ describe('EditLifecycle', () => {
 		).toBeInTheDocument();
 		expect(
 			screen.getByRole('link', {name: /go to lifecycles/i})
-		).toHaveAttribute(
-			'href',
-			toRoute(Routes.LIFECYCLE, {channelId: '123', groupId: '23'})
-		);
+		).toHaveAttribute('href', '/lifecycles');
 	});
 
 	it('saves the loaded version by its id, alerts success, and navigates to the dashboard', async () => {
@@ -560,27 +513,20 @@ describe('EditLifecycle', () => {
 		expect(payload.stages[0]).not.toHaveProperty('stageType');
 
 		await waitFor(() =>
-			expect(mockPush).toHaveBeenCalledWith(lifecycleURL)
-		);
-
-		expect(mockDispatch).toHaveBeenCalledWith(
-			expect.objectContaining({alertType: Alert.Types.Success})
-		);
-	});
-
-	it('saves when only the edited lifecycle uses the name', async () => {
-		renderPage();
-
-		fireEvent.click(screen.getByRole('button', {name: /save lifecycle/i}));
-
-		await waitFor(() =>
-			expect(API.lifecycle.updateLifecycle).toHaveBeenCalled()
+			expect(navigate).toHaveBeenCalledWith(lifecycleURL)
 		);
 
 		expect(API.lifecycle.fetchLifecyclesPage).toHaveBeenCalledWith(
 			expect.objectContaining({
 				channelId: '123',
 				search: 'Growth and Retention Hub',
+			})
+		);
+
+		expect(addAlert).toHaveBeenCalledWith(
+			expect.objectContaining({
+				alertType: Alert.Types.Success,
+				message: expect.stringMatching(/lifecycle was updated/i),
 			})
 		);
 	});
@@ -610,20 +556,5 @@ describe('EditLifecycle', () => {
 		).toBeInTheDocument();
 		expect(screen.getByText(/enter a unique name/i)).toBeInTheDocument();
 		expect(API.lifecycle.updateLifecycle).not.toHaveBeenCalled();
-	});
-
-	it('keeps the update toast after saving', async () => {
-		renderPage();
-
-		fireEvent.click(screen.getByRole('button', {name: /save lifecycle/i}));
-
-		await waitFor(() =>
-			expect(mockDispatch).toHaveBeenCalledWith(
-				expect.objectContaining({
-					alertType: Alert.Types.Success,
-					message: expect.stringMatching(/lifecycle was updated/i),
-				})
-			)
-		);
 	});
 });

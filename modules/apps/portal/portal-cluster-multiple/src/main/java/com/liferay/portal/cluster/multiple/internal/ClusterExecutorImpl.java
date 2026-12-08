@@ -62,7 +62,6 @@ import org.osgi.framework.ServiceRegistration;
 import org.osgi.service.component.annotations.Activate;
 import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Deactivate;
-import org.osgi.service.component.annotations.Modified;
 import org.osgi.service.component.annotations.Reference;
 
 /**
@@ -202,16 +201,19 @@ public class ClusterExecutorImpl implements ClusterExecutor {
 
 	@Override
 	public boolean isEnabled() {
-		return _enabled;
+		return true;
 	}
 
 	@Activate
 	protected void activate(
 		BundleContext bundleContext, Map<String, Object> properties) {
 
-		_enabled = true;
+		ClusterExecutorConfiguration clusterExecutorConfiguration =
+			ConfigurableUtil.createConfigurable(
+				ClusterExecutorConfiguration.class, properties);
 
-		modified(properties);
+		_clusterChannelFactory = new JGroupsClusterChannelFactory(
+			clusterExecutorConfiguration);
 
 		_serviceTrackerList = ServiceTrackerListFactory.open(
 			bundleContext, ClusterEventListener.class);
@@ -440,24 +442,12 @@ public class ClusterExecutorImpl implements ClusterExecutor {
 		fireClusterEvent(clusterEvent);
 	}
 
-	@Modified
-	protected void modified(Map<String, Object> properies) {
-		clusterExecutorConfiguration = ConfigurableUtil.createConfigurable(
-			ClusterExecutorConfiguration.class, properies);
-
-		_clusterChannelFactory = new JGroupsClusterChannelFactory(
-			clusterExecutorConfiguration);
-	}
-
 	protected void sendNotifyRequest() {
 		ClusterRequest clusterRequest = ClusterRequest.createMulticastRequest(
 			_localClusterNodeStatus, true);
 
 		_clusterChannel.sendMulticastMessage(clusterRequest);
 	}
-
-	protected volatile ClusterExecutorConfiguration
-		clusterExecutorConfiguration;
 
 	private void _configurePortalInstanceCommunications() {
 		if ((_localClusterNodeStatus == null) ||
@@ -549,10 +539,9 @@ public class ClusterExecutorImpl implements ClusterExecutor {
 		ClusterExecutorImpl.class);
 
 	private ClusterChannel _clusterChannel;
-	private volatile ClusterChannelFactory _clusterChannelFactory;
+	private ClusterChannelFactory _clusterChannelFactory;
 	private final Map<Address, ClusterNodeStatus> _clusterNodeStatuses =
 		new ConcurrentHashMap<>();
-	private boolean _enabled;
 	private ExecutorService _executorService;
 	private final Map<String, FutureClusterResponses> _futureClusterResponses =
 		new ConcurrentReferenceValueHashMap<>(

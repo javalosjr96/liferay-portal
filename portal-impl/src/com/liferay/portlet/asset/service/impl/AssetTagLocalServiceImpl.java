@@ -44,6 +44,8 @@ import com.liferay.portal.kernel.service.GroupLocalService;
 import com.liferay.portal.kernel.service.ServiceContext;
 import com.liferay.portal.kernel.service.ServiceContextThreadLocal;
 import com.liferay.portal.kernel.service.persistence.UserPersistence;
+import com.liferay.portal.kernel.service.persistence.impl.TableMapper;
+import com.liferay.portal.kernel.service.persistence.impl.TableMapperFactory;
 import com.liferay.portal.kernel.systemevent.SystemEvent;
 import com.liferay.portal.kernel.util.ArrayUtil;
 import com.liferay.portal.kernel.util.GetterUtil;
@@ -59,7 +61,11 @@ import java.io.Serializable;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * Provides the local service for accessing, adding, checking, deleting,
@@ -294,6 +300,54 @@ public class AssetTagLocalServiceImpl extends AssetTagLocalServiceBaseImpl {
 	@Override
 	public List<AssetTag> getEntryTags(long entryId) {
 		return assetEntryPersistence.getAssetTags(entryId);
+	}
+
+	/**
+	 * Returns the asset tags of the asset entries, mapped by the primary key of
+	 * the asset entry. An asset entry without asset tags is left out of the
+	 * map.
+	 *
+	 * @param  entryIds the primary keys of the asset entries
+	 * @return the asset tags of the asset entries, mapped by the primary key of
+	 *         the asset entry
+	 */
+	@Override
+	public Map<Long, List<AssetTag>> getEntryTagsMap(long[] entryIds) {
+		Map<Long, List<AssetTag>> assetEntryTagsMap = new HashMap<>();
+
+		TableMapper<AssetEntry, AssetTag> tableMapper =
+			TableMapperFactory.getTableMapper(
+				"AssetEntries_AssetTags", "companyId", "entryId", "tagId",
+				assetEntryPersistence, assetTagPersistence);
+
+		Map<Long, long[]> assetEntryTagIdsMap = tableMapper.getRightPrimaryKeys(
+			entryIds);
+
+		Set<Serializable> assetTagIds = new HashSet<>();
+
+		for (long[] assetEntryTagIds : assetEntryTagIdsMap.values()) {
+			for (long assetTagId : assetEntryTagIds) {
+				assetTagIds.add(assetTagId);
+			}
+		}
+
+		Map<Serializable, AssetTag> assetTagsMap =
+			assetTagPersistence.fetchByPrimaryKeys(assetTagIds);
+
+		for (Map.Entry<Long, long[]> entry : assetEntryTagIdsMap.entrySet()) {
+			long[] assetEntryTagIds = entry.getValue();
+
+			if (assetEntryTagIds.length == 0) {
+				continue;
+			}
+
+			assetEntryTagsMap.put(
+				entry.getKey(),
+				TransformUtil.transformToList(
+					assetEntryTagIds, assetTagsMap::get));
+		}
+
+		return assetEntryTagsMap;
 	}
 
 	/**

@@ -14,6 +14,7 @@ import {
 import {expect, mergeTests} from '@playwright/test';
 
 import {dataApiHelpersTest} from '../../../fixtures/dataApiHelpersTest';
+import {featureFlagsTest} from '../../../fixtures/featureFlagsTest';
 import {loginTest} from '../../../fixtures/loginTest';
 import {objectPagesTest} from '../../../fixtures/objectPagesTest';
 import {ObjectRelationshipFormPage} from '../../../pages/object-web/object-relationship/ObjectRelationshipFormPage';
@@ -23,9 +24,13 @@ import getRandomString from '../../../utils/getRandomString';
 import {waitForAlert} from '../../../utils/waitForAlert';
 import {generateObjectFields} from '../utils/generateObjectFields';
 import {getFreshObjectRelationshipName} from '../utils/getFreshObjectRelationshipName';
+import {postObjectRelationship} from '../utils/postObjectRelationship';
 
 export const test = mergeTests(
 	dataApiHelpersTest,
+	featureFlagsTest({
+		'LPD-108620': {enabled: true},
+	}),
 	loginTest(),
 	objectPagesTest
 );
@@ -159,37 +164,11 @@ test.describe('Manage object relationships through Model Builder', () => {
 			type: 'objectDefinition',
 		});
 
-		const objectRelationshipData: Partial<ObjectRelationship> = {
-			label: {
-				en_US: 'objectRelationshipLabel' + getRandomInt(),
-			},
-			name: await getFreshObjectRelationshipName(apiHelpers, [
-				objectDefinition1.externalReferenceCode!,
-				objectDefinition2.externalReferenceCode!,
-			]),
-			objectDefinitionExternalReferenceCode1:
-				objectDefinition1.externalReferenceCode,
-			objectDefinitionExternalReferenceCode2:
-				objectDefinition2.externalReferenceCode,
-			objectDefinitionId1: objectDefinition1.id,
-			objectDefinitionId2: objectDefinition2.id,
-			objectDefinitionName2: objectDefinition2.name,
+		const objectRelationship = await postObjectRelationship({
+			apiHelpers,
+			objectDefinition1,
+			objectDefinition2,
 			type: 'oneToMany',
-		};
-
-		const objectRelationshipAPIClient = await apiHelpers.buildRestClient(
-			ObjectRelationshipAPI
-		);
-
-		const {body: objectRelationship} =
-			await objectRelationshipAPIClient.postObjectDefinitionByExternalReferenceCodeObjectRelationship(
-				objectDefinition1.externalReferenceCode,
-				objectRelationshipData
-			);
-
-		apiHelpers.data.push({
-			id: objectRelationship.id,
-			type: 'objectRelationship',
 		});
 
 		await modelBuilderDiagramPage.goto({
@@ -339,42 +318,13 @@ test.describe('Manage object relationships through Model Builder', () => {
 
 		const objectRelationshipLabel =
 			'objectRelationshipLabel' + getRandomInt();
-		const objectRelationshipName = await getFreshObjectRelationshipName(
+
+		await postObjectRelationship({
 			apiHelpers,
-			[
-				objectDefinition1.externalReferenceCode!,
-				objectDefinition2.externalReferenceCode!,
-			]
-		);
-
-		const objectRelationshipData: Partial<ObjectRelationship> = {
-			label: {
-				en_US: objectRelationshipLabel,
-			},
-			name: objectRelationshipName,
-			objectDefinitionExternalReferenceCode1:
-				objectDefinition1.externalReferenceCode,
-			objectDefinitionExternalReferenceCode2:
-				objectDefinition2.externalReferenceCode,
-			objectDefinitionId1: objectDefinition1.id,
-			objectDefinitionId2: objectDefinition2.id,
-			objectDefinitionName2: objectDefinition2.name,
+			label: objectRelationshipLabel,
+			objectDefinition1,
+			objectDefinition2,
 			type: 'oneToMany',
-		};
-
-		const objectRelationshipAPIClient = await apiHelpers.buildRestClient(
-			ObjectRelationshipAPI
-		);
-
-		const {body: objectRelationship} =
-			await objectRelationshipAPIClient.postObjectDefinitionByExternalReferenceCodeObjectRelationship(
-				objectDefinition1.externalReferenceCode,
-				objectRelationshipData
-			);
-
-		apiHelpers.data.push({
-			id: objectRelationship.id,
-			type: 'objectRelationship',
 		});
 
 		await viewObjectDefinitionsPage.goto();
@@ -707,37 +657,12 @@ test.describe('Manage object relationships through Model Builder', () => {
 		];
 
 		for (const {label, type} of objectRelationshipDetails) {
-			const objectRelationshipName = await getFreshObjectRelationshipName(
+			await postObjectRelationship({
 				apiHelpers,
-				[objectDefinition.externalReferenceCode!]
-			);
-			const objectRelationshipData: Partial<ObjectRelationship> = {
-				label: {
-					en_US: label,
-				},
-				name: objectRelationshipName,
-				objectDefinitionExternalReferenceCode1:
-					objectDefinition.externalReferenceCode,
-				objectDefinitionExternalReferenceCode2:
-					objectDefinition.externalReferenceCode,
-				objectDefinitionId1: objectDefinition.id,
-				objectDefinitionId2: objectDefinition.id,
-				objectDefinitionName2: objectDefinition.name,
+				label,
+				objectDefinition1: objectDefinition,
+				objectDefinition2: objectDefinition,
 				type,
-			};
-
-			const objectRelationshipAPIClient =
-				await apiHelpers.buildRestClient(ObjectRelationshipAPI);
-
-			const {body: objectRelationship} =
-				await objectRelationshipAPIClient.postObjectDefinitionByExternalReferenceCodeObjectRelationship(
-					objectRelationshipData.objectDefinitionExternalReferenceCode1,
-					objectRelationshipData
-				);
-
-			apiHelpers.data.push({
-				id: objectRelationship.id,
-				type: 'objectRelationship',
 			});
 		}
 
@@ -811,40 +736,13 @@ test.describe('Manage object relationships through Model Builder', () => {
 
 		const objectRelationshipLabel =
 			'objectRelationshipLabel' + getRandomInt();
-		const objectRelationshipName = await getFreshObjectRelationshipName(
+
+		const objectRelationship = await postObjectRelationship({
 			apiHelpers,
-			[
-				objectDefinition1.externalReferenceCode!,
-				objectDefinition2.externalReferenceCode!,
-			]
-		);
-
-		const objectRelationshipAPIClient = await apiHelpers.buildRestClient(
-			ObjectRelationshipAPI
-		);
-
-		const {body: objectRelationship} =
-			await objectRelationshipAPIClient.postObjectDefinitionByExternalReferenceCodeObjectRelationship(
-				objectDefinition1.externalReferenceCode,
-				{
-					label: {
-						en_US: objectRelationshipLabel,
-					},
-					name: objectRelationshipName,
-					objectDefinitionExternalReferenceCode1:
-						objectDefinition1.externalReferenceCode,
-					objectDefinitionExternalReferenceCode2:
-						objectDefinition2.externalReferenceCode,
-					objectDefinitionId1: objectDefinition1.id,
-					objectDefinitionId2: objectDefinition2.id,
-					objectDefinitionName2: objectDefinition2.name,
-					type: 'oneToMany',
-				}
-			);
-
-		apiHelpers.data.push({
-			id: objectRelationship.id,
-			type: 'objectRelationship',
+			label: objectRelationshipLabel,
+			objectDefinition1,
+			objectDefinition2,
+			type: 'oneToMany',
 		});
 
 		await viewObjectDefinitionsPage.goto();
@@ -872,7 +770,7 @@ test.describe('Manage object relationships through Model Builder', () => {
 		);
 
 		await modelBuilderRightSidebarPage.deleteObjectRelationship(
-			objectRelationshipName
+			objectRelationship.name
 		);
 
 		apiHelpers.data.splice(
@@ -934,42 +832,13 @@ test.describe('Manage object relationships through Model Builder', () => {
 
 		const objectRelationshipLabel =
 			'objectRelationshipLabel' + getRandomInt();
-		const objectRelationshipName = await getFreshObjectRelationshipName(
+
+		await postObjectRelationship({
 			apiHelpers,
-			[
-				objectDefinition1.externalReferenceCode!,
-				objectDefinition2.externalReferenceCode!,
-			]
-		);
-
-		const objectRelationshipData: Partial<ObjectRelationship> = {
-			label: {
-				en_US: objectRelationshipLabel,
-			},
-			name: objectRelationshipName,
-			objectDefinitionExternalReferenceCode1:
-				objectDefinition1.externalReferenceCode,
-			objectDefinitionExternalReferenceCode2:
-				objectDefinition2.externalReferenceCode,
-			objectDefinitionId1: objectDefinition1.id,
-			objectDefinitionId2: objectDefinition2.id,
-			objectDefinitionName2: objectDefinition2.name,
+			label: objectRelationshipLabel,
+			objectDefinition1,
+			objectDefinition2,
 			type: 'oneToMany',
-		};
-
-		const objectRelationshipAPIClient = await apiHelpers.buildRestClient(
-			ObjectRelationshipAPI
-		);
-
-		const {body: objectRelationship} =
-			await objectRelationshipAPIClient.postObjectDefinitionByExternalReferenceCodeObjectRelationship(
-				objectRelationshipData.objectDefinitionExternalReferenceCode1,
-				objectRelationshipData
-			);
-
-		apiHelpers.data.push({
-			id: objectRelationship.id,
-			type: 'objectRelationship',
 		});
 
 		await viewObjectDefinitionsPage.goto();
@@ -1039,34 +908,11 @@ test.describe('Manage object relationships through Model Builder', () => {
 				type: 'objectDefinition',
 			});
 
-			const objectRelationshipAPIClient =
-				await apiHelpers.buildRestClient(ObjectRelationshipAPI);
-
-			const {body: objectRelationship} =
-				await objectRelationshipAPIClient.postObjectDefinitionByExternalReferenceCodeObjectRelationship(
-					objectDefinition1.externalReferenceCode,
-					{
-						label: {
-							en_US: 'objectRelationshipLabel' + getRandomInt(),
-						},
-						name: await getFreshObjectRelationshipName(apiHelpers, [
-							objectDefinition1.externalReferenceCode!,
-							objectDefinition2.externalReferenceCode!,
-						]),
-						objectDefinitionExternalReferenceCode1:
-							objectDefinition1.externalReferenceCode,
-						objectDefinitionExternalReferenceCode2:
-							objectDefinition2.externalReferenceCode,
-						objectDefinitionId1: objectDefinition1.id,
-						objectDefinitionId2: objectDefinition2.id,
-						objectDefinitionName2: objectDefinition2.name,
-						type: 'oneToMany',
-					}
-				);
-
-			apiHelpers.data.push({
-				id: objectRelationship.id,
-				type: 'objectRelationship',
+			await postObjectRelationship({
+				apiHelpers,
+				objectDefinition1,
+				objectDefinition2,
+				type: 'oneToMany',
 			});
 
 			await test.step('Search for the object definition that is on the other folder', async () => {
@@ -1262,40 +1108,13 @@ test.describe('Manage object relationships through Model Builder', () => {
 
 		const objectRelationshipLabel =
 			'objectRelationshipLabel' + getRandomInt();
-		const objectRelationshipName = await getFreshObjectRelationshipName(
+
+		const objectRelationship = await postObjectRelationship({
 			apiHelpers,
-			[
-				objectDefinition1.externalReferenceCode!,
-				objectDefinition2.externalReferenceCode!,
-			]
-		);
-
-		const objectRelationshipAPIClient = await apiHelpers.buildRestClient(
-			ObjectRelationshipAPI
-		);
-
-		const {body: objectRelationship} =
-			await objectRelationshipAPIClient.postObjectDefinitionByExternalReferenceCodeObjectRelationship(
-				objectDefinition1.externalReferenceCode,
-				{
-					label: {
-						en_US: objectRelationshipLabel,
-					},
-					name: objectRelationshipName,
-					objectDefinitionExternalReferenceCode1:
-						objectDefinition1.externalReferenceCode,
-					objectDefinitionExternalReferenceCode2:
-						objectDefinition2.externalReferenceCode,
-					objectDefinitionId1: objectDefinition1.id,
-					objectDefinitionId2: objectDefinition2.id,
-					objectDefinitionName2: objectDefinition2.name,
-					type: 'oneToMany',
-				}
-			);
-
-		apiHelpers.data.push({
-			id: objectRelationship.id,
-			type: 'objectRelationship',
+			label: objectRelationshipLabel,
+			objectDefinition1,
+			objectDefinition2,
+			type: 'oneToMany',
 		});
 
 		const objectDefinitionAPIClient =
@@ -1841,35 +1660,14 @@ test.describe('Manage object relationships through Objects Admin UI', () => {
 				type: 'objectDefinition',
 			});
 
-			const objectRelationshipAPIClient =
-				await apiHelpers.buildRestClient(ObjectRelationshipAPI);
-
 			const relationshipLabel = `Relationship${getRandomInt()}`;
 
-			const {body: objectRelationship} =
-				await objectRelationshipAPIClient.postObjectDefinitionByExternalReferenceCodeObjectRelationship(
-					objectDefinition1.externalReferenceCode,
-					{
-						label: {en_US: relationshipLabel},
-						name: await getFreshObjectRelationshipName(
-							apiHelpers,
-							[
-								objectDefinition1.externalReferenceCode!,
-								objectDefinition2.externalReferenceCode!,
-							],
-							'relationship'
-						),
-						objectDefinitionExternalReferenceCode2:
-							objectDefinition2.externalReferenceCode,
-						objectDefinitionId2: objectDefinition2.id,
-						objectDefinitionName2: objectDefinition2.name,
-						type: 'oneToMany',
-					}
-				);
-
-			apiHelpers.data.push({
-				id: objectRelationship.id,
-				type: 'objectRelationship',
+			await postObjectRelationship({
+				apiHelpers,
+				label: relationshipLabel,
+				objectDefinition1,
+				objectDefinition2,
+				type: 'oneToMany',
 			});
 
 			await objectRelationshipsPage.goto(
@@ -1919,35 +1717,14 @@ test.describe('Manage object relationships through Objects Admin UI', () => {
 				type: 'objectDefinition',
 			});
 
-			const objectRelationshipAPIClient =
-				await apiHelpers.buildRestClient(ObjectRelationshipAPI);
-
 			const relationshipLabel = `ViewRelationship${getRandomInt()}`;
 
-			const {body: objectRelationship} =
-				await objectRelationshipAPIClient.postObjectDefinitionByExternalReferenceCodeObjectRelationship(
-					objectDefinition1.externalReferenceCode,
-					{
-						label: {en_US: relationshipLabel},
-						name: await getFreshObjectRelationshipName(
-							apiHelpers,
-							[
-								objectDefinition1.externalReferenceCode!,
-								objectDefinition2.externalReferenceCode!,
-							],
-							'viewRelationship'
-						),
-						objectDefinitionExternalReferenceCode2:
-							objectDefinition2.externalReferenceCode,
-						objectDefinitionId2: objectDefinition2.id,
-						objectDefinitionName2: objectDefinition2.name,
-						type: 'oneToMany',
-					}
-				);
-
-			apiHelpers.data.push({
-				id: objectRelationship.id,
-				type: 'objectRelationship',
+			await postObjectRelationship({
+				apiHelpers,
+				label: relationshipLabel,
+				objectDefinition1,
+				objectDefinition2,
+				type: 'oneToMany',
 			});
 
 			await objectRelationshipsPage.goto(
@@ -1984,36 +1761,14 @@ test.describe('Manage object relationships through Objects Admin UI', () => {
 				type: 'objectDefinition',
 			});
 
-			const objectRelationshipAPIClient =
-				await apiHelpers.buildRestClient(ObjectRelationshipAPI);
-
 			const relationshipLabel = `Relationship${getRandomInt()}`;
-			const relationshipName = await getFreshObjectRelationshipName(
+
+			const objectRelationship = await postObjectRelationship({
 				apiHelpers,
-				[
-					objectDefinition1.externalReferenceCode!,
-					objectDefinition2.externalReferenceCode!,
-				],
-				'relationship'
-			);
-
-			const {body: objectRelationship} =
-				await objectRelationshipAPIClient.postObjectDefinitionByExternalReferenceCodeObjectRelationship(
-					objectDefinition1.externalReferenceCode,
-					{
-						label: {en_US: relationshipLabel},
-						name: relationshipName,
-						objectDefinitionExternalReferenceCode2:
-							objectDefinition2.externalReferenceCode,
-						objectDefinitionId2: objectDefinition2.id,
-						objectDefinitionName2: objectDefinition2.name,
-						type: 'oneToMany',
-					}
-				);
-
-			apiHelpers.data.push({
-				id: objectRelationship.id,
-				type: 'objectRelationship',
+				label: relationshipLabel,
+				objectDefinition1,
+				objectDefinition2,
+				type: 'oneToMany',
 			});
 
 			await objectRelationshipsPage.goto(
@@ -2029,7 +1784,9 @@ test.describe('Manage object relationships through Objects Admin UI', () => {
 
 			await objectRelationshipFormPage.labelInput.fill(relationshipLabel);
 
-			await objectRelationshipFormPage.nameInput.fill(relationshipName);
+			await objectRelationshipFormPage.nameInput.fill(
+				objectRelationship.name
+			);
 
 			await objectRelationshipFormPage.selectType('One to Many');
 
@@ -2091,32 +1848,11 @@ test.describe('Manage object relationships through Objects Admin UI', () => {
 				type: 'objectDefinition',
 			});
 
-			const objectRelationshipAPIClient =
-				await apiHelpers.buildRestClient(ObjectRelationshipAPI);
-
-			const {body: objectRelationship} =
-				await objectRelationshipAPIClient.postObjectDefinitionByExternalReferenceCodeObjectRelationship(
-					objectDefinition.externalReferenceCode,
-					{
-						label: {en_US: `Relationship${getRandomInt()}`},
-						name: await getFreshObjectRelationshipName(
-							apiHelpers,
-							[objectDefinition.externalReferenceCode!],
-							'relationship'
-						),
-						objectDefinitionExternalReferenceCode1:
-							objectDefinition.externalReferenceCode,
-						objectDefinitionExternalReferenceCode2:
-							objectDefinition.externalReferenceCode,
-						objectDefinitionId1: objectDefinition.id,
-						objectDefinitionId2: objectDefinition.id,
-						type: 'oneToMany',
-					}
-				);
-
-			apiHelpers.data.push({
-				id: objectRelationship.id,
-				type: 'objectRelationship',
+			await postObjectRelationship({
+				apiHelpers,
+				objectDefinition1: objectDefinition,
+				objectDefinition2: objectDefinition,
+				type: 'oneToMany',
 			});
 
 			const applicationName =
@@ -2514,33 +2250,11 @@ test.describe('Manage object relationships through Objects Admin UI', () => {
 				type: 'objectDefinition',
 			});
 
-			const objectRelationshipAPIClient =
-				await apiHelpers.buildRestClient(ObjectRelationshipAPI);
-
-			const {body: objectRelationship} =
-				await objectRelationshipAPIClient.postObjectDefinitionByExternalReferenceCodeObjectRelationship(
-					objectDefinition1.externalReferenceCode,
-					{
-						label: {en_US: `Relationship${getRandomInt()}`},
-						name: await getFreshObjectRelationshipName(
-							apiHelpers,
-							[
-								objectDefinition1.externalReferenceCode!,
-								objectDefinition2.externalReferenceCode!,
-							],
-							'relationship'
-						),
-						objectDefinitionExternalReferenceCode2:
-							objectDefinition2.externalReferenceCode,
-						objectDefinitionId2: objectDefinition2.id,
-						objectDefinitionName2: objectDefinition2.name,
-						type: 'oneToMany',
-					}
-				);
-
-			apiHelpers.data.push({
-				id: objectRelationship.id,
-				type: 'objectRelationship',
+			await postObjectRelationship({
+				apiHelpers,
+				objectDefinition1,
+				objectDefinition2,
+				type: 'oneToMany',
 			});
 
 			const applicationNameA =
@@ -2637,33 +2351,11 @@ test.describe('Manage object relationships through Objects Admin UI', () => {
 				type: 'objectDefinition',
 			});
 
-			const objectRelationshipAPIClient =
-				await apiHelpers.buildRestClient(ObjectRelationshipAPI);
-
-			const {body: objectRelationship} =
-				await objectRelationshipAPIClient.postObjectDefinitionByExternalReferenceCodeObjectRelationship(
-					objectDefinition1.externalReferenceCode,
-					{
-						label: {en_US: `Relationship${getRandomInt()}`},
-						name: await getFreshObjectRelationshipName(
-							apiHelpers,
-							[
-								objectDefinition1.externalReferenceCode!,
-								objectDefinition2.externalReferenceCode!,
-							],
-							'relationship'
-						),
-						objectDefinitionExternalReferenceCode2:
-							objectDefinition2.externalReferenceCode,
-						objectDefinitionId2: objectDefinition2.id,
-						objectDefinitionName2: objectDefinition2.name,
-						type: 'oneToMany',
-					}
-				);
-
-			apiHelpers.data.push({
-				id: objectRelationship.id,
-				type: 'objectRelationship',
+			await postObjectRelationship({
+				apiHelpers,
+				objectDefinition1,
+				objectDefinition2,
+				type: 'oneToMany',
 			});
 
 			await objectRelationshipsPage.goto(
@@ -3391,36 +3083,12 @@ test.describe('Manage object relationship entries', () => {
 					type: 'objectDefinition',
 				});
 
-				const objectRelationshipAPIClient =
-					await apiHelpers.buildRestClient(ObjectRelationshipAPI);
-
-				const {body: objectRelationship} =
-					await objectRelationshipAPIClient.postObjectDefinitionByExternalReferenceCodeObjectRelationship(
-						objectDefinition1.externalReferenceCode,
-						{
-							label: {en_US: 'Relationship'},
-							name: await getFreshObjectRelationshipName(
-								apiHelpers,
-								[
-									objectDefinition1.externalReferenceCode!,
-									objectDefinition2.externalReferenceCode!,
-								],
-								'relationship'
-							),
-							objectDefinitionExternalReferenceCode1:
-								objectDefinition1.externalReferenceCode,
-							objectDefinitionExternalReferenceCode2:
-								objectDefinition2.externalReferenceCode,
-							objectDefinitionId1: objectDefinition1.id,
-							objectDefinitionId2: objectDefinition2.id,
-							objectDefinitionName2: objectDefinition2.name,
-							type: 'manyToMany',
-						}
-					);
-
-				apiHelpers.data.push({
-					id: objectRelationship.id,
-					type: 'objectRelationship',
+				await postObjectRelationship({
+					apiHelpers,
+					label: 'Relationship',
+					objectDefinition1,
+					objectDefinition2,
+					type: 'manyToMany',
 				});
 			});
 
@@ -3607,37 +3275,12 @@ test.describe('Manage object relationship entries', () => {
 				type: 'objectDefinition',
 			});
 
-			const objectRelationshipAPIClient =
-				await apiHelpers.buildRestClient(ObjectRelationshipAPI);
-
-			const objectRelationshipName = await getFreshObjectRelationshipName(
+			const objectRelationship = await postObjectRelationship({
 				apiHelpers,
-				[
-					objectDefinition1.externalReferenceCode!,
-					objectDefinition2.externalReferenceCode!,
-				]
-			);
-
-			const {body: objectRelationship} =
-				await objectRelationshipAPIClient.postObjectDefinitionByExternalReferenceCodeObjectRelationship(
-					objectDefinition1.externalReferenceCode,
-					{
-						label: {en_US: 'Relationship'},
-						name: objectRelationshipName,
-						objectDefinitionExternalReferenceCode1:
-							objectDefinition1.externalReferenceCode,
-						objectDefinitionExternalReferenceCode2:
-							objectDefinition2.externalReferenceCode,
-						objectDefinitionId1: objectDefinition1.id,
-						objectDefinitionId2: objectDefinition2.id,
-						objectDefinitionName2: objectDefinition2.name,
-						type: 'manyToMany',
-					}
-				);
-
-			apiHelpers.data.push({
-				id: objectRelationship.id,
-				type: 'objectRelationship',
+				label: 'Relationship',
+				objectDefinition1,
+				objectDefinition2,
+				type: 'manyToMany',
 			});
 
 			await objectLayoutsPage.goto(objectDefinition1.label['en_US']);
@@ -3682,7 +3325,7 @@ test.describe('Manage object relationship entries', () => {
 				{
 					applicationName: restPath1,
 					currentExternalReferenceCode: entryA.externalReferenceCode,
-					objectRelationshipName,
+					objectRelationshipName: objectRelationship.name,
 					relatedExternalReferenceCode: entryB.externalReferenceCode,
 				}
 			);
@@ -3768,34 +3411,12 @@ test.describe('Manage object relationship entries', () => {
 				type: 'objectDefinition',
 			});
 
-			const objectRelationshipAPIClient =
-				await apiHelpers.buildRestClient(ObjectRelationshipAPI);
-
-			const objectRelationshipName = await getFreshObjectRelationshipName(
+			await postObjectRelationship({
 				apiHelpers,
-				[objectDefinition.externalReferenceCode!]
-			);
-
-			const {body: objectRelationship} =
-				await objectRelationshipAPIClient.postObjectDefinitionByExternalReferenceCodeObjectRelationship(
-					objectDefinition.externalReferenceCode,
-					{
-						label: {en_US: 'Relationship'},
-						name: objectRelationshipName,
-						objectDefinitionExternalReferenceCode1:
-							objectDefinition.externalReferenceCode,
-						objectDefinitionExternalReferenceCode2:
-							objectDefinition.externalReferenceCode,
-						objectDefinitionId1: objectDefinition.id,
-						objectDefinitionId2: objectDefinition.id,
-						objectDefinitionName2: objectDefinition.name,
-						type: 'oneToMany',
-					}
-				);
-
-			apiHelpers.data.push({
-				id: objectRelationship.id,
-				type: 'objectRelationship',
+				label: 'Relationship',
+				objectDefinition1: objectDefinition,
+				objectDefinition2: objectDefinition,
+				type: 'oneToMany',
 			});
 
 			await objectLayoutsPage.goto(objectDefinition.label['en_US']);
@@ -3937,34 +3558,12 @@ test.describe('Manage object relationship entries', () => {
 				type: 'objectDefinition',
 			});
 
-			const objectRelationshipAPIClient =
-				await apiHelpers.buildRestClient(ObjectRelationshipAPI);
-
-			const objectRelationshipName = await getFreshObjectRelationshipName(
+			await postObjectRelationship({
 				apiHelpers,
-				[objectDefinition.externalReferenceCode!]
-			);
-
-			const {body: objectRelationship} =
-				await objectRelationshipAPIClient.postObjectDefinitionByExternalReferenceCodeObjectRelationship(
-					objectDefinition.externalReferenceCode,
-					{
-						label: {en_US: 'Relationship'},
-						name: objectRelationshipName,
-						objectDefinitionExternalReferenceCode1:
-							objectDefinition.externalReferenceCode,
-						objectDefinitionExternalReferenceCode2:
-							objectDefinition.externalReferenceCode,
-						objectDefinitionId1: objectDefinition.id,
-						objectDefinitionId2: objectDefinition.id,
-						objectDefinitionName2: objectDefinition.name,
-						type: 'manyToMany',
-					}
-				);
-
-			apiHelpers.data.push({
-				id: objectRelationship.id,
-				type: 'objectRelationship',
+				label: 'Relationship',
+				objectDefinition1: objectDefinition,
+				objectDefinition2: objectDefinition,
+				type: 'manyToMany',
 			});
 
 			await objectLayoutsPage.goto(objectDefinition.label['en_US']);
@@ -4070,33 +3669,12 @@ test.describe('Manage object relationship entries', () => {
 					type: 'objectDefinition',
 				});
 
-				const objectRelationshipAPIClient =
-					await apiHelpers.buildRestClient(ObjectRelationshipAPI);
-
-				const {body: objectRelationship} =
-					await objectRelationshipAPIClient.postObjectDefinitionByExternalReferenceCodeObjectRelationship(
-						objectDefinition.externalReferenceCode,
-						{
-							label: {en_US: 'Relationship'},
-							name: await getFreshObjectRelationshipName(
-								apiHelpers,
-								[objectDefinition.externalReferenceCode!],
-								'relationship'
-							),
-							objectDefinitionExternalReferenceCode1:
-								objectDefinition.externalReferenceCode,
-							objectDefinitionExternalReferenceCode2:
-								objectDefinition.externalReferenceCode,
-							objectDefinitionId1: objectDefinition.id,
-							objectDefinitionId2: objectDefinition.id,
-							objectDefinitionName2: objectDefinition.name,
-							type: 'oneToMany',
-						}
-					);
-
-				apiHelpers.data.push({
-					id: objectRelationship.id,
-					type: 'objectRelationship',
+				await postObjectRelationship({
+					apiHelpers,
+					label: 'Relationship',
+					objectDefinition1: objectDefinition,
+					objectDefinition2: objectDefinition,
+					type: 'oneToMany',
 				});
 
 				const restPath = `c/${objectDefinition.name.toLowerCase()}s`;
@@ -4132,7 +3710,6 @@ test.describe('Manage object relationship entries', () => {
 			viewObjectEntriesPage,
 		}) => {
 			let objectDefinition: ObjectDefinition;
-			let objectRelationship: ObjectRelationship;
 			let restPath: string;
 
 			await test.step('create object definition with a one-to-many self-relationship and a layout with a relationship tab', async () => {
@@ -4147,33 +3724,12 @@ test.describe('Manage object relationship entries', () => {
 					type: 'objectDefinition',
 				});
 
-				const objectRelationshipAPIClient =
-					await apiHelpers.buildRestClient(ObjectRelationshipAPI);
-
-				({body: objectRelationship} =
-					await objectRelationshipAPIClient.postObjectDefinitionByExternalReferenceCodeObjectRelationship(
-						objectDefinition.externalReferenceCode,
-						{
-							label: {en_US: 'Relationship'},
-							name: await getFreshObjectRelationshipName(
-								apiHelpers,
-								[objectDefinition.externalReferenceCode!],
-								'relationship'
-							),
-							objectDefinitionExternalReferenceCode1:
-								objectDefinition.externalReferenceCode,
-							objectDefinitionExternalReferenceCode2:
-								objectDefinition.externalReferenceCode,
-							objectDefinitionId1: objectDefinition.id,
-							objectDefinitionId2: objectDefinition.id,
-							objectDefinitionName2: objectDefinition.name,
-							type: 'oneToMany',
-						}
-					));
-
-				apiHelpers.data.push({
-					id: objectRelationship.id,
-					type: 'objectRelationship',
+				await postObjectRelationship({
+					apiHelpers,
+					label: 'Relationship',
+					objectDefinition1: objectDefinition,
+					objectDefinition2: objectDefinition,
+					type: 'oneToMany',
 				});
 
 				const layoutName = 'Layout' + getRandomInt();
@@ -4423,34 +3979,12 @@ test.describe('Manage object relationship entries', () => {
 				type: 'objectDefinition',
 			});
 
-			const objectRelationshipAPIClient =
-				await apiHelpers.buildRestClient(ObjectRelationshipAPI);
-
-			const objectRelationshipName = await getFreshObjectRelationshipName(
+			await postObjectRelationship({
 				apiHelpers,
-				[objectDefinition.externalReferenceCode!]
-			);
-
-			const {body: objectRelationship} =
-				await objectRelationshipAPIClient.postObjectDefinitionByExternalReferenceCodeObjectRelationship(
-					objectDefinition.externalReferenceCode,
-					{
-						label: {en_US: 'Relationship'},
-						name: objectRelationshipName,
-						objectDefinitionExternalReferenceCode1:
-							objectDefinition.externalReferenceCode,
-						objectDefinitionExternalReferenceCode2:
-							objectDefinition.externalReferenceCode,
-						objectDefinitionId1: objectDefinition.id,
-						objectDefinitionId2: objectDefinition.id,
-						objectDefinitionName2: objectDefinition.name,
-						type: 'oneToMany',
-					}
-				);
-
-			apiHelpers.data.push({
-				id: objectRelationship.id,
-				type: 'objectRelationship',
+				label: 'Relationship',
+				objectDefinition1: objectDefinition,
+				objectDefinition2: objectDefinition,
+				type: 'oneToMany',
 			});
 
 			await editObjectDetailsPage.goto(objectDefinition.label['en_US']);
@@ -4466,6 +4000,122 @@ test.describe('Manage object relationship entries', () => {
 					.getByRole('option')
 					.filter({hasText: /^Relationship\b/})
 			).toHaveCount(0);
+		}
+	);
+
+	test(
+		'creates the One to One child from the relationship tab of a custom layout',
+		{tag: '@LPD-118220'},
+		async ({
+			apiHelpers,
+			objectLayoutsPage,
+			page,
+			viewObjectEntriesPage,
+		}) => {
+
+			// Create the parent and child objects with a One to One relationship
+
+			const childObjectDefinition =
+				await apiHelpers.objectAdmin.postRandomObjectDefinition({
+					status: {code: 0},
+					titleObjectFieldName: 'textField',
+				});
+
+			apiHelpers.data.push({
+				id: childObjectDefinition.id,
+				type: 'objectDefinition',
+			});
+
+			const parentObjectDefinition =
+				await apiHelpers.objectAdmin.postRandomObjectDefinition({
+					status: {code: 0},
+					titleObjectFieldName: 'textField',
+				});
+
+			apiHelpers.data.push({
+				id: parentObjectDefinition.id,
+				type: 'objectDefinition',
+			});
+
+			await postObjectRelationship({
+				apiHelpers,
+				deletionType: 'disassociate',
+				label: 'One to One',
+				objectDefinition1: parentObjectDefinition,
+				objectDefinition2: childObjectDefinition,
+				type: 'oneToOne',
+			});
+
+			const parentObjectEntry =
+				await apiHelpers.objectEntry.postObjectEntry(
+					{textField: 'Parent A'},
+					'c/' + parentObjectDefinition.name.toLowerCase() + 's'
+				);
+
+			// Add the relationship tab to a custom layout
+
+			const objectLayoutName = 'Layout' + getRandomInt();
+
+			await objectLayoutsPage.goto(parentObjectDefinition.label['en_US']);
+
+			await objectLayoutsPage.createObjectLayout(objectLayoutName);
+
+			await objectLayoutsPage.createObjectLayoutContent({
+				objectFieldNames: ['textField'],
+				objectLayoutName,
+				objectLayoutRegularBlockName: 'Block 1',
+				objectLayoutTabName: 'Field Tab',
+			});
+
+			await objectLayoutsPage.addRelationshipTab(
+				'Relationship Tab',
+				'One to One'
+			);
+
+			await objectLayoutsPage.setObjectLayoutAsDefault();
+
+			const {reload} =
+				await objectLayoutsPage.saveObjectLayoutReturningReload();
+
+			await reload;
+
+			// Create the child from the tab
+
+			await viewObjectEntriesPage.goto(parentObjectDefinition.className);
+
+			await page
+				.getByRole('link', {name: parentObjectEntry.id.toString()})
+				.click();
+
+			await page.getByRole('link', {name: 'Relationship Tab'}).click();
+
+			await page.getByRole('button', {name: 'New'}).first().click();
+
+			await page.getByRole('menuitem', {name: 'Create New'}).click();
+
+			await page.getByLabel('textField').fill('Child B');
+
+			await viewObjectEntriesPage.saveObjectEntryButton.click();
+
+			await waitForAlert(page);
+
+			// Check that the child is linked and no more can be added
+
+			await viewObjectEntriesPage.goto(parentObjectDefinition.className);
+
+			await page
+				.getByRole('link', {name: parentObjectEntry.id.toString()})
+				.click();
+
+			await page.getByRole('link', {name: 'Relationship Tab'}).click();
+
+			await expect(
+				page.getByRole('cell', {name: 'Child B'})
+			).toBeVisible();
+
+			await expect(page.getByRole('button', {name: 'New'})).toHaveCount(
+				0
+			);
 		}
 	);
 
@@ -4505,37 +4155,13 @@ test.describe('Manage object relationship entries', () => {
 					type: 'objectDefinition',
 				});
 
-				const objectRelationshipAPIClient =
-					await apiHelpers.buildRestClient(ObjectRelationshipAPI);
-
-				({body: objectRelationship} =
-					await objectRelationshipAPIClient.postObjectDefinitionByExternalReferenceCodeObjectRelationship(
-						objectDefinition1.externalReferenceCode,
-						{
-							deletionType: 'disassociate',
-							label: {en_US: 'Relationship'},
-							name: await getFreshObjectRelationshipName(
-								apiHelpers,
-								[
-									objectDefinition1.externalReferenceCode!,
-									objectDefinition2.externalReferenceCode!,
-								],
-								'relationship'
-							),
-							objectDefinitionExternalReferenceCode1:
-								objectDefinition1.externalReferenceCode,
-							objectDefinitionExternalReferenceCode2:
-								objectDefinition2.externalReferenceCode,
-							objectDefinitionId1: objectDefinition1.id,
-							objectDefinitionId2: objectDefinition2.id,
-							objectDefinitionName2: objectDefinition2.name,
-							type: 'oneToMany',
-						}
-					));
-
-				apiHelpers.data.push({
-					id: objectRelationship.id,
-					type: 'objectRelationship',
+				objectRelationship = await postObjectRelationship({
+					apiHelpers,
+					deletionType: 'disassociate',
+					label: 'Relationship',
+					objectDefinition1,
+					objectDefinition2,
+					type: 'oneToMany',
 				});
 
 				const layoutName = 'Layout' + getRandomInt();
@@ -4673,36 +4299,12 @@ test.describe('Manage object relationship entries', () => {
 					type: 'objectDefinition',
 				});
 
-				const objectRelationshipAPIClient =
-					await apiHelpers.buildRestClient(ObjectRelationshipAPI);
-
-				const {body: objectRelationship} =
-					await objectRelationshipAPIClient.postObjectDefinitionByExternalReferenceCodeObjectRelationship(
-						objectDefinition1.externalReferenceCode,
-						{
-							label: {en_US: 'Relationship' + getRandomInt()},
-							name: await getFreshObjectRelationshipName(
-								apiHelpers,
-								[
-									objectDefinition1.externalReferenceCode!,
-									objectDefinition2.externalReferenceCode!,
-								],
-								'relationship'
-							),
-							objectDefinitionExternalReferenceCode1:
-								objectDefinition1.externalReferenceCode,
-							objectDefinitionExternalReferenceCode2:
-								objectDefinition2.externalReferenceCode,
-							objectDefinitionId1: objectDefinition1.id,
-							objectDefinitionId2: objectDefinition2.id,
-							objectDefinitionName2: objectDefinition2.name,
-							type: 'manyToMany',
-						}
-					);
-
-				apiHelpers.data.push({
-					id: objectRelationship.id,
-					type: 'objectRelationship',
+				await postObjectRelationship({
+					apiHelpers,
+					label: 'Relationship' + getRandomInt(),
+					objectDefinition1,
+					objectDefinition2,
+					type: 'manyToMany',
 				});
 			});
 
@@ -4924,36 +4526,11 @@ test.describe('Manage object relationship entries', () => {
 				type: 'objectDefinition',
 			});
 
-			const objectRelationshipAPIClient =
-				await apiHelpers.buildRestClient(ObjectRelationshipAPI);
-
-			const {body: objectRelationship} =
-				await objectRelationshipAPIClient.postObjectDefinitionByExternalReferenceCodeObjectRelationship(
-					objectDefinition1.externalReferenceCode,
-					{
-						label: {en_US: 'Relationship' + getRandomInt()},
-						name: await getFreshObjectRelationshipName(
-							apiHelpers,
-							[
-								objectDefinition1.externalReferenceCode!,
-								objectDefinition2.externalReferenceCode!,
-							],
-							'relationship'
-						),
-						objectDefinitionExternalReferenceCode1:
-							objectDefinition1.externalReferenceCode,
-						objectDefinitionExternalReferenceCode2:
-							objectDefinition2.externalReferenceCode,
-						objectDefinitionId1: objectDefinition1.id,
-						objectDefinitionId2: objectDefinition2.id,
-						objectDefinitionName2: objectDefinition2.name,
-						type: 'oneToMany',
-					}
-				);
-
-			apiHelpers.data.push({
-				id: objectRelationship.id,
-				type: 'objectRelationship',
+			const objectRelationship = await postObjectRelationship({
+				apiHelpers,
+				objectDefinition1,
+				objectDefinition2,
+				type: 'oneToMany',
 			});
 
 			const applicationName2 = `c/${objectDefinition2.name.toLowerCase()}s`;
@@ -5039,36 +4616,12 @@ test.describe('Manage object relationship entries', () => {
 				type: 'objectDefinition',
 			});
 
-			const objectRelationshipAPIClient =
-				await apiHelpers.buildRestClient(ObjectRelationshipAPI);
-
-			const {body: objectRelationship} =
-				await objectRelationshipAPIClient.postObjectDefinitionByExternalReferenceCodeObjectRelationship(
-					objectDefinition1.externalReferenceCode,
-					{
-						label: {en_US: 'Relationship'},
-						name: await getFreshObjectRelationshipName(
-							apiHelpers,
-							[
-								objectDefinition1.externalReferenceCode!,
-								objectDefinition2.externalReferenceCode!,
-							],
-							'relationship'
-						),
-						objectDefinitionExternalReferenceCode1:
-							objectDefinition1.externalReferenceCode,
-						objectDefinitionExternalReferenceCode2:
-							objectDefinition2.externalReferenceCode,
-						objectDefinitionId1: objectDefinition1.id,
-						objectDefinitionId2: objectDefinition2.id,
-						objectDefinitionName2: objectDefinition2.name,
-						type: 'manyToMany',
-					}
-				);
-
-			apiHelpers.data.push({
-				id: objectRelationship.id,
-				type: 'objectRelationship',
+			await postObjectRelationship({
+				apiHelpers,
+				label: 'Relationship',
+				objectDefinition1,
+				objectDefinition2,
+				type: 'manyToMany',
 			});
 
 			const setupLayout = async (
@@ -5209,36 +4762,12 @@ test.describe('Manage object relationship entries', () => {
 				type: 'objectDefinition',
 			});
 
-			const objectRelationshipAPIClient =
-				await apiHelpers.buildRestClient(ObjectRelationshipAPI);
-
-			const {body: objectRelationship} =
-				await objectRelationshipAPIClient.postObjectDefinitionByExternalReferenceCodeObjectRelationship(
-					objectDefinition1.externalReferenceCode,
-					{
-						label: {en_US: 'Relationship'},
-						name: await getFreshObjectRelationshipName(
-							apiHelpers,
-							[
-								objectDefinition1.externalReferenceCode!,
-								objectDefinition2.externalReferenceCode!,
-							],
-							'relationship'
-						),
-						objectDefinitionExternalReferenceCode1:
-							objectDefinition1.externalReferenceCode,
-						objectDefinitionExternalReferenceCode2:
-							objectDefinition2.externalReferenceCode,
-						objectDefinitionId1: objectDefinition1.id,
-						objectDefinitionId2: objectDefinition2.id,
-						objectDefinitionName2: objectDefinition2.name,
-						type: 'oneToMany',
-					}
-				);
-
-			apiHelpers.data.push({
-				id: objectRelationship.id,
-				type: 'objectRelationship',
+			await postObjectRelationship({
+				apiHelpers,
+				label: 'Relationship',
+				objectDefinition1,
+				objectDefinition2,
+				type: 'oneToMany',
 			});
 
 			const layoutName = 'Layout' + getRandomInt();
@@ -5324,6 +4853,100 @@ test.describe('Manage object relationship entries', () => {
 					})
 				).toBeVisible();
 			});
+		}
+	);
+
+	test(
+		'shows the One to One relationship tab without a custom layout and links an existing child',
+		{tag: '@LPD-118220'},
+		async ({apiHelpers, page, viewObjectEntriesPage}) => {
+
+			// Create the parent and child objects with a One to One relationship
+
+			const childObjectDefinition =
+				await apiHelpers.objectAdmin.postRandomObjectDefinition({
+					status: {code: 0},
+					titleObjectFieldName: 'textField',
+				});
+
+			apiHelpers.data.push({
+				id: childObjectDefinition.id,
+				type: 'objectDefinition',
+			});
+
+			const parentObjectDefinition =
+				await apiHelpers.objectAdmin.postRandomObjectDefinition({
+					status: {code: 0},
+					titleObjectFieldName: 'textField',
+				});
+
+			apiHelpers.data.push({
+				id: parentObjectDefinition.id,
+				type: 'objectDefinition',
+			});
+
+			await postObjectRelationship({
+				apiHelpers,
+				deletionType: 'disassociate',
+				label: 'One to One',
+				objectDefinition1: parentObjectDefinition,
+				objectDefinition2: childObjectDefinition,
+				type: 'oneToOne',
+			});
+
+			const parentObjectEntry =
+				await apiHelpers.objectEntry.postObjectEntry(
+					{textField: 'Parent A'},
+					'c/' + parentObjectDefinition.name.toLowerCase() + 's'
+				);
+
+			await apiHelpers.objectEntry.postObjectEntry(
+				{textField: 'Child A'},
+				'c/' + childObjectDefinition.name.toLowerCase() + 's'
+			);
+
+			// Open the relationship tab shown automatically on the parent
+
+			await viewObjectEntriesPage.goto(parentObjectDefinition.className);
+
+			await page
+				.getByRole('link', {name: parentObjectEntry.id.toString()})
+				.click();
+
+			await page
+				.getByRole('link', {name: childObjectDefinition.label['en_US']})
+				.click();
+
+			// Select the existing child
+
+			await page.getByRole('button', {name: 'New'}).first().click();
+
+			await expect(
+				page.getByRole('menuitem', {name: 'Create New'})
+			).toBeVisible();
+			await expect(
+				page.getByRole('menuitem', {name: 'Select Existing One'})
+			).toBeVisible();
+
+			await page
+				.getByRole('menuitem', {name: 'Select Existing One'})
+				.click();
+
+			await expect(viewObjectEntriesPage.searchButton).toBeEnabled();
+
+			await viewObjectEntriesPage.frameSelect
+				.getByText('Child A')
+				.click();
+
+			await expect(
+				page.getByRole('cell', {name: 'Child A'})
+			).toBeVisible();
+
+			// Check that no more children can be added
+
+			await expect(page.getByRole('button', {name: 'New'})).toHaveCount(
+				0
+			);
 		}
 	);
 });
@@ -5431,34 +5054,12 @@ test.describe('View relationship hierarchy labels', () => {
 				type: 'objectDefinition',
 			});
 
-			const objectRelationshipAPIClient =
-				await apiHelpers.buildRestClient(ObjectRelationshipAPI);
-
-			const objectRelationshipName = await getFreshObjectRelationshipName(
+			await postObjectRelationship({
 				apiHelpers,
-				[objectDefinition.externalReferenceCode!]
-			);
-
-			const {body: objectRelationship} =
-				await objectRelationshipAPIClient.postObjectDefinitionByExternalReferenceCodeObjectRelationship(
-					objectDefinition.externalReferenceCode,
-					{
-						label: {en_US: 'Relationship'},
-						name: objectRelationshipName,
-						objectDefinitionExternalReferenceCode1:
-							objectDefinition.externalReferenceCode,
-						objectDefinitionExternalReferenceCode2:
-							objectDefinition.externalReferenceCode,
-						objectDefinitionId1: objectDefinition.id,
-						objectDefinitionId2: objectDefinition.id,
-						objectDefinitionName2: objectDefinition.name,
-						type: 'manyToMany',
-					}
-				);
-
-			apiHelpers.data.push({
-				id: objectRelationship.id,
-				type: 'objectRelationship',
+				label: 'Relationship',
+				objectDefinition1: objectDefinition,
+				objectDefinition2: objectDefinition,
+				type: 'manyToMany',
 			});
 
 			await objectRelationshipsPage.goto(objectDefinition.label['en_US']);
@@ -5542,32 +5143,12 @@ test.describe('Manage object relationship descriptions', () => {
 			const objectRelationshipLabel =
 				'objectRelationshipLabel' + getRandomInt();
 
-			const objectRelationshipAPIClient =
-				await apiHelpers.buildRestClient(ObjectRelationshipAPI);
-
-			const {body: objectRelationship} =
-				await objectRelationshipAPIClient.postObjectDefinitionByExternalReferenceCodeObjectRelationship(
-					objectDefinition1.externalReferenceCode,
-					{
-						label: {en_US: objectRelationshipLabel},
-						name: await getFreshObjectRelationshipName(apiHelpers, [
-							objectDefinition1.externalReferenceCode!,
-							objectDefinition2.externalReferenceCode!,
-						]),
-						objectDefinitionExternalReferenceCode1:
-							objectDefinition1.externalReferenceCode,
-						objectDefinitionExternalReferenceCode2:
-							objectDefinition2.externalReferenceCode,
-						objectDefinitionId1: objectDefinition1.id,
-						objectDefinitionId2: objectDefinition2.id,
-						objectDefinitionName2: objectDefinition2.name,
-						type: 'oneToMany',
-					}
-				);
-
-			apiHelpers.data.push({
-				id: objectRelationship.id,
-				type: 'objectRelationship',
+			await postObjectRelationship({
+				apiHelpers,
+				label: objectRelationshipLabel,
+				objectDefinition1,
+				objectDefinition2,
+				type: 'oneToMany',
 			});
 
 			const description = 'Each claim has many service visits.';
@@ -5631,24 +5212,12 @@ test.describe('Manage object relationship descriptions', () => {
 			const objectRelationshipLabel =
 				'objectRelationshipLabel' + getRandomInt();
 
-			const objectRelationshipAPIClient =
-				await apiHelpers.buildRestClient(ObjectRelationshipAPI);
-
-			const {body: objectRelationship} =
-				await objectRelationshipAPIClient.postObjectDefinitionByExternalReferenceCodeObjectRelationship(
-					objectDefinition1.externalReferenceCode,
-					{
-						label: {en_US: objectRelationshipLabel},
-						name: 'rel' + getRandomInt(),
-						objectDefinitionExternalReferenceCode2:
-							objectDefinition2.externalReferenceCode,
-						type: 'oneToMany',
-					}
-				);
-
-			apiHelpers.data.push({
-				id: objectRelationship.id,
-				type: 'objectRelationship',
+			await postObjectRelationship({
+				apiHelpers,
+				label: objectRelationshipLabel,
+				objectDefinition1,
+				objectDefinition2,
+				type: 'oneToMany',
 			});
 
 			const description = 'Each claim has many service visits.';
@@ -5717,24 +5286,12 @@ test.describe('Manage object relationship descriptions', () => {
 			const objectRelationshipLabel =
 				'objectRelationshipLabel' + getRandomInt();
 
-			const objectRelationshipAPIClient =
-				await apiHelpers.buildRestClient(ObjectRelationshipAPI);
-
-			const {body: objectRelationship} =
-				await objectRelationshipAPIClient.postObjectDefinitionByExternalReferenceCodeObjectRelationship(
-					objectDefinition.externalReferenceCode,
-					{
-						label: {en_US: objectRelationshipLabel},
-						name: 'rel' + getRandomInt(),
-						objectDefinitionExternalReferenceCode2:
-							objectDefinition.externalReferenceCode,
-						type: 'manyToMany',
-					}
-				);
-
-			apiHelpers.data.push({
-				id: objectRelationship.id,
-				type: 'objectRelationship',
+			await postObjectRelationship({
+				apiHelpers,
+				label: objectRelationshipLabel,
+				objectDefinition1: objectDefinition,
+				objectDefinition2: objectDefinition,
+				type: 'manyToMany',
 			});
 
 			const description = 'Each claim relates to other claims.';

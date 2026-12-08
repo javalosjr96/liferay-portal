@@ -10,6 +10,7 @@ import com.liferay.portal.kernel.cache.PortalCache;
 import com.liferay.portal.kernel.cache.PortalCacheHelperUtil;
 import com.liferay.portal.kernel.cache.PortalCacheManagerNames;
 import com.liferay.portal.kernel.cache.PortalCacheManagerProvider;
+import com.liferay.portal.kernel.dao.db.DBManager;
 import com.liferay.portal.kernel.dao.db.DBManagerUtil;
 import com.liferay.portal.kernel.dao.db.DBType;
 import com.liferay.portal.kernel.dao.jdbc.MappingSqlQuery;
@@ -37,6 +38,7 @@ import com.liferay.portal.kernel.test.rule.CodeCoverageAssertor;
 import com.liferay.portal.kernel.util.ArrayUtil;
 import com.liferay.portal.kernel.util.OrderByComparator;
 import com.liferay.portal.kernel.util.ProxyUtil;
+import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.test.rule.LiferayUnitTestRule;
 import com.liferay.portal.tools.ToolDependencies;
 
@@ -44,6 +46,9 @@ import java.io.Serializable;
 
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
+
+import java.sql.ResultSet;
+import java.sql.SQLException;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -1065,7 +1070,7 @@ public class TableMapperTest {
 	@Test
 	public void testGetLeftBaseModels() {
 
-		// Get 0 result
+		// Get 0 results
 
 		long rightPrimaryKey = 1;
 
@@ -1088,11 +1093,11 @@ public class TableMapperTest {
 		lefts = _tableMapperImpl.getLeftBaseModels(
 			rightPrimaryKey, QueryUtil.ALL_POS, QueryUtil.ALL_POS, null);
 
-		Assert.assertEquals(lefts.toString(), 1, lefts.size());
-
 		Left left1 = lefts.get(0);
 
 		Assert.assertEquals(leftPrimaryKey1, left1.getPrimaryKeyObj());
+
+		Assert.assertEquals(lefts.toString(), 1, lefts.size());
 
 		rightToLeftPortalCache.remove(rightPrimaryKey);
 
@@ -1106,13 +1111,13 @@ public class TableMapperTest {
 		lefts = _tableMapperImpl.getLeftBaseModels(
 			rightPrimaryKey, QueryUtil.ALL_POS, QueryUtil.ALL_POS, null);
 
-		Assert.assertEquals(lefts.toString(), 2, lefts.size());
-
 		left1 = lefts.get(0);
 		Left left2 = lefts.get(1);
 
 		Assert.assertEquals(leftPrimaryKey1, left1.getPrimaryKeyObj());
 		Assert.assertEquals(leftPrimaryKey2, left2.getPrimaryKeyObj());
+
+		Assert.assertEquals(lefts.toString(), 2, lefts.size());
 
 		rightToLeftPortalCache.remove(rightPrimaryKey);
 
@@ -1135,13 +1140,13 @@ public class TableMapperTest {
 
 			});
 
-		Assert.assertEquals(lefts.toString(), 2, lefts.size());
-
 		left1 = lefts.get(0);
 		left2 = lefts.get(1);
 
 		Assert.assertEquals(leftPrimaryKey2, left1.getPrimaryKeyObj());
 		Assert.assertEquals(leftPrimaryKey1, left2.getPrimaryKeyObj());
+
+		Assert.assertEquals(lefts.toString(), 2, lefts.size());
 
 		rightToLeftPortalCache.remove(rightPrimaryKey);
 
@@ -1155,11 +1160,11 @@ public class TableMapperTest {
 
 		lefts = _tableMapperImpl.getLeftBaseModels(rightPrimaryKey, 1, 2, null);
 
-		Assert.assertEquals(lefts.toString(), 1, lefts.size());
-
 		Left left3 = lefts.get(0);
 
 		Assert.assertEquals(leftPrimaryKey2, left3.getPrimaryKeyObj());
+
+		Assert.assertEquals(lefts.toString(), 1, lefts.size());
 
 		rightToLeftPortalCache.remove(rightPrimaryKey);
 
@@ -1187,7 +1192,7 @@ public class TableMapperTest {
 	@Test
 	public void testGetLeftPrimaryKeys() {
 
-		// Get 0 result
+		// Get 0 results
 
 		long rightPrimaryKey = 1;
 
@@ -1249,9 +1254,171 @@ public class TableMapperTest {
 	}
 
 	@Test
+	public void testGetLeftPrimaryKeysMap() {
+
+		// Get 0 results
+
+		Assert.assertEquals(
+			Collections.emptyMap(),
+			_tableMapperImpl.getLeftPrimaryKeys(new long[0]));
+		Assert.assertEquals(_inSQLs.toString(), 0, _inSQLs.size());
+
+		// Get results, ensure ordered
+
+		long leftPrimaryKey1 = 3;
+		long leftPrimaryKey2 = 2;
+		long rightPrimaryKey1 = 1;
+		long rightPrimaryKey2 = 4;
+		long rightPrimaryKey3 = 5;
+
+		_mappingStore.put(
+			leftPrimaryKey1, new long[] {rightPrimaryKey1, rightPrimaryKey3});
+
+		_mappingStore.put(leftPrimaryKey2, new long[] {rightPrimaryKey1});
+
+		Map<Long, long[]> leftPrimaryKeysMap =
+			_tableMapperImpl.getLeftPrimaryKeys(
+				new long[] {
+					rightPrimaryKey3, rightPrimaryKey1, rightPrimaryKey2,
+					rightPrimaryKey1
+				});
+
+		Assert.assertEquals(
+			Collections.singletonList(
+				StringBundler.concat(
+					_LEFT_PRIMARY_KEYS_IN_SQL, rightPrimaryKey1, ", ",
+					rightPrimaryKey2, ", ", rightPrimaryKey3, ")")),
+			_inSQLs);
+		Assert.assertArrayEquals(
+			new long[] {leftPrimaryKey2, leftPrimaryKey1},
+			leftPrimaryKeysMap.get(rightPrimaryKey1));
+		Assert.assertArrayEquals(
+			new long[0], leftPrimaryKeysMap.get(rightPrimaryKey2));
+		Assert.assertArrayEquals(
+			new long[] {leftPrimaryKey1},
+			leftPrimaryKeysMap.get(rightPrimaryKey3));
+
+		Assert.assertEquals(
+			leftPrimaryKeysMap.toString(), 3, leftPrimaryKeysMap.size());
+
+		// Share cache with the single right primary key read
+
+		_inSQLs.clear();
+
+		long[] rightPrimaryKeys = {
+			rightPrimaryKey1, rightPrimaryKey2, rightPrimaryKey3
+		};
+
+		for (long rightPrimaryKey : rightPrimaryKeys) {
+			Assert.assertSame(
+				leftPrimaryKeysMap.get(rightPrimaryKey),
+				_tableMapperImpl.getLeftPrimaryKeys(rightPrimaryKey));
+		}
+
+		// Hit cache
+
+		Map<Long, long[]> cachedLeftPrimaryKeysMap =
+			_tableMapperImpl.getLeftPrimaryKeys(rightPrimaryKeys);
+
+		for (long rightPrimaryKey : rightPrimaryKeys) {
+			Assert.assertSame(
+				leftPrimaryKeysMap.get(rightPrimaryKey),
+				cachedLeftPrimaryKeysMap.get(rightPrimaryKey));
+		}
+
+		Assert.assertEquals(_inSQLs.toString(), 0, _inSQLs.size());
+
+		// Read cache misses only
+
+		PortalCache<Long, long[]> rightToLeftPortalCache =
+			_tableMapperImpl.rightToLeftPortalCache;
+
+		rightToLeftPortalCache.remove(rightPrimaryKey2);
+
+		_mappingStore.put(
+			leftPrimaryKey2, new long[] {rightPrimaryKey1, rightPrimaryKey2});
+
+		leftPrimaryKeysMap = _tableMapperImpl.getLeftPrimaryKeys(
+			rightPrimaryKeys);
+
+		Assert.assertEquals(
+			Collections.singletonList(
+				StringBundler.concat(
+					_LEFT_PRIMARY_KEYS_IN_SQL, rightPrimaryKey2, ")")),
+			_inSQLs);
+		Assert.assertArrayEquals(
+			new long[] {leftPrimaryKey2},
+			leftPrimaryKeysMap.get(rightPrimaryKey2));
+		Assert.assertSame(
+			leftPrimaryKeysMap.get(rightPrimaryKey2),
+			rightToLeftPortalCache.get(rightPrimaryKey2));
+
+		// Split by the database in max parameters
+
+		_inSQLs.clear();
+
+		rightToLeftPortalCache.removeAll();
+
+		DBManager dbManager = ReflectionTestUtil.getFieldValue(
+			DBManagerUtil.class, "_dbManager");
+
+		ReflectionTestUtil.setFieldValue(
+			dbManager, "_databaseInMaxParameters", 2);
+
+		try {
+			leftPrimaryKeysMap = _tableMapperImpl.getLeftPrimaryKeys(
+				rightPrimaryKeys);
+		}
+		finally {
+			ReflectionTestUtil.setFieldValue(
+				dbManager, "_databaseInMaxParameters", 0);
+		}
+
+		Assert.assertEquals(
+			Arrays.asList(
+				StringBundler.concat(
+					_LEFT_PRIMARY_KEYS_IN_SQL, rightPrimaryKey1, ", ",
+					rightPrimaryKey2, ")"),
+				StringBundler.concat(
+					_LEFT_PRIMARY_KEYS_IN_SQL, rightPrimaryKey3, ")")),
+			_inSQLs);
+		Assert.assertArrayEquals(
+			new long[] {leftPrimaryKey2, leftPrimaryKey1},
+			leftPrimaryKeysMap.get(rightPrimaryKey1));
+		Assert.assertArrayEquals(
+			new long[] {leftPrimaryKey2},
+			leftPrimaryKeysMap.get(rightPrimaryKey2));
+		Assert.assertArrayEquals(
+			new long[] {leftPrimaryKey1},
+			leftPrimaryKeysMap.get(rightPrimaryKey3));
+
+		// Database error
+
+		rightToLeftPortalCache.removeAll();
+
+		_databaseError = true;
+
+		try {
+			_tableMapperImpl.getLeftPrimaryKeys(rightPrimaryKeys);
+
+			Assert.fail();
+		}
+		catch (SystemException systemException) {
+			Throwable throwable = systemException.getCause();
+
+			Assert.assertSame(RuntimeException.class, throwable.getClass());
+
+			Assert.assertEquals("Database error", throwable.getMessage());
+		}
+		finally {
+			_databaseError = false;
+		}
+	}
+
+	@Test
 	public void testGetRightBaseModels() {
 
-		// Get 0 result
+		// Get 0 results
 
 		long leftPrimaryKey = 1;
 
@@ -1274,11 +1441,11 @@ public class TableMapperTest {
 		rights = _tableMapperImpl.getRightBaseModels(
 			leftPrimaryKey, QueryUtil.ALL_POS, QueryUtil.ALL_POS, null);
 
-		Assert.assertEquals(rights.toString(), 1, rights.size());
-
 		Right right1 = rights.get(0);
 
 		Assert.assertEquals(rightPrimaryKey1, right1.getPrimaryKeyObj());
+
+		Assert.assertEquals(rights.toString(), 1, rights.size());
 
 		leftToRightPortalCache.remove(leftPrimaryKey);
 
@@ -1292,13 +1459,13 @@ public class TableMapperTest {
 		rights = _tableMapperImpl.getRightBaseModels(
 			leftPrimaryKey, QueryUtil.ALL_POS, QueryUtil.ALL_POS, null);
 
-		Assert.assertEquals(rights.toString(), 2, rights.size());
-
 		right1 = rights.get(0);
 		Right right2 = rights.get(1);
 
 		Assert.assertEquals(rightPrimaryKey1, right1.getPrimaryKeyObj());
 		Assert.assertEquals(rightPrimaryKey2, right2.getPrimaryKeyObj());
+
+		Assert.assertEquals(rights.toString(), 2, rights.size());
 
 		leftToRightPortalCache.remove(leftPrimaryKey);
 
@@ -1321,13 +1488,13 @@ public class TableMapperTest {
 
 			});
 
-		Assert.assertEquals(rights.toString(), 2, rights.size());
-
 		right1 = rights.get(0);
 		right2 = rights.get(1);
 
 		Assert.assertEquals(rightPrimaryKey2, right1.getPrimaryKeyObj());
 		Assert.assertEquals(rightPrimaryKey1, right2.getPrimaryKeyObj());
+
+		Assert.assertEquals(rights.toString(), 2, rights.size());
 
 		leftToRightPortalCache.remove(leftPrimaryKey);
 
@@ -1342,11 +1509,11 @@ public class TableMapperTest {
 		rights = _tableMapperImpl.getRightBaseModels(
 			leftPrimaryKey, 1, 2, null);
 
-		Assert.assertEquals(rights.toString(), 1, rights.size());
-
 		Right right3 = rights.get(0);
 
 		Assert.assertEquals(rightPrimaryKey2, right3.getPrimaryKeyObj());
+
+		Assert.assertEquals(rights.toString(), 1, rights.size());
 
 		leftToRightPortalCache.remove(leftPrimaryKey);
 
@@ -1374,7 +1541,7 @@ public class TableMapperTest {
 	@Test
 	public void testGetRightPrimaryKeys() {
 
-		// Get 0 result
+		// Get 0 results
 
 		long leftPrimaryKey = 1;
 
@@ -1432,6 +1599,166 @@ public class TableMapperTest {
 		finally {
 			mockGetRightPrimaryKeysByLeftPrimaryKeyMappingSqlQuery.
 				setDatabaseError(false);
+		}
+	}
+
+	@Test
+	public void testGetRightPrimaryKeysMap() {
+
+		// Get 0 results
+
+		Assert.assertEquals(
+			Collections.emptyMap(),
+			_tableMapperImpl.getRightPrimaryKeys(new long[0]));
+		Assert.assertEquals(_inSQLs.toString(), 0, _inSQLs.size());
+
+		// Get results, ensure ordered
+
+		long leftPrimaryKey1 = 1;
+		long leftPrimaryKey2 = 4;
+		long leftPrimaryKey3 = 5;
+		long rightPrimaryKey1 = 3;
+		long rightPrimaryKey2 = 2;
+
+		_mappingStore.put(
+			leftPrimaryKey1, new long[] {rightPrimaryKey1, rightPrimaryKey2});
+		_mappingStore.put(leftPrimaryKey3, new long[] {rightPrimaryKey2});
+
+		Map<Long, long[]> rightPrimaryKeysMap =
+			_tableMapperImpl.getRightPrimaryKeys(
+				new long[] {
+					leftPrimaryKey3, leftPrimaryKey1, leftPrimaryKey2,
+					leftPrimaryKey1
+				});
+
+		Assert.assertEquals(
+			Collections.singletonList(
+				StringBundler.concat(
+					_RIGHT_PRIMARY_KEYS_IN_SQL, leftPrimaryKey1, ", ",
+					leftPrimaryKey2, ", ", leftPrimaryKey3, ")")),
+			_inSQLs);
+		Assert.assertArrayEquals(
+			new long[] {rightPrimaryKey2, rightPrimaryKey1},
+			rightPrimaryKeysMap.get(leftPrimaryKey1));
+		Assert.assertArrayEquals(
+			new long[0], rightPrimaryKeysMap.get(leftPrimaryKey2));
+		Assert.assertArrayEquals(
+			new long[] {rightPrimaryKey2},
+			rightPrimaryKeysMap.get(leftPrimaryKey3));
+
+		Assert.assertEquals(
+			rightPrimaryKeysMap.toString(), 3, rightPrimaryKeysMap.size());
+
+		// Share cache with the single left primary key read
+
+		_inSQLs.clear();
+
+		long[] leftPrimaryKeys = {
+			leftPrimaryKey1, leftPrimaryKey2, leftPrimaryKey3
+		};
+
+		for (long leftPrimaryKey : leftPrimaryKeys) {
+			Assert.assertSame(
+				rightPrimaryKeysMap.get(leftPrimaryKey),
+				_tableMapperImpl.getRightPrimaryKeys(leftPrimaryKey));
+		}
+
+		// Hit cache
+
+		Map<Long, long[]> cachedRightPrimaryKeysMap =
+			_tableMapperImpl.getRightPrimaryKeys(leftPrimaryKeys);
+
+		for (long leftPrimaryKey : leftPrimaryKeys) {
+			Assert.assertSame(
+				rightPrimaryKeysMap.get(leftPrimaryKey),
+				cachedRightPrimaryKeysMap.get(leftPrimaryKey));
+		}
+
+		Assert.assertEquals(_inSQLs.toString(), 0, _inSQLs.size());
+
+		// Read cache misses only
+
+		PortalCache<Long, long[]> leftToRightPortalCache =
+			_tableMapperImpl.leftToRightPortalCache;
+
+		leftToRightPortalCache.remove(leftPrimaryKey2);
+
+		_mappingStore.put(leftPrimaryKey2, new long[] {rightPrimaryKey1});
+
+		rightPrimaryKeysMap = _tableMapperImpl.getRightPrimaryKeys(
+			leftPrimaryKeys);
+
+		Assert.assertEquals(
+			Collections.singletonList(
+				StringBundler.concat(
+					_RIGHT_PRIMARY_KEYS_IN_SQL, leftPrimaryKey2, ")")),
+			_inSQLs);
+		Assert.assertArrayEquals(
+			new long[] {rightPrimaryKey1},
+			rightPrimaryKeysMap.get(leftPrimaryKey2));
+		Assert.assertSame(
+			rightPrimaryKeysMap.get(leftPrimaryKey2),
+			leftToRightPortalCache.get(leftPrimaryKey2));
+
+		// Split by the database in max parameters
+
+		_inSQLs.clear();
+
+		leftToRightPortalCache.removeAll();
+
+		DBManager dbManager = ReflectionTestUtil.getFieldValue(
+			DBManagerUtil.class, "_dbManager");
+
+		ReflectionTestUtil.setFieldValue(
+			dbManager, "_databaseInMaxParameters", 2);
+
+		try {
+			rightPrimaryKeysMap = _tableMapperImpl.getRightPrimaryKeys(
+				leftPrimaryKeys);
+		}
+		finally {
+			ReflectionTestUtil.setFieldValue(
+				dbManager, "_databaseInMaxParameters", 0);
+		}
+
+		Assert.assertEquals(
+			Arrays.asList(
+				StringBundler.concat(
+					_RIGHT_PRIMARY_KEYS_IN_SQL, leftPrimaryKey1, ", ",
+					leftPrimaryKey2, ")"),
+				StringBundler.concat(
+					_RIGHT_PRIMARY_KEYS_IN_SQL, leftPrimaryKey3, ")")),
+			_inSQLs);
+		Assert.assertArrayEquals(
+			new long[] {rightPrimaryKey2, rightPrimaryKey1},
+			rightPrimaryKeysMap.get(leftPrimaryKey1));
+		Assert.assertArrayEquals(
+			new long[] {rightPrimaryKey1},
+			rightPrimaryKeysMap.get(leftPrimaryKey2));
+		Assert.assertArrayEquals(
+			new long[] {rightPrimaryKey2},
+			rightPrimaryKeysMap.get(leftPrimaryKey3));
+
+		// Database error
+
+		leftToRightPortalCache.removeAll();
+
+		_databaseError = true;
+
+		try {
+			_tableMapperImpl.getRightPrimaryKeys(leftPrimaryKeys);
+
+			Assert.fail();
+		}
+		catch (SystemException systemException) {
+			Throwable throwable = systemException.getCause();
+
+			Assert.assertSame(RuntimeException.class, throwable.getClass());
+
+			Assert.assertEquals("Database error", throwable.getMessage());
+		}
+		finally {
+			_databaseError = false;
 		}
 	}
 
@@ -1512,6 +1839,11 @@ public class TableMapperTest {
 
 		recordInvocationHandler.assertCall("getLeftPrimaryKeys", 1L);
 
+		reverseTableMapper.getRightPrimaryKeys(new long[] {1});
+
+		recordInvocationHandler.assertCall(
+			"getLeftPrimaryKeys", new long[] {1});
+
 		reverseTableMapper.getLeftBaseModels(2, 2, 3, null);
 
 		recordInvocationHandler.assertCall(
@@ -1520,6 +1852,11 @@ public class TableMapperTest {
 		reverseTableMapper.getLeftPrimaryKeys(2);
 
 		recordInvocationHandler.assertCall("getRightPrimaryKeys", 2L);
+
+		reverseTableMapper.getLeftPrimaryKeys(new long[] {2});
+
+		recordInvocationHandler.assertCall(
+			"getRightPrimaryKeys", new long[] {2});
 
 		Assert.assertSame(
 			tableMapper, reverseTableMapper.getReverseTableMapper());
@@ -1548,8 +1885,9 @@ public class TableMapperTest {
 				_RIGHT_COLUMN_NAME, _leftBasePersistence,
 				_rightBasePersistence);
 
-		Assert.assertEquals(tableMappers.toString(), 1, tableMappers.size());
 		Assert.assertSame(tableMapper, tableMappers.get(_TABLE_NAME));
+
+		Assert.assertEquals(tableMappers.toString(), 1, tableMappers.size());
 
 		TableMapper<Right, Left> reverseTableMapper =
 			tableMapper.getReverseTableMapper();
@@ -1605,8 +1943,9 @@ public class TableMapperTest {
 				leftKey, _TABLE_NAME, _COMPANY_COLUMN_NAME, _LEFT_COLUMN_NAME,
 				_RIGHT_COLUMN_NAME, _leftBasePersistence, Right.class);
 
-		Assert.assertEquals(tableMappers.toString(), 1, tableMappers.size());
 		Assert.assertSame(tableMapperImpl, tableMappers.get(leftKey));
+
+		Assert.assertEquals(tableMappers.toString(), 1, tableMappers.size());
 
 		long leftPrimaryKey = 1;
 
@@ -1648,8 +1987,9 @@ public class TableMapperTest {
 		Assert.assertNotSame(tableMapperImpl, rightTableMapperImpl);
 		Assert.assertSame(rightTableMapperImpl, tableMappers.get(rightKey));
 
-		Assert.assertEquals(tableMappers.toString(), 2, tableMappers.size());
 		Assert.assertNotSame(tableMapperImpl, tableMappers.get(rightKey));
+
+		Assert.assertEquals(tableMappers.toString(), 2, tableMappers.size());
 
 		// Reverse mapping table
 
@@ -1751,8 +2091,6 @@ public class TableMapperTest {
 					PortalCacheManagerNames.MULTI_VM),
 				"_dynamicPortalCaches");
 
-		Assert.assertEquals(portalCaches.toString(), 2, portalCaches.size());
-
 		if (tableMapper instanceof ReverseTableMapper) {
 			Assert.assertSame(
 				ReflectionTestUtil.getFieldValue(
@@ -1787,6 +2125,8 @@ public class TableMapperTest {
 						TableMapper.class.getName(), "-", _TABLE_NAME, "-",
 						_RIGHT_COLUMN_NAME, "-To-", _LEFT_COLUMN_NAME)));
 		}
+
+		Assert.assertEquals(portalCaches.toString(), 2, portalCaches.size());
 
 		tableMapper.destroy();
 
@@ -1839,6 +2179,20 @@ public class TableMapperTest {
 
 					return new MockContainsTableMappingSQLQuery(
 						dataSource, paramSetters);
+				}
+
+				if (sql.startsWith(_LEFT_PRIMARY_KEYS_IN_SQL)) {
+					return new MockGetPrimaryKeysInSQLQuery(
+						dataSource, false, sql,
+						(RowMapper<Map.Entry<Long, Long>>)arguments[2],
+						_LEFT_PRIMARY_KEYS_IN_SQL, paramSetters);
+				}
+
+				if (sql.startsWith(_RIGHT_PRIMARY_KEYS_IN_SQL)) {
+					return new MockGetPrimaryKeysInSQLQuery(
+						dataSource, true, sql,
+						(RowMapper<Map.Entry<Long, Long>>)arguments[2],
+						_RIGHT_PRIMARY_KEYS_IN_SQL, paramSetters);
 				}
 
 				if (sql.contains("ctCollectionId")) {
@@ -1935,7 +2289,13 @@ public class TableMapperTest {
 
 	private static final String _LEFT_COLUMN_NAME = "leftId";
 
+	private static final String _LEFT_PRIMARY_KEYS_IN_SQL =
+		"SELECT rightId, leftId FROM Lefts_Rights WHERE rightId IN (";
+
 	private static final String _RIGHT_COLUMN_NAME = "rightId";
+
+	private static final String _RIGHT_PRIMARY_KEYS_IN_SQL =
+		"SELECT leftId, rightId FROM Lefts_Rights WHERE leftId IN (";
 
 	private static final String _TABLE_NAME = "Lefts_Rights";
 
@@ -1943,6 +2303,8 @@ public class TableMapperTest {
 		SystemBundleUtil.getBundleContext();
 
 	private DataSource _dataSource;
+	private boolean _databaseError;
+	private final List<String> _inSQLs = new ArrayList<>();
 	private MockBasePersistence<Left> _leftBasePersistence;
 	private MockedStatic<MappingSqlQueryFactoryUtil>
 		_mappingSqlQueryFactoryUtilMockedStatic;
@@ -2164,7 +2526,6 @@ public class TableMapperTest {
 
 		@Override
 		public int update(Object... params) {
-			Assert.assertEquals(3, params.length);
 			Assert.assertSame(Long.class, params[0].getClass());
 			Assert.assertSame(Long.class, params[1].getClass());
 			Assert.assertSame(Long.class, params[2].getClass());
@@ -2194,6 +2555,8 @@ public class TableMapperTest {
 
 				_mappingStore.put(leftPrimaryKey, rightPrimaryKeys);
 			}
+
+			Assert.assertEquals(3, params.length);
 
 			return 1;
 		}
@@ -2244,9 +2607,10 @@ public class TableMapperTest {
 
 		@Override
 		public List<Integer> execute(Object... params) {
-			Assert.assertEquals(2, params.length);
 			Assert.assertSame(Long.class, params[0].getClass());
 			Assert.assertSame(Long.class, params[1].getClass());
+
+			Assert.assertEquals(2, params.length);
 
 			if (_databaseError) {
 				throw new RuntimeException("Database error");
@@ -2298,8 +2662,9 @@ public class TableMapperTest {
 
 		@Override
 		public int update(Object... params) {
-			Assert.assertEquals(1, params.length);
 			Assert.assertSame(Long.class, params[0].getClass());
+
+			Assert.assertEquals(1, params.length);
 
 			if (_databaseError) {
 				throw new RuntimeException("Database error");
@@ -2337,9 +2702,10 @@ public class TableMapperTest {
 
 		@Override
 		public int update(Object... params) {
-			Assert.assertEquals(2, params.length);
 			Assert.assertSame(Long.class, params[0].getClass());
 			Assert.assertSame(Long.class, params[1].getClass());
+
+			Assert.assertEquals(2, params.length);
 
 			if (_databaseError) {
 				throw new RuntimeException("Database error");
@@ -2388,8 +2754,9 @@ public class TableMapperTest {
 
 		@Override
 		public int update(Object... params) {
-			Assert.assertEquals(1, params.length);
 			Assert.assertSame(Long.class, params[0].getClass());
+
+			Assert.assertEquals(1, params.length);
 
 			if (_databaseError) {
 				throw new RuntimeException("Database error");
@@ -2436,8 +2803,9 @@ public class TableMapperTest {
 
 		@Override
 		public List<Long> execute(Object... params) {
-			Assert.assertEquals(1, params.length);
 			Assert.assertSame(Long.class, params[0].getClass());
+
+			Assert.assertEquals(1, params.length);
 
 			if (_databaseError) {
 				throw new RuntimeException("Database error");
@@ -2468,6 +2836,85 @@ public class TableMapperTest {
 
 	}
 
+	private class MockGetPrimaryKeysInSQLQuery
+		implements MappingSqlQuery<Map.Entry<Long, Long>> {
+
+		public MockGetPrimaryKeysInSQLQuery(
+			DataSource dataSource, boolean leftToRight, String sql,
+			RowMapper<Map.Entry<Long, Long>> rowMapper, String inSQL,
+			ParamSetter... paramSetters) {
+
+			Assert.assertSame(_dataSource, dataSource);
+			Assert.assertArrayEquals(new ParamSetter[0], paramSetters);
+
+			_leftToRight = leftToRight;
+			_sql = sql;
+			_rowMapper = rowMapper;
+
+			_masterPrimaryKeys = StringUtil.split(
+				sql.substring(inSQL.length(), sql.length() - 1), ", ", 0L);
+		}
+
+		@Override
+		public List<Map.Entry<Long, Long>> execute(Object... params)
+			throws SQLException {
+
+			Assert.assertEquals(Arrays.toString(params), 0, params.length);
+
+			_inSQLs.add(_sql);
+
+			if (_databaseError) {
+				throw new RuntimeException("Database error");
+			}
+
+			List<Map.Entry<Long, Long>> entries = new ArrayList<>();
+
+			for (Map.Entry<Long, long[]> entry : _mappingStore.entrySet()) {
+				for (long rightPrimaryKey : entry.getValue()) {
+					if (_leftToRight &&
+						ArrayUtil.contains(
+							_masterPrimaryKeys, entry.getKey())) {
+
+						entries.add(_mapRow(entry.getKey(), rightPrimaryKey));
+					}
+					else if (!_leftToRight &&
+							 ArrayUtil.contains(
+								 _masterPrimaryKeys, rightPrimaryKey)) {
+
+						entries.add(_mapRow(rightPrimaryKey, entry.getKey()));
+					}
+				}
+			}
+
+			return entries;
+		}
+
+		private Map.Entry<Long, Long> _mapRow(
+				long masterPrimaryKey, long slavePrimaryKey)
+			throws SQLException {
+
+			return _rowMapper.mapRow(
+				(ResultSet)ProxyUtil.newProxyInstance(
+					TableMapperTest.class.getClassLoader(),
+					new Class<?>[] {ResultSet.class},
+					(proxy, method, args) -> {
+						Assert.assertEquals("getLong", method.getName());
+
+						if ((int)args[0] == 1) {
+							return masterPrimaryKey;
+						}
+
+						return slavePrimaryKey;
+					}));
+		}
+
+		private final boolean _leftToRight;
+		private final long[] _masterPrimaryKeys;
+		private final RowMapper<Map.Entry<Long, Long>> _rowMapper;
+		private final String _sql;
+
+	}
+
 	private class MockGetRightPrimaryKeysSqlQuery
 		implements MappingSqlQuery<Long> {
 
@@ -2483,8 +2930,9 @@ public class TableMapperTest {
 
 		@Override
 		public List<Long> execute(Object... params) {
-			Assert.assertEquals(1, params.length);
 			Assert.assertSame(Long.class, params[0].getClass());
+
+			Assert.assertEquals(1, params.length);
 
 			if (_databaseError) {
 				throw new RuntimeException("Database error");

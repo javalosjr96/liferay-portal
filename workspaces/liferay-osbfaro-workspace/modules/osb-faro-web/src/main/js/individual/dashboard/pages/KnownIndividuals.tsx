@@ -15,35 +15,26 @@ import {
 	LAST_ACTIVITY_DATE,
 	NAME,
 } from 'shared/util/pagination';
-import {addAlert} from 'shared/actions/alerts';
-import {compose} from 'shared/hoc';
-import {connect, ConnectedProps} from 'react-redux';
 import {individualsListColumns} from 'shared/util/table-columns';
 import {isNil} from 'lodash';
 import {IndividualTypes} from 'segment/segment-editor/dynamic/utils/constants';
-import {Routes, toRoute} from 'shared/util/router';
 import {RangeKeyTimeRanges, Sizes} from 'shared/util/constants';
-import {useCurrentUser} from 'shared/hooks/useCurrentUser';
 import {useDataSources} from 'shared/context/dataSources';
-import {useParams} from 'react-router-dom';
 import {useQueryPagination} from 'shared/hooks/useQueryPagination';
 import {User} from 'shared/util/records';
 import {useRequest} from 'shared/hooks/useRequest';
 import {useTimeZone} from 'shared/hooks/useTimeZone';
 import {withSelectionProvider} from 'shared/context/selection';
+import {usePageConfig} from 'shared/context/pageConfig';
 
-const connector = connect(null, {addAlert});
-
-type PropsFromRedux = ConnectedProps<typeof connector>;
-
-interface IKnownIndividualsProps
-	extends React.HTMLAttributes<HTMLDivElement>,
-		PropsFromRedux {
+interface IKnownIndividualsProps extends React.HTMLAttributes<HTMLDivElement> {
 	currentUser: User;
 }
 
 const KnownIndividuals: React.FC<IKnownIndividualsProps> = () => {
-	const {channelId, groupId} = useParams();
+	const config = usePageConfig();
+
+	const {channelId, currentUser, dataSourcesURL, groupId} = config;
 
 	const {delta, orderIOMap, page, query} = useQueryPagination({
 		initialOrderIOMap: createOrderIOMap(NAME),
@@ -59,8 +50,6 @@ const KnownIndividuals: React.FC<IKnownIndividualsProps> = () => {
 
 	const dataSourceStates = useDataSources();
 
-	const currentUser = useCurrentUser();
-
 	const authorized = currentUser.isAdmin();
 
 	const {timeZoneId} = useTimeZone();
@@ -71,9 +60,7 @@ const KnownIndividuals: React.FC<IKnownIndividualsProps> = () => {
 				button
 				className="button-root"
 				displayType="primary"
-				href={toRoute(Routes.SETTINGS_DATA_SOURCE_LIST, {
-					groupId,
-				})}
+				href={dataSourcesURL}
 			>
 				{Liferay.Language.get('connect-data-source')}
 			</ClayLink>
@@ -136,12 +123,7 @@ const KnownIndividuals: React.FC<IKnownIndividualsProps> = () => {
 									button
 									className="button-root"
 									displayType="primary"
-									href={toRoute(
-										Routes.SETTINGS_DATA_SOURCE_LIST,
-										{
-											groupId,
-										}
-									)}
+									href={dataSourcesURL}
 								>
 									{Liferay.Language.get(
 										'connect-data-source'
@@ -208,12 +190,7 @@ const KnownIndividuals: React.FC<IKnownIndividualsProps> = () => {
 									button
 									className="button-root"
 									displayType="primary"
-									href={toRoute(
-										Routes.SETTINGS_DATA_SOURCE_LIST,
-										{
-											groupId,
-										}
-									)}
+									href={dataSourcesURL}
 								>
 									{Liferay.Language.get(
 										'connect-data-source'
@@ -233,10 +210,7 @@ const KnownIndividuals: React.FC<IKnownIndividualsProps> = () => {
 						<Card pageDisplay>
 							<CrossPageSelect
 								columns={[
-									individualsListColumns.getNameEmail({
-										channelId,
-										groupId,
-									}),
+									individualsListColumns.getNameEmail(config),
 									individualsListColumns.jobTitle,
 									individualsListColumns.activitiesCount,
 									individualsListColumns.getLastActivityDate(
@@ -290,4 +264,4 @@ const KnownIndividuals: React.FC<IKnownIndividualsProps> = () => {
 	);
 };
 
-export default compose<any>(connector, withSelectionProvider)(KnownIndividuals);
+export default withSelectionProvider(KnownIndividuals);

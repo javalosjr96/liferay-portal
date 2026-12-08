@@ -521,6 +521,15 @@ public class FriendlyURLEntryLocalServiceUtil {
 		return getService().getMainFriendlyURLEntry(classNameId, classPK);
 	}
 
+	public static Map
+		<Long, com.liferay.friendly.url.model.FriendlyURLEntryUrlTitles>
+			getMainFriendlyURLEntryUrlTitlesMap(
+				long classNameId, long[] classPKs) {
+
+		return getService().getMainFriendlyURLEntryUrlTitlesMap(
+			classNameId, classPKs);
+	}
+
 	/**
 	 * Returns the OSGi service identifier.
 	 *
@@ -710,4 +719,4 @@ public class FriendlyURLEntryLocalServiceUtil {
 			FriendlyURLEntryLocalService.class);
 
 }
-// LIFERAY-SERVICE-BUILDER-HASH:-558833901
+// LIFERAY-SERVICE-BUILDER-HASH:-805176243

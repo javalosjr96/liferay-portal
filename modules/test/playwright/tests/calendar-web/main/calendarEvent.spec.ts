@@ -35,7 +35,6 @@ export const test = mergeTests(
 	collectionsPagesTest,
 	dataApiHelpersTest,
 	featureFlagsTest({
-		'LPD-11235': {enabled: true},
 		'LPS-178052': {enabled: true},
 	}),
 	journalPagesTest,
@@ -601,19 +600,17 @@ test('can update an event with recurrence', async ({
 
 	await modalRecurrencePage.doneButton.click();
 
-	await calendarWidgetPage.publishEvent();
-
-	await expect(calendarWidgetPage.successAlert).toBeVisible();
+	await calendarWidgetPage.publishEvent({waitForSuccessAlert: true});
 
 	await calendarWidgetPage.publishEvent({
 		recurrenceOption: 'Following Events',
+		waitForSuccessAlert: true,
 	});
 
-	await expect(calendarWidgetPage.successAlert).toBeVisible();
-
-	await calendarWidgetPage.publishEvent({recurrenceOption: 'Entire Series'});
-
-	await expect(calendarWidgetPage.successAlert).toBeVisible();
+	await calendarWidgetPage.publishEvent({
+		recurrenceOption: 'Entire Series',
+		waitForSuccessAlert: true,
+	});
 
 	await calendarWidgetPage.repeatCheckbox.setChecked(false);
 

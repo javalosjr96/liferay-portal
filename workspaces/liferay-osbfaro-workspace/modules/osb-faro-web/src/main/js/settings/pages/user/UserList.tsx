@@ -15,10 +15,8 @@ import {
 	useSelectionContext,
 	withSelectionProvider,
 } from 'shared/context/selection';
-import {addAlert} from 'shared/actions/alerts';
+import {addAlert} from 'shared/util/alerts';
 import {Alert} from 'shared/types';
-import {compose} from 'shared/hoc';
-import {connect, ConnectedProps} from 'react-redux';
 import {
 	createOrderIOMap,
 	EMAIL_ADDRESS,
@@ -41,20 +39,12 @@ const userRoleOptions = [UserRoleNames.Member, UserRoleNames.Administrator].map(
 	})
 );
 
-const connector = connect(null, {addAlert});
-
-type PropsFromRedux = ConnectedProps<typeof connector>;
-
-interface IUserListProps extends PropsFromRedux {
+interface IUserListProps {
 	currentUser: User;
 	groupId: string;
 }
 
-const UserList: React.FC<IUserListProps> = ({
-	addAlert,
-	currentUser,
-	groupId,
-}) => {
+const UserList: React.FC<IUserListProps> = ({currentUser, groupId}) => {
 	const {selectedItems, selectionDispatch} = useSelectionContext();
 
 	const {delta, filterBy, orderIOMap, page, query} = useQueryPagination({
@@ -176,13 +166,14 @@ const UserList: React.FC<IUserListProps> = ({
 			.then((data) => {
 				addAlert({
 					alertType: Alert.Types.Success,
-					message: sub(
-						Liferay.Language.get(
-							'permissions-have-been-changed-for-x-users'
+					messageHTML: sub(
+						Liferay.Util.escapeHTML(
+							Liferay.Language.get(
+								'permissions-have-been-changed-for-x-users'
+							)
 						),
-						[<b key="changedCount">{data.length}</b>],
-						false
-					),
+						[`<b>${data.length}</b>`]
+					) as string,
 				});
 
 				selectionDispatch?.({type: ActionTypes.ClearAll});
@@ -398,21 +389,21 @@ const UserList: React.FC<IUserListProps> = ({
 							.then((data) => {
 								addAlert({
 									alertType: Alert.Types.Success,
-									message: getPluralMessage(
-										Liferay.Language.get(
-											'x-user-has-been-deleted'
+									messageHTML: getPluralMessage(
+										Liferay.Util.escapeHTML(
+											Liferay.Language.get(
+												'x-user-has-been-deleted'
+											)
 										),
-										Liferay.Language.get(
-											'x-users-have-been-deleted'
+										Liferay.Util.escapeHTML(
+											Liferay.Language.get(
+												'x-users-have-been-deleted'
+											)
 										),
 										data?.length,
-										false,
-										[
-											<b key="deleteCount">
-												{data?.length}
-											</b>,
-										]
-									),
+										true,
+										[`<b>${data?.length}</b>`]
+									) as string,
 								});
 
 								selectionDispatch?.({
@@ -443,7 +434,4 @@ const UserList: React.FC<IUserListProps> = ({
 	);
 };
 
-export default compose<React.ComponentType<any>>(
-	connector,
-	withSelectionProvider
-)(UserList);
+export default withSelectionProvider(UserList);

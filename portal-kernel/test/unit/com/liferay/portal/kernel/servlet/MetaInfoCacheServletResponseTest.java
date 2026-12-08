@@ -94,21 +94,22 @@ public class MetaInfoCacheServletResponseTest {
 
 		Set<Header> cookieHeaders = headers.get(HttpHeaders.SET_COOKIE);
 
-		Assert.assertEquals(cookieHeaders.toString(), 1, cookieHeaders.size());
 		Assert.assertTrue(
 			cookieHeaders.toString(), cookieHeaders.contains(cookieHeader1));
+		Assert.assertEquals(cookieHeaders.toString(), 1, cookieHeaders.size());
+
+		Assert.assertEquals(cookie1, cookies.get(0));
 
 		Assert.assertEquals(cookies.toString(), 1, cookies.size());
-		Assert.assertEquals(cookie1, cookies.get(0));
 
 		setCookieHeaders = metaInfoCacheServletResponse.getHeaders(
 			HttpHeaders.SET_COOKIE);
 
-		Assert.assertEquals(
-			setCookieHeaders.toString(), 1, setCookieHeaders.size());
 		Assert.assertTrue(
 			setCookieHeaders.toString(),
 			setCookieHeaders.contains(cookieHeader1.toString()));
+		Assert.assertEquals(
+			setCookieHeaders.toString(), 1, setCookieHeaders.size());
 
 		Assert.assertEquals(
 			cookieHeader1.toString(),
@@ -132,21 +133,22 @@ public class MetaInfoCacheServletResponseTest {
 
 		cookieHeaders = headers.get(HttpHeaders.SET_COOKIE);
 
-		Assert.assertEquals(cookieHeaders.toString(), 2, cookieHeaders.size());
 		Assert.assertTrue(
 			cookieHeaders.toString(), cookieHeaders.contains(cookieHeader2));
+		Assert.assertEquals(cookieHeaders.toString(), 2, cookieHeaders.size());
+
+		Assert.assertEquals(cookie2, cookies.get(1));
 
 		Assert.assertEquals(cookies.toString(), 2, cookies.size());
-		Assert.assertEquals(cookie2, cookies.get(1));
 
 		setCookieHeaders = metaInfoCacheServletResponse.getHeaders(
 			HttpHeaders.SET_COOKIE);
 
-		Assert.assertEquals(
-			setCookieHeaders.toString(), 2, setCookieHeaders.size());
 		Assert.assertTrue(
 			setCookieHeaders.toString(),
 			setCookieHeaders.contains(cookieHeader2.toString()));
+		Assert.assertEquals(
+			setCookieHeaders.toString(), 2, setCookieHeaders.size());
 	}
 
 	@Test
@@ -182,15 +184,16 @@ public class MetaInfoCacheServletResponseTest {
 
 		Set<Header> dateHeaders1 = headers.get("date1");
 
-		Assert.assertEquals(dateHeaders1.toString(), 1, dateHeaders1.size());
 		Assert.assertTrue(
 			dateHeaders1.toString(), dateHeaders1.contains(new Header(1L)));
+		Assert.assertEquals(dateHeaders1.toString(), 1, dateHeaders1.size());
 
-		Assert.assertEquals(
-			objectValuePairs.toString(), 1, objectValuePairs.size());
 		Assert.assertEquals(
 			new ObjectValuePair<String, Long>("date1", 1L),
 			objectValuePairs.get(0));
+
+		Assert.assertEquals(
+			objectValuePairs.toString(), 1, objectValuePairs.size());
 
 		// Second add
 
@@ -201,15 +204,16 @@ public class MetaInfoCacheServletResponseTest {
 
 		dateHeaders1 = headers.get("date1");
 
-		Assert.assertEquals(dateHeaders1.toString(), 2, dateHeaders1.size());
 		Assert.assertTrue(
 			dateHeaders1.toString(), dateHeaders1.contains(new Header(2L)));
+		Assert.assertEquals(dateHeaders1.toString(), 2, dateHeaders1.size());
 
-		Assert.assertEquals(
-			objectValuePairs.toString(), 2, objectValuePairs.size());
 		Assert.assertEquals(
 			new ObjectValuePair<String, Long>("date1", 2L),
 			objectValuePairs.get(1));
+
+		Assert.assertEquals(
+			objectValuePairs.toString(), 2, objectValuePairs.size());
 
 		// Third add
 
@@ -220,15 +224,16 @@ public class MetaInfoCacheServletResponseTest {
 
 		Set<Header> dateHeaders2 = headers.get("date2");
 
-		Assert.assertEquals(dateHeaders2.toString(), 1, dateHeaders2.size());
 		Assert.assertTrue(
 			dateHeaders2.toString(), dateHeaders2.contains(new Header(1L)));
+		Assert.assertEquals(dateHeaders2.toString(), 1, dateHeaders2.size());
 
-		Assert.assertEquals(
-			objectValuePairs.toString(), 3, objectValuePairs.size());
 		Assert.assertEquals(
 			new ObjectValuePair<String, Long>("date2", 1L),
 			objectValuePairs.get(2));
+
+		Assert.assertEquals(
+			objectValuePairs.toString(), 3, objectValuePairs.size());
 	}
 
 	@Test
@@ -287,15 +292,16 @@ public class MetaInfoCacheServletResponseTest {
 
 		Set<Header> headers1 = headersMap.get("name1");
 
-		Assert.assertEquals(headers1.toString(), 1, headers1.size());
 		Assert.assertTrue(
 			headers1.toString(), headers1.contains(new Header("value1")));
+		Assert.assertEquals(headers1.toString(), 1, headers1.size());
 
-		Assert.assertEquals(
-			objectValuePairs.toString(), 1, objectValuePairs.size());
 		Assert.assertEquals(
 			new ObjectValuePair<String, String>("name1", "value1"),
 			objectValuePairs.get(0));
+
+		Assert.assertEquals(
+			objectValuePairs.toString(), 1, objectValuePairs.size());
 
 		// Second add
 
@@ -306,15 +312,16 @@ public class MetaInfoCacheServletResponseTest {
 
 		headers1 = headersMap.get("name1");
 
-		Assert.assertEquals(headers1.toString(), 2, headers1.size());
 		Assert.assertTrue(
 			headers1.toString(), headers1.contains(new Header("value2")));
+		Assert.assertEquals(headers1.toString(), 2, headers1.size());
 
-		Assert.assertEquals(
-			objectValuePairs.toString(), 2, objectValuePairs.size());
 		Assert.assertEquals(
 			new ObjectValuePair<String, String>("name1", "value2"),
 			objectValuePairs.get(1));
+
+		Assert.assertEquals(
+			objectValuePairs.toString(), 2, objectValuePairs.size());
 
 		// Third add
 
@@ -325,15 +332,16 @@ public class MetaInfoCacheServletResponseTest {
 
 		Set<Header> headers2 = headersMap.get("name2");
 
-		Assert.assertEquals(headers2.toString(), 1, headers2.size());
 		Assert.assertTrue(
 			headers2.toString(), headers2.contains(new Header("value1")));
+		Assert.assertEquals(headers2.toString(), 1, headers2.size());
 
-		Assert.assertEquals(
-			objectValuePairs.toString(), 3, objectValuePairs.size());
 		Assert.assertEquals(
 			new ObjectValuePair<String, String>("name2", "value1"),
 			objectValuePairs.get(2));
+
+		Assert.assertEquals(
+			objectValuePairs.toString(), 3, objectValuePairs.size());
 	}
 
 	@Test
@@ -369,15 +377,16 @@ public class MetaInfoCacheServletResponseTest {
 
 		Set<Header> intHeaders1 = headers.get("name1");
 
-		Assert.assertEquals(intHeaders1.toString(), 1, intHeaders1.size());
 		Assert.assertTrue(
 			intHeaders1.toString(), intHeaders1.contains(new Header(1)));
+		Assert.assertEquals(intHeaders1.toString(), 1, intHeaders1.size());
 
-		Assert.assertEquals(
-			objectValuePairs.toString(), 1, objectValuePairs.size());
 		Assert.assertEquals(
 			new ObjectValuePair<String, Integer>("name1", 1),
 			objectValuePairs.get(0));
+
+		Assert.assertEquals(
+			objectValuePairs.toString(), 1, objectValuePairs.size());
 
 		// Second add
 
@@ -388,15 +397,16 @@ public class MetaInfoCacheServletResponseTest {
 
 		intHeaders1 = headers.get("name1");
 
-		Assert.assertEquals(intHeaders1.toString(), 2, intHeaders1.size());
 		Assert.assertTrue(
 			intHeaders1.toString(), intHeaders1.contains(new Header(2)));
+		Assert.assertEquals(intHeaders1.toString(), 2, intHeaders1.size());
 
-		Assert.assertEquals(
-			objectValuePairs.toString(), 2, objectValuePairs.size());
 		Assert.assertEquals(
 			new ObjectValuePair<String, Integer>("name1", 2),
 			objectValuePairs.get(1));
+
+		Assert.assertEquals(
+			objectValuePairs.toString(), 2, objectValuePairs.size());
 
 		// Third add
 
@@ -407,15 +417,16 @@ public class MetaInfoCacheServletResponseTest {
 
 		Set<Header> intHeaders2 = headers.get("name2");
 
-		Assert.assertEquals(intHeaders2.toString(), 1, intHeaders2.size());
 		Assert.assertTrue(
 			intHeaders2.toString(), intHeaders2.contains(new Header(1)));
+		Assert.assertEquals(intHeaders2.toString(), 1, intHeaders2.size());
 
-		Assert.assertEquals(
-			objectValuePairs.toString(), 3, objectValuePairs.size());
 		Assert.assertEquals(
 			new ObjectValuePair<String, Integer>("name2", 1),
 			objectValuePairs.get(2));
+
+		Assert.assertEquals(
+			objectValuePairs.toString(), 3, objectValuePairs.size());
 	}
 
 	@Test
@@ -547,41 +558,41 @@ public class MetaInfoCacheServletResponseTest {
 		Map<String, Set<Header>> headersMap =
 			innerMetaInfoCacheServletResponse.getHeaders();
 
-		Assert.assertEquals(headersMap.toString(), 2, headersMap.size());
-
 		Set<Header> headers1 = headersMap.get("name1");
 
-		Assert.assertEquals(headers1.toString(), 2, headers1.size());
 		Assert.assertTrue(
 			headers1.toString(), headers1.contains(new Header("value1")));
 		Assert.assertTrue(
 			headers1.toString(), headers1.contains(new Header("value2")));
+		Assert.assertEquals(headers1.toString(), 2, headers1.size());
 
 		Set<Header> headers2 = headersMap.get("name2");
 
-		Assert.assertEquals(headers2.toString(), 1, headers2.size());
 		Assert.assertTrue(
 			headers2.toString(), headers2.contains(new Header("value1")));
+		Assert.assertEquals(headers2.toString(), 1, headers2.size());
+
+		Assert.assertEquals(headersMap.toString(), 2, headersMap.size());
 
 		outerMetaInfoCacheServletResponse.finishResponse();
 
 		headersMap = innerMetaInfoCacheServletResponse.getHeaders();
 
-		Assert.assertEquals(headersMap.toString(), 2, headersMap.size());
-
 		headers1 = headersMap.get("name1");
 
-		Assert.assertEquals(headers1.toString(), 2, headers1.size());
 		Assert.assertTrue(
 			headers1.toString(), headers1.contains(new Header("value1")));
 		Assert.assertTrue(
 			headers1.toString(), headers1.contains(new Header("value2")));
+		Assert.assertEquals(headers1.toString(), 2, headers1.size());
 
 		headers2 = headersMap.get("name2");
 
-		Assert.assertEquals(headers2.toString(), 1, headers2.size());
 		Assert.assertTrue(
 			headers2.toString(), headers2.contains(new Header("value1")));
+		Assert.assertEquals(headers2.toString(), 1, headers2.size());
+
+		Assert.assertEquals(headersMap.toString(), 2, headersMap.size());
 
 		// Send redirect
 
@@ -1448,15 +1459,16 @@ public class MetaInfoCacheServletResponseTest {
 
 		Set<Header> dateHeaders1 = headers.get("date1");
 
-		Assert.assertEquals(dateHeaders1.toString(), 1, dateHeaders1.size());
 		Assert.assertTrue(
 			dateHeaders1.toString(), dateHeaders1.contains(new Header(1L)));
+		Assert.assertEquals(dateHeaders1.toString(), 1, dateHeaders1.size());
 
-		Assert.assertEquals(
-			objectValuePairs.toString(), 1, objectValuePairs.size());
 		Assert.assertEquals(
 			new ObjectValuePair<String, Long>("date1", 1L),
 			objectValuePairs.get(0));
+
+		Assert.assertEquals(
+			objectValuePairs.toString(), 1, objectValuePairs.size());
 
 		// Second set
 
@@ -1467,15 +1479,16 @@ public class MetaInfoCacheServletResponseTest {
 
 		dateHeaders1 = headers.get("date1");
 
-		Assert.assertEquals(dateHeaders1.toString(), 1, dateHeaders1.size());
 		Assert.assertTrue(
 			dateHeaders1.toString(), dateHeaders1.contains(new Header(2L)));
+		Assert.assertEquals(dateHeaders1.toString(), 1, dateHeaders1.size());
 
-		Assert.assertEquals(
-			objectValuePairs.toString(), 2, objectValuePairs.size());
 		Assert.assertEquals(
 			new ObjectValuePair<String, Long>("date1", 2L),
 			objectValuePairs.get(1));
+
+		Assert.assertEquals(
+			objectValuePairs.toString(), 2, objectValuePairs.size());
 
 		// Third set
 
@@ -1486,15 +1499,16 @@ public class MetaInfoCacheServletResponseTest {
 
 		Set<Header> dateHeaders2 = headers.get("date2");
 
-		Assert.assertEquals(dateHeaders2.toString(), 1, dateHeaders2.size());
 		Assert.assertTrue(
 			dateHeaders2.toString(), dateHeaders2.contains(new Header(1L)));
+		Assert.assertEquals(dateHeaders2.toString(), 1, dateHeaders2.size());
 
-		Assert.assertEquals(
-			objectValuePairs.toString(), 3, objectValuePairs.size());
 		Assert.assertEquals(
 			new ObjectValuePair<String, Long>("date2", 1L),
 			objectValuePairs.get(2));
+
+		Assert.assertEquals(
+			objectValuePairs.toString(), 3, objectValuePairs.size());
 	}
 
 	@Test
@@ -1630,15 +1644,16 @@ public class MetaInfoCacheServletResponseTest {
 
 		Set<Header> headers1 = headersMap.get("name1");
 
-		Assert.assertEquals(headers1.toString(), 1, headers1.size());
 		Assert.assertTrue(
 			headers1.toString(), headers1.contains(new Header("value1")));
+		Assert.assertEquals(headers1.toString(), 1, headers1.size());
 
-		Assert.assertEquals(
-			objectValuePairs.toString(), 1, objectValuePairs.size());
 		Assert.assertEquals(
 			new ObjectValuePair<String, String>("name1", "value1"),
 			objectValuePairs.get(0));
+
+		Assert.assertEquals(
+			objectValuePairs.toString(), 1, objectValuePairs.size());
 
 		// Second add
 
@@ -1649,15 +1664,16 @@ public class MetaInfoCacheServletResponseTest {
 
 		headers1 = headersMap.get("name1");
 
-		Assert.assertEquals(headers1.toString(), 1, headers1.size());
 		Assert.assertTrue(
 			headers1.toString(), headers1.contains(new Header("value2")));
+		Assert.assertEquals(headers1.toString(), 1, headers1.size());
 
-		Assert.assertEquals(
-			objectValuePairs.toString(), 2, objectValuePairs.size());
 		Assert.assertEquals(
 			new ObjectValuePair<String, String>("name1", "value2"),
 			objectValuePairs.get(1));
+
+		Assert.assertEquals(
+			objectValuePairs.toString(), 2, objectValuePairs.size());
 
 		// Third add
 
@@ -1668,15 +1684,16 @@ public class MetaInfoCacheServletResponseTest {
 
 		Set<Header> headers2 = headersMap.get("name2");
 
-		Assert.assertEquals(headers2.toString(), 1, headers2.size());
 		Assert.assertTrue(
 			headers2.toString(), headers2.contains(new Header("value1")));
+		Assert.assertEquals(headers2.toString(), 1, headers2.size());
 
-		Assert.assertEquals(
-			objectValuePairs.toString(), 3, objectValuePairs.size());
 		Assert.assertEquals(
 			new ObjectValuePair<String, String>("name2", "value1"),
 			objectValuePairs.get(2));
+
+		Assert.assertEquals(
+			objectValuePairs.toString(), 3, objectValuePairs.size());
 	}
 
 	@Test
@@ -1712,15 +1729,16 @@ public class MetaInfoCacheServletResponseTest {
 
 		Set<Header> intHeaders1 = headers.get("name1");
 
-		Assert.assertEquals(intHeaders1.toString(), 1, intHeaders1.size());
 		Assert.assertTrue(
 			intHeaders1.toString(), intHeaders1.contains(new Header(1)));
+		Assert.assertEquals(intHeaders1.toString(), 1, intHeaders1.size());
 
-		Assert.assertEquals(
-			objectValuePairs.toString(), 1, objectValuePairs.size());
 		Assert.assertEquals(
 			new ObjectValuePair<String, Integer>("name1", 1),
 			objectValuePairs.get(0));
+
+		Assert.assertEquals(
+			objectValuePairs.toString(), 1, objectValuePairs.size());
 
 		// Second set
 
@@ -1731,15 +1749,16 @@ public class MetaInfoCacheServletResponseTest {
 
 		intHeaders1 = headers.get("name1");
 
-		Assert.assertEquals(intHeaders1.toString(), 1, intHeaders1.size());
 		Assert.assertTrue(
 			intHeaders1.toString(), intHeaders1.contains(new Header(2)));
+		Assert.assertEquals(intHeaders1.toString(), 1, intHeaders1.size());
 
-		Assert.assertEquals(
-			objectValuePairs.toString(), 2, objectValuePairs.size());
 		Assert.assertEquals(
 			new ObjectValuePair<String, Integer>("name1", 2),
 			objectValuePairs.get(1));
+
+		Assert.assertEquals(
+			objectValuePairs.toString(), 2, objectValuePairs.size());
 
 		// Third set
 
@@ -1750,15 +1769,16 @@ public class MetaInfoCacheServletResponseTest {
 
 		Set<Header> intHeaders2 = headers.get("name2");
 
-		Assert.assertEquals(intHeaders2.toString(), 1, intHeaders2.size());
 		Assert.assertTrue(
 			intHeaders2.toString(), intHeaders2.contains(new Header(1)));
+		Assert.assertEquals(intHeaders2.toString(), 1, intHeaders2.size());
 
-		Assert.assertEquals(
-			objectValuePairs.toString(), 3, objectValuePairs.size());
 		Assert.assertEquals(
 			new ObjectValuePair<String, Integer>("name2", 1),
 			objectValuePairs.get(2));
+
+		Assert.assertEquals(
+			objectValuePairs.toString(), 3, objectValuePairs.size());
 	}
 
 	@Test

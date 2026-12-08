@@ -19,6 +19,8 @@ import java.net.URLConnection;
 import java.net.URLStreamHandler;
 import java.net.URLStreamHandlerFactory;
 
+import java.nio.charset.StandardCharsets;
+
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Properties;
@@ -138,15 +140,17 @@ public class ConfigurationImplTest {
 		Properties properties = configurationImpl.getProperties(
 			"namespace.", false);
 
-		Assert.assertEquals(2, properties.size());
 		Assert.assertEquals("value1", properties.get("namespace.key1"));
 		Assert.assertEquals("valuex", properties.get("namespace.key2"));
 
+		Assert.assertEquals(2, properties.size());
+
 		properties = configurationImpl.getProperties("namespace.", true);
 
-		Assert.assertEquals(2, properties.size());
 		Assert.assertEquals("value1", properties.get("key1"));
 		Assert.assertEquals("valuex", properties.get("key2"));
+
+		Assert.assertEquals(2, properties.size());
 	}
 
 	@NewEnv(type = NewEnv.Type.JVM)
@@ -325,15 +329,17 @@ public class ConfigurationImplTest {
 		Properties properties = configurationImpl.getProperties(
 			"namespace.", false);
 
-		Assert.assertEquals(2, properties.size());
 		Assert.assertEquals("value1", properties.get("namespace.key1"));
 		Assert.assertEquals("value2", properties.get("namespace.key2"));
 
+		Assert.assertEquals(2, properties.size());
+
 		properties = configurationImpl.getProperties("namespace.", true);
 
-		Assert.assertEquals(2, properties.size());
 		Assert.assertEquals("value1", properties.get("key1"));
 		Assert.assertEquals("value2", properties.get("key2"));
+
+		Assert.assertEquals(2, properties.size());
 
 		configurationImpl.clearCache();
 
@@ -344,15 +350,17 @@ public class ConfigurationImplTest {
 		try {
 			properties = configurationImpl.getProperties("namespace.", false);
 
-			Assert.assertEquals(2, properties.size());
 			Assert.assertEquals("value1", properties.get("namespace.key1"));
 			Assert.assertEquals("valuex", properties.get("namespace.key2"));
 
+			Assert.assertEquals(2, properties.size());
+
 			properties = configurationImpl.getProperties("namespace.", true);
 
-			Assert.assertEquals(2, properties.size());
 			Assert.assertEquals("value1", properties.get("key1"));
 			Assert.assertEquals("valuex", properties.get("key2"));
+
+			Assert.assertEquals(2, properties.size());
 
 			configurationImpl.clearCache();
 		}
@@ -461,7 +469,8 @@ public class ConfigurationImplTest {
 
 			URL url = new URL("test://" + String.valueOf(UUID.randomUUID()));
 
-			_testURLResources.put(url, content.getBytes(StringPool.UTF8));
+			_testURLResources.put(
+				url, content.getBytes(StandardCharsets.UTF_8));
 
 			_resources.put(name.concat(".properties"), url);
 		}

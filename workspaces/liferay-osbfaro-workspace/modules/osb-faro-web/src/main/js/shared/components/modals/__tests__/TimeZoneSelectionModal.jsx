@@ -2,10 +2,9 @@ import * as pedantic from 'test/pedantic';
 import mockStore from 'test/mock-store';
 import React from 'react';
 import TimeZoneSelectionModal from '../TimeZoneSelectionModal';
-import {cleanup, fireEvent, screen, waitFor} from '@testing-library/react';
+import {cleanup, fireEvent, screen} from '@testing-library/react';
 import {fromJS} from 'immutable';
 import {InMemoryCache} from '@apollo/client';
-import {MemoryRouter} from 'react-router-dom';
 import {MockedProvider} from '@apollo/client/testing';
 import {Provider} from 'react-redux';
 import {renderModal} from 'test/render-modal';
@@ -35,24 +34,22 @@ const DefaultComponent = ({
 			})
 		)}
 	>
-		<MemoryRouter>
-			<MockedProvider
-				cache={
-					new InMemoryCache({
-						addTypename: false
-					})
-				}
-				mocks={[]}
-			>
-				<TimeZoneSelectionModal
-					groupId={mockGroupId}
-					notificationId='123'
-					observer={observer}
-					onClose={jest.fn()}
-					{...props}
-				/>
-			</MockedProvider>
-		</MemoryRouter>
+		<MockedProvider
+			cache={
+				new InMemoryCache({
+					addTypename: false
+				})
+			}
+			mocks={[]}
+		>
+			<TimeZoneSelectionModal
+				groupId={mockGroupId}
+				notificationId='123'
+				observer={observer}
+				onClose={jest.fn()}
+				{...props}
+			/>
+		</MockedProvider>
 	</Provider>
 );
 
@@ -101,18 +98,14 @@ describe('TimeZoneSelectionModal', () => {
 			timeZone: {country: 'Brazil', timeZoneId: 'America/Recife'}
 		});
 
-		const {getByText} = screen;
+		const {findByText, getByText} = screen;
 
-		await waitFor(() =>
-			expect(getByText(/^chile$/i)).toBeInTheDocument()
-		);
+		expect(await findByText(/^chile$/i)).toBeInTheDocument();
 
 		fireEvent.change(document.querySelector('select'), {
 			target: {value: 'Chile'}
 		});
 
-		await waitFor(() =>
-			expect(getByText('12:10 PM')).toBeInTheDocument()
-		);
+		expect(await findByText('12:10 PM')).toBeInTheDocument();
 	});
 });

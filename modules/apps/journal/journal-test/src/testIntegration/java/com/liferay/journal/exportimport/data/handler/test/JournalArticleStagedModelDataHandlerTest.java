@@ -69,6 +69,7 @@ import com.liferay.portal.kernel.service.PortletLocalService;
 import com.liferay.portal.kernel.service.PortletPreferencesLocalService;
 import com.liferay.portal.kernel.service.ServiceContext;
 import com.liferay.portal.kernel.service.UserLocalServiceUtil;
+import com.liferay.portal.kernel.test.TestInfo;
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
@@ -570,6 +571,40 @@ public class JournalArticleStagedModelDataHandlerTest
 	}
 
 	@Test
+	@TestInfo("LPD-118779")
+	public void testExpiredArticleWithApprovedVersion() throws Exception {
+		JournalArticle article = JournalTestUtil.addArticle(
+			stagingGroup.getGroupId(),
+			JournalFolderConstants.DEFAULT_PARENT_FOLDER_ID);
+
+		_publishArticle(article);
+
+		JournalArticle latestArticle = JournalTestUtil.updateArticle(article);
+
+		_publishArticle(latestArticle);
+
+		latestArticle = JournalTestUtil.expireArticle(
+			stagingGroup.getGroupId(), latestArticle,
+			latestArticle.getVersion());
+
+		try {
+			ExportImportThreadLocal.setPortletStagingInProcess(true);
+
+			_publishArticle(latestArticle);
+		}
+		finally {
+			ExportImportThreadLocal.setPortletStagingInProcess(false);
+		}
+
+		JournalArticle liveArticle = _journalArticleLocalService.getArticle(
+			liveGroup.getGroupId(), article.getArticleId(),
+			article.getVersion());
+
+		Assert.assertEquals(
+			WorkflowConstants.STATUS_APPROVED, liveArticle.getStatus());
+	}
+
+	@Test
 	public void testExpiredArticleWithLastVersionDraftStatus()
 		throws Exception {
 
@@ -656,6 +691,56 @@ public class JournalArticleStagedModelDataHandlerTest
 			Assert.assertEquals(
 				WorkflowConstants.STATUS_EXPIRED,
 				importJournalArticle.getStatus());
+		}
+	}
+
+	@Test
+	@TestInfo("LPD-118779")
+	public void testExpiredArticleWithoutApprovedVersion() throws Exception {
+		JournalArticle article = JournalTestUtil.addArticle(
+			stagingGroup.getGroupId(),
+			JournalFolderConstants.DEFAULT_PARENT_FOLDER_ID);
+
+		_publishArticle(article);
+
+		JournalArticle updatedArticle = JournalTestUtil.updateArticle(article);
+
+		_publishArticle(updatedArticle);
+
+		JournalArticle scheduledLiveArticle =
+			_journalArticleLocalService.getArticle(
+				liveGroup.getGroupId(), article.getArticleId(),
+				updatedArticle.getVersion());
+
+		scheduledLiveArticle.setStatus(WorkflowConstants.STATUS_SCHEDULED);
+
+		_journalArticleLocalService.updateJournalArticle(scheduledLiveArticle);
+
+		JournalTestUtil.updateArticle(updatedArticle);
+
+		JournalTestUtil.expireArticle(stagingGroup.getGroupId(), article);
+
+		try {
+			ExportImportThreadLocal.setPortletStagingInProcess(true);
+
+			_publishArticle(
+				_journalArticleLocalService.getLatestArticle(
+					stagingGroup.getGroupId(), article.getArticleId()));
+		}
+		finally {
+			ExportImportThreadLocal.setPortletStagingInProcess(false);
+		}
+
+		List<JournalArticle> liveArticles =
+			_journalArticleLocalService.getArticles(
+				liveGroup.getGroupId(), article.getArticleId());
+
+		Assert.assertEquals(liveArticles.toString(), 3, liveArticles.size());
+
+		for (JournalArticle liveArticle : liveArticles) {
+			Assert.assertEquals(
+				String.valueOf(liveArticle.getVersion()),
+				WorkflowConstants.STATUS_EXPIRED, liveArticle.getStatus());
 		}
 	}
 
@@ -1117,10 +1202,6 @@ public class JournalArticleStagedModelDataHandlerTest
 		List<StagedModel> ddmStructureDependentStagedModels =
 			dependentStagedModelsMap.get(DDMStructure.class.getSimpleName());
 
-		Assert.assertEquals(
-			ddmStructureDependentStagedModels.toString(), 1,
-			ddmStructureDependentStagedModels.size());
-
 		DDMStructure ddmStructure =
 			(DDMStructure)ddmStructureDependentStagedModels.get(0);
 
@@ -1129,12 +1210,12 @@ public class JournalArticleStagedModelDataHandlerTest
 			_ddmStructureLocalService.fetchDDMStructureByUuidAndGroupId(
 				ddmStructure.getUuid(), group.getGroupId()));
 
+		Assert.assertEquals(
+			ddmStructureDependentStagedModels.toString(), 1,
+			ddmStructureDependentStagedModels.size());
+
 		List<StagedModel> ddmTemplateDependentStagedModels =
 			dependentStagedModelsMap.get(DDMTemplate.class.getSimpleName());
-
-		Assert.assertEquals(
-			ddmTemplateDependentStagedModels.toString(), 1,
-			ddmTemplateDependentStagedModels.size());
 
 		DDMTemplate ddmTemplate =
 			(DDMTemplate)ddmTemplateDependentStagedModels.get(0);
@@ -1144,18 +1225,22 @@ public class JournalArticleStagedModelDataHandlerTest
 			DDMTemplateLocalServiceUtil.fetchDDMTemplateByUuidAndGroupId(
 				ddmTemplate.getUuid(), group.getGroupId()));
 
+		Assert.assertEquals(
+			ddmTemplateDependentStagedModels.toString(), 1,
+			ddmTemplateDependentStagedModels.size());
+
 		List<StagedModel> folderDependentStagedModels =
 			dependentStagedModelsMap.get(JournalFolder.class.getSimpleName());
-
-		Assert.assertEquals(
-			folderDependentStagedModels.toString(), 1,
-			folderDependentStagedModels.size());
 
 		JournalFolder folder = (JournalFolder)folderDependentStagedModels.get(
 			0);
 
 		JournalFolderLocalServiceUtil.getJournalFolderByUuidAndGroupId(
 			folder.getUuid(), group.getGroupId());
+
+		Assert.assertEquals(
+			folderDependentStagedModels.toString(), 1,
+			folderDependentStagedModels.size());
 	}
 
 	@Override
@@ -1167,22 +1252,18 @@ public class JournalArticleStagedModelDataHandlerTest
 		List<StagedModel> ddmStructureDependentStagedModels =
 			dependentStagedModelsMap.get(DDMStructure.class.getSimpleName());
 
-		Assert.assertEquals(
-			ddmStructureDependentStagedModels.toString(), 1,
-			ddmStructureDependentStagedModels.size());
-
 		DDMStructure ddmStructure =
 			(DDMStructure)ddmStructureDependentStagedModels.get(0);
 
 		_ddmStructureLocalService.getDDMStructureByUuidAndGroupId(
 			ddmStructure.getUuid(), group.getGroupId());
 
+		Assert.assertEquals(
+			ddmStructureDependentStagedModels.toString(), 1,
+			ddmStructureDependentStagedModels.size());
+
 		List<StagedModel> ddmTemplateDependentStagedModels =
 			dependentStagedModelsMap.get(DDMTemplate.class.getSimpleName());
-
-		Assert.assertEquals(
-			ddmTemplateDependentStagedModels.toString(), 1,
-			ddmTemplateDependentStagedModels.size());
 
 		DDMTemplate ddmTemplate =
 			(DDMTemplate)ddmTemplateDependentStagedModels.get(0);
@@ -1190,18 +1271,22 @@ public class JournalArticleStagedModelDataHandlerTest
 		DDMTemplateLocalServiceUtil.getDDMTemplateByUuidAndGroupId(
 			ddmTemplate.getUuid(), group.getGroupId());
 
+		Assert.assertEquals(
+			ddmTemplateDependentStagedModels.toString(), 1,
+			ddmTemplateDependentStagedModels.size());
+
 		List<StagedModel> folderDependentStagedModels =
 			dependentStagedModelsMap.get(JournalFolder.class.getSimpleName());
-
-		Assert.assertEquals(
-			folderDependentStagedModels.toString(), 1,
-			folderDependentStagedModels.size());
 
 		JournalFolder folder = (JournalFolder)folderDependentStagedModels.get(
 			0);
 
 		JournalFolderLocalServiceUtil.getJournalFolderByUuidAndGroupId(
 			folder.getUuid(), group.getGroupId());
+
+		Assert.assertEquals(
+			folderDependentStagedModels.toString(), 1,
+			folderDependentStagedModels.size());
 	}
 
 	@Override
@@ -1262,6 +1347,27 @@ public class JournalArticleStagedModelDataHandlerTest
 			article.isSmallImage(), importedArticle.isSmallImage());
 		Assert.assertEquals(
 			article.getSmallImageURL(), importedArticle.getSmallImageURL());
+	}
+
+	private void _publishArticle(JournalArticle article) throws Exception {
+		initExport();
+
+		StagedModelDataHandlerUtil.exportStagedModel(
+			portletDataContext, article);
+
+		boolean portletImportInProcess =
+			ExportImportThreadLocal.isPortletImportInProcess();
+
+		try (SafeCloseable safeCloseable = initImportWithSafeCloseable()) {
+			ExportImportThreadLocal.setPortletImportInProcess(true);
+
+			StagedModelDataHandlerUtil.importStagedModel(
+				portletDataContext, readExportedStagedModel(article));
+		}
+		finally {
+			ExportImportThreadLocal.setPortletImportInProcess(
+				portletImportInProcess);
+		}
 	}
 
 	private void _validateDDMStructureId(

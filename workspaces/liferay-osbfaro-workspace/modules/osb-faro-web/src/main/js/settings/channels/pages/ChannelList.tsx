@@ -21,7 +21,7 @@ import {
 	useSelectionContext,
 	withSelectionProvider,
 } from 'shared/context/selection';
-import {addAlert} from 'shared/actions/alerts';
+import {addAlert} from 'shared/util/alerts';
 import {Alert} from 'shared/types';
 import {compose} from 'shared/hoc';
 import {connect, ConnectedProps} from 'react-redux';
@@ -30,16 +30,15 @@ import {formatDateToTimeZone, getCustomDateFormat} from 'shared/util/date';
 import {FormikHelpers} from 'formik';
 import {getPluralMessage, sub} from 'shared/util/lang';
 import {IPagination} from 'shared/types';
-import {Link} from 'react-router-dom';
 import {RootState} from 'shared/store';
-import {Routes, toRoute} from 'shared/util/router';
 import {Sizes} from 'shared/util/constants';
 import {updateDefaultChannelId} from 'shared/actions/preferences';
-import {useCurrentUser} from 'shared/hooks/useCurrentUser';
 import {useModal} from '@clayui/modal';
 import {useQueryPagination} from 'shared/hooks/useQueryPagination';
 import {useRequest} from 'shared/hooks/useRequest';
 import {useTimeZone} from 'shared/hooks/useTimeZone';
+import {usePageConfig} from 'shared/context/pageConfig';
+import {setUriQueryValues} from 'shared/util/url';
 
 type ChannelNameFn = (attrs: {
 	data: {id: string; name: string};
@@ -53,9 +52,9 @@ type FormValues = {
 const ChannelName: ChannelNameFn = ({data, hrefFormatter}) => (
 	<td className="table-cell-expand" key={data.id}>
 		<div className="table-title text-truncate">
-			<Link to={hrefFormatter(data)}>
+			<a href={hrefFormatter(data)}>
 				<TextTruncate title={data.name} />
-			</Link>
+			</a>
 		</div>
 	</td>
 );
@@ -69,25 +68,22 @@ const connector = connect(
 			'data',
 		]),
 	}),
-	{addAlert, updateDefaultChannelId}
+	{updateDefaultChannelId}
 );
 
 type PropsFromRedux = ConnectedProps<typeof connector>;
 
 interface IChannelListProps extends IPagination, PropsFromRedux {
 	groupId: string;
-	history: {
-		push: (href: string) => void;
-	};
 }
 
 const ChannelList: React.FC<IChannelListProps> = ({
-	addAlert,
 	defaultChannelId,
 	groupId,
-	history,
 	updateDefaultChannelId,
 }) => {
+	const {currentUser, ldpEnabled, propertyURL} = usePageConfig();
+
 	const {selectedItems, selectionDispatch} = useSelectionContext();
 
 	const {delta, orderIOMap, page, query} = useQueryPagination({
@@ -109,8 +105,6 @@ const ChannelList: React.FC<IChannelListProps> = ({
 			query,
 		},
 	});
-
-	const currentUser = useCurrentUser();
 
 	const {timeZoneId} = useTimeZone();
 
@@ -182,12 +176,7 @@ const ChannelList: React.FC<IChannelListProps> = ({
 
 				addChannelModal.onOpenChange(false);
 
-				history.push(
-					toRoute(Routes.SETTINGS_CHANNELS_VIEW, {
-						groupId,
-						id,
-					})
-				);
+				Liferay.Util.navigate(setUriQueryValues({id}, propertyURL));
 			})
 			.catch(({field, message}) => {
 				setSubmitting(false);
@@ -310,9 +299,13 @@ const ChannelList: React.FC<IChannelListProps> = ({
 				pageDescription={
 					<>
 						<div>
-							{Liferay.Language.get(
-								'analytics-cloud-allows-for-customized-user-access-settings-per-property-managed'
-							)}
+							{ldpEnabled
+								? Liferay.Language.get(
+										'liferay-data-platform-allows-for-customized-user-access-settings-per-property-managed'
+									)
+								: Liferay.Language.get(
+										'analytics-cloud-allows-for-customized-user-access-settings-per-property-managed'
+									)}
 						</div>
 						<div>
 							{Liferay.Language.get(
@@ -331,10 +324,7 @@ const ChannelList: React.FC<IChannelListProps> = ({
 								cellRenderer: ChannelName,
 								cellRendererProps: {
 									hrefFormatter: ({id}: {id: string}) =>
-										toRoute(Routes.SETTINGS_CHANNELS_VIEW, {
-											groupId,
-											id,
-										}),
+										setUriQueryValues({id}, propertyURL),
 								},
 								className: 'table-cell-expand',
 								label: Liferay.Language.get('property-name'),
@@ -423,7 +413,6 @@ const ChannelList: React.FC<IChannelListProps> = ({
 
 			{clearDataModal.open && (
 				<ClearPropertyDataModal
-					addAlert={addAlert}
 					name={clearMessage}
 					observer={clearDataModal.observer}
 					onClose={() => clearDataModal.onOpenChange(false)}
@@ -434,26 +423,22 @@ const ChannelList: React.FC<IChannelListProps> = ({
 								ids: clearIds,
 							})
 							.then(() => {
-								const clearedMessage: string = getPluralMessage(
-									Liferay.Language.get(
-										'x-property-has-been-cleared'
-									),
-									Liferay.Language.get(
-										'x-properties-have-been-cleared'
-									),
-									clearIds.length
-								) as string;
-
 								addAlert({
 									alertType: Alert.Types.Success,
-									message: sub(
-										clearedMessage,
-										[
-											<b key="clearedCount">
-												{clearIds.length}
-											</b>,
-										],
-										false
+									messageHTML: getPluralMessage(
+										Liferay.Util.escapeHTML(
+											Liferay.Language.get(
+												'x-property-has-been-cleared'
+											)
+										),
+										Liferay.Util.escapeHTML(
+											Liferay.Language.get(
+												'x-properties-have-been-cleared'
+											)
+										),
+										clearIds.length,
+										true,
+										[`<b>${clearIds.length}</b>`]
 									) as string,
 								});
 
@@ -471,7 +456,6 @@ const ChannelList: React.FC<IChannelListProps> = ({
 
 			{deleteChannelModal.open && (
 				<DeletePropertyModal
-					addAlert={addAlert}
 					name={deleteMessage}
 					observer={deleteChannelModal.observer}
 					onClose={() => deleteChannelModal.onOpenChange(false)}
@@ -482,26 +466,22 @@ const ChannelList: React.FC<IChannelListProps> = ({
 								ids: deleteIds,
 							})
 							.then(() => {
-								const deletedMessage: string = getPluralMessage(
-									Liferay.Language.get(
-										'x-property-has-been-deleted'
-									),
-									Liferay.Language.get(
-										'x-properties-have-been-deleted'
-									),
-									deleteIds.length
-								) as string;
-
 								addAlert({
 									alertType: Alert.Types.Success,
-									message: sub(
-										deletedMessage,
-										[
-											<b key="deleteCount">
-												{deleteIds.length}
-											</b>,
-										],
-										false
+									messageHTML: getPluralMessage(
+										Liferay.Util.escapeHTML(
+											Liferay.Language.get(
+												'x-property-has-been-deleted'
+											)
+										),
+										Liferay.Util.escapeHTML(
+											Liferay.Language.get(
+												'x-properties-have-been-deleted'
+											)
+										),
+										deleteIds.length,
+										true,
+										[`<b>${deleteIds.length}</b>`]
 									) as string,
 								});
 

@@ -19,7 +19,6 @@ import com.liferay.portal.kernel.scheduler.messaging.SchedulerResponse;
 import com.liferay.portal.kernel.service.ServiceContext;
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.rule.DataGuard;
-import com.liferay.portal.kernel.test.rule.SynchronousDestinationTestRule;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
@@ -93,7 +92,6 @@ public class TimerExecutorTest {
 		new AggregateTestRule(
 			new LiferayIntegrationTestRule(),
 			ScriptManagementConfigurationTestRule.INSTANCE,
-			SynchronousDestinationTestRule.INSTANCE,
 			SynchronousMailTestRule.INSTANCE);
 
 	@BeforeClass
@@ -217,10 +215,6 @@ public class TimerExecutorTest {
 				getKaleoTaskAssignmentInstances(
 					kaleoTaskInstanceToken.getKaleoTaskInstanceTokenId());
 
-		Assert.assertEquals(
-			kaleoTaskAssignmentInstances.toString(), 1,
-			kaleoTaskAssignmentInstances.size());
-
 		KaleoTaskAssignmentInstance kaleoTaskAssignmentInstance =
 			kaleoTaskAssignmentInstances.get(0);
 
@@ -230,6 +224,10 @@ public class TimerExecutorTest {
 		Assert.assertEquals(
 			TestPropsValues.getUserId(),
 			kaleoTaskAssignmentInstance.getAssigneeClassPK());
+
+		Assert.assertEquals(
+			kaleoTaskAssignmentInstances.toString(), 1,
+			kaleoTaskAssignmentInstances.size());
 	}
 
 	@Test

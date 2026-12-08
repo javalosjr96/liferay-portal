@@ -466,6 +466,31 @@ public abstract class BaseUpgradeLogAppenderTestCase {
 	}
 
 	@Test
+	public void testDescribe() throws Exception {
+		UpgradeProcessUtil.setDescribe(true);
+
+		try {
+			_appender.start();
+
+			_appender.stop();
+		}
+		finally {
+			UpgradeProcessUtil.setDescribe(false);
+		}
+
+		File file = new File(
+			new File(getFilePath(), "reports"), "upgrade_report.txt");
+
+		Assert.assertFalse(file.exists());
+
+		file = new File(
+			new File(getFilePath(), "reports"),
+			"upgrade_report_diagnostics.txt");
+
+		Assert.assertFalse(file.exists());
+	}
+
+	@Test
 	public void testFailedSQLStatements() throws Exception {
 		_appender.start();
 

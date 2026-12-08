@@ -21,17 +21,10 @@ portletDisplay.setURLBack(redirect);
 
 renderResponse.setTitle(assetListDisplayContext.getAssetListEntryTitle());
 
-boolean audienceVariationsEnabled = FeatureFlagManagerUtil.isEnabled(company.getCompanyId(), "LPD-109242") && !FeatureFlagManagerUtil.isEnabled(CompanyConstants.SYSTEM, "LPD-78863");
+boolean assetListEntryAudienceEntryRelsEnabled = FeatureFlagManagerUtil.isEnabled(company.getCompanyId(), "LPD-109242") && !FeatureFlagManagerUtil.isEnabled(CompanyConstants.SYSTEM, "LPD-78863");
 %>
 
-<c:if test='<%= !audienceVariationsEnabled && FeatureFlagManagerUtil.isEnabled(company.getCompanyId(), "LPD-109242") %>'>
-	<clay:stripe
-		displayType="info"
-		message="personalized-variations-use-segments-while-the-dxp-segments-feature-flag-is-enabled"
-	/>
-</c:if>
-
-<c:if test="<%= !audienceVariationsEnabled && !editAssetListDisplayContext.isSegmentationEnabled(company.getCompanyId()) %>">
+<c:if test="<%= !assetListEntryAudienceEntryRelsEnabled && !editAssetListDisplayContext.isSegmentationEnabled(company.getCompanyId()) %>">
 	<clay:stripe
 		defaultTitleDisabled="<%= true %>"
 		dismissible="<%= true %>"
@@ -73,10 +66,10 @@ boolean audienceVariationsEnabled = FeatureFlagManagerUtil.isEnabled(company.get
 				<span aria-hidden="true" class="loading-animation loading-animation-sm mt-4"></span>
 
 				<c:choose>
-					<c:when test="<%= audienceVariationsEnabled %>">
+					<c:when test="<%= assetListEntryAudienceEntryRelsEnabled %>">
 						<react:component
 							module="{AudienceVariationsNav} from asset-list-web"
-							props="<%= editAssetListDisplayContext.getAudienceVariationsData() %>"
+							props="<%= editAssetListDisplayContext.getAudienceVariationsNavProps() %>"
 						/>
 					</c:when>
 					<c:otherwise>

@@ -7,31 +7,67 @@ import ImageProcessor from '../../../../src/main/resources/META-INF/resources/pa
 import {openImageSelector} from '../../../../src/main/resources/META-INF/resources/page_editor/common/openImageSelector';
 
 jest.mock(
+	'../../../../src/main/resources/META-INF/resources/page_editor/app/config/index',
+	() => ({
+		config: {
+			defaultLanguageId: 'en_US',
+		},
+	})
+);
+
+jest.mock(
 	'../../../../src/main/resources/META-INF/resources/page_editor/common/openImageSelector',
 	() => ({
 		openImageSelector: jest.fn(),
 	})
 );
 
+const IMAGE = {
+	title: 'sample-image.jpg',
+	url: 'sample-image.jpg',
+};
+
+function selectImage(editableConfig, languageId) {
+	openImageSelector.mockImplementation((changeCallback) =>
+		changeCallback(IMAGE)
+	);
+
+	const changeCallback = jest.fn();
+
+	ImageProcessor.createEditor(
+		null,
+		changeCallback,
+		() => {},
+		{},
+		'',
+		editableConfig,
+		languageId
+	);
+
+	return changeCallback;
+}
+
 describe('ImageProcessor', () => {
 	describe('createEditor', () => {
-		it('calls changeCallback when an image is selected', () => {
-			openImageSelector.mockImplementation((changeCallback) =>
-				changeCallback({
-					title: 'sample-image.jpg',
-					url: 'sample-image.jpg',
-				})
-			);
+		it('clears the alt of only the current language when an image is selected', () => {
+			expect(
+				selectImage({alt: {de_DE: 'TestDE', en_US: 'TestEN'}}, 'de_DE')
+			).toHaveBeenCalledWith(IMAGE, {alt: {de_DE: '', en_US: 'TestEN'}});
+		});
 
-			const changeCallback = jest.fn();
-
-			ImageProcessor.createEditor(null, changeCallback, () => {}, {});
-			expect(changeCallback).toHaveBeenCalledWith(
+		it('adds an empty alt for the current language when an image is selected without a config', () => {
+			expect(selectImage(undefined, 'de_DE')).toHaveBeenCalledWith(
+				IMAGE,
 				{
-					title: 'sample-image.jpg',
-					url: 'sample-image.jpg',
-				},
-				{alt: ''}
+					alt: {de_DE: ''},
+				}
+			);
+		});
+
+		it('keeps a non-localized alt as the default language alt when an image is selected', () => {
+			expect(selectImage({alt: 'TestEN'}, 'de_DE')).toHaveBeenCalledWith(
+				IMAGE,
+				{alt: {de_DE: '', en_US: 'TestEN'}}
 			);
 		});
 

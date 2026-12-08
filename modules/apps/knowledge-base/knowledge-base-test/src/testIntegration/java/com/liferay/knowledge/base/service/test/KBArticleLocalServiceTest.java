@@ -62,6 +62,7 @@ import com.liferay.portal.kernel.util.Time;
 import com.liferay.portal.kernel.util.Validator;
 import com.liferay.portal.kernel.workflow.WorkflowConstants;
 import com.liferay.portal.test.log.LogCapture;
+import com.liferay.portal.test.log.LogEntry;
 import com.liferay.portal.test.log.LoggerTestUtil;
 import com.liferay.portal.test.rule.FeatureFlag;
 import com.liferay.portal.test.rule.Inject;
@@ -837,36 +838,6 @@ public class KBArticleLocalServiceTest {
 			originalKBArticleTreePath, kbArticle.buildTreePath());
 	}
 
-	@Test(expected = KBArticleStatusException.class)
-	public void testCheckKBArticlesFailsWhenPublishingAndParentKBArticleIsScheduled()
-		throws Exception {
-
-		Date displayDate = new Date(
-			System.currentTimeMillis() + (2 * Time.DAY));
-
-		KBArticle parentKBArticle = _addKBArticle(displayDate);
-
-		KBArticle childKBArticle = _kbArticleLocalService.addKBArticle(
-			null, _user.getUserId(), parentKBArticle.getClassNameId(),
-			parentKBArticle.getResourcePrimKey(), StringUtil.randomString(),
-			StringUtil.randomString(), StringUtil.randomString(),
-			StringUtil.randomString(), null, null, displayDate, null, null,
-			null, _serviceContext);
-
-		_kbArticleLocalService.checkKBArticles(_group.getCompanyId());
-
-		Assert.assertEquals(
-			WorkflowConstants.STATUS_SCHEDULED, parentKBArticle.getStatus());
-		Assert.assertEquals(
-			WorkflowConstants.STATUS_SCHEDULED, childKBArticle.getStatus());
-
-		childKBArticle.setDisplayDate(new Date());
-
-		_kbArticleLocalService.updateKBArticle(childKBArticle);
-
-		_kbArticleLocalService.checkKBArticles(_group.getCompanyId());
-	}
-
 	@Test
 	public void testCheckKBArticlesWhenChildKBArticleIsPublishedAfterParentKBArticleIsPublished()
 		throws Exception {
@@ -963,13 +934,25 @@ public class KBArticleLocalServiceTest {
 
 		childKBArticle = _kbArticleLocalService.updateKBArticle(childKBArticle);
 
-		try {
+		try (LogCapture logCapture = LoggerTestUtil.configureLog4JLogger(
+				"com.liferay.knowledge.base.service.impl." +
+					"KBArticleLocalServiceImpl",
+				LoggerTestUtil.WARN)) {
+
 			_kbArticleLocalService.checkKBArticles(_group.getCompanyId());
 
-			Assert.fail();
-		}
-		catch (Exception exception) {
-			Assert.assertTrue(exception instanceof KBArticleStatusException);
+			List<LogEntry> logEntries = logCapture.getLogEntries();
+
+			LogEntry logEntry = logEntries.get(0);
+
+			Assert.assertEquals(
+				"Unable to publish knowledge base article " +
+					childKBArticle.getKbArticleId(),
+				logEntry.getMessage());
+			Assert.assertTrue(
+				logEntry.getThrowable() instanceof KBArticleStatusException);
+
+			Assert.assertEquals(logEntries.toString(), 1, logEntries.size());
 		}
 
 		childKBArticle = _kbArticleLocalService.fetchKBArticle(
@@ -1166,10 +1149,6 @@ public class KBArticleLocalServiceTest {
 			UserNotificationEventTestUtil.getUserNotificationEvents(
 				user.getUserId());
 
-		Assert.assertEquals(
-			userNotificationEvents.toString(), 1,
-			userNotificationEvents.size());
-
 		UserNotificationEvent userNotificationEvent =
 			userNotificationEvents.get(0);
 
@@ -1187,6 +1166,10 @@ public class KBArticleLocalServiceTest {
 		Assert.assertEquals(
 			"A knowledge base article has expired.",
 			userNotificationFeedEntry.getTitle());
+
+		Assert.assertEquals(
+			userNotificationEvents.toString(), 1,
+			userNotificationEvents.size());
 	}
 
 	@FeatureFlag("LPD-11003")
@@ -1367,10 +1350,6 @@ public class KBArticleLocalServiceTest {
 				WorkflowConstants.STATUS_APPROVED,
 				KBArticlePriorityComparator.getInstance(true));
 
-		Assert.assertEquals(
-			kbArticleAndAllDescendantKBArticles.toString(), 5,
-			kbArticleAndAllDescendantKBArticles.size());
-
 		KBArticle currentChildKBArticle =
 			kbArticleAndAllDescendantKBArticles.get(0);
 		KBArticle currentGrandchildKBArticleA =
@@ -1397,6 +1376,10 @@ public class KBArticleLocalServiceTest {
 		Assert.assertEquals(
 			greatGrandchildKBArticleB.getResourcePrimKey(),
 			currentGreatGrandchildKBArticleB.getResourcePrimKey());
+
+		Assert.assertEquals(
+			kbArticleAndAllDescendantKBArticles.toString(), 5,
+			kbArticleAndAllDescendantKBArticles.size());
 	}
 
 	@Test
@@ -1451,10 +1434,6 @@ public class KBArticleLocalServiceTest {
 				WorkflowConstants.STATUS_APPROVED,
 				KBArticlePriorityComparator.getInstance(true));
 
-		Assert.assertEquals(
-			kbArticleAndAllDescendantKBArticles.toString(), 6,
-			kbArticleAndAllDescendantKBArticles.size());
-
 		KBArticle currentParentKBArticle =
 			kbArticleAndAllDescendantKBArticles.get(0);
 		KBArticle currentChildKBArticle =
@@ -1486,6 +1465,10 @@ public class KBArticleLocalServiceTest {
 		Assert.assertEquals(
 			greatGrandchildKBArticleB.getResourcePrimKey(),
 			currentGreatGrandchildKBArticleB.getResourcePrimKey());
+
+		Assert.assertEquals(
+			kbArticleAndAllDescendantKBArticles.toString(), 6,
+			kbArticleAndAllDescendantKBArticles.size());
 	}
 
 	@Test(expected = KBArticleParentException.class)

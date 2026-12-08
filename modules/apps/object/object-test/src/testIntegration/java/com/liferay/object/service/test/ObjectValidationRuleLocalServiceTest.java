@@ -61,6 +61,7 @@ import com.liferay.portal.security.script.management.test.rule.ScriptManagementC
 import com.liferay.portal.security.script.management.test.util.ScriptManagementConfigurationTestUtil;
 import com.liferay.portal.test.rule.Inject;
 import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
+import com.liferay.portal.test.rule.PermissionCheckerMethodTestRule;
 import com.liferay.portal.vulcan.util.LocalizedMapUtil;
 
 import java.io.Closeable;
@@ -96,6 +97,7 @@ public class ObjectValidationRuleLocalServiceTest {
 	public static final AggregateTestRule aggregateTestRule =
 		new AggregateTestRule(
 			new LiferayIntegrationTestRule(),
+			PermissionCheckerMethodTestRule.INSTANCE,
 			ScriptManagementConfigurationTestRule.INSTANCE);
 
 	@Before
@@ -1130,10 +1132,6 @@ public class ObjectValidationRuleLocalServiceTest {
 				objectValidationRuleEngineException.
 					getObjectValidationRuleResults();
 
-			Assert.assertEquals(
-				objectValidationRuleResults.toString(), 1,
-				objectValidationRuleResults.size());
-
 			ObjectValidationRuleResult objectValidationRuleResult =
 				objectValidationRuleResults.get(0);
 
@@ -1144,6 +1142,10 @@ public class ObjectValidationRuleLocalServiceTest {
 				externalReferenceCode,
 				objectValidationRuleResult.
 					getObjectEntryExternalReferenceCode());
+
+			Assert.assertEquals(
+				objectValidationRuleResults.toString(), 1,
+				objectValidationRuleResults.size());
 		}
 	}
 
@@ -1374,16 +1376,16 @@ public class ObjectValidationRuleLocalServiceTest {
 				objectValidationRuleEngineException.
 					getObjectValidationRuleResults();
 
-			Assert.assertEquals(
-				objectValidationRuleResults.toString(), 1,
-				objectValidationRuleResults.size());
-
 			ObjectValidationRuleResult objectValidationRuleResult =
 				objectValidationRuleResults.get(0);
 
 			Assert.assertEquals(
 				objectValidationRule.getErrorLabel(locale),
 				objectValidationRuleResult.getErrorMessage());
+
+			Assert.assertEquals(
+				objectValidationRuleResults.toString(), 1,
+				objectValidationRuleResults.size());
 		}
 	}
 

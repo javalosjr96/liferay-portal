@@ -4,7 +4,6 @@ import React from 'react';
 import {Provider} from 'react-redux';
 import {fireEvent, render, screen} from '@testing-library/react';
 import {fromJS} from 'immutable';
-import {MemoryRouter} from 'react-router-dom';
 import {MockedProvider} from '@apollo/client/testing';
 import {PLANS} from 'shared/util/subscriptions';
 
@@ -26,7 +25,7 @@ describe('HelpWidget', () => {
 			</Provider>
 		);
 
-		expect(getByText(/^report an issue$/i)).toBeTruthy();
+		expect(getByText(/^report an issue$/i)).toBeInTheDocument();
 	});
 
 	it('should open the report an issue modal on the basic plan', async () => {
@@ -40,11 +39,9 @@ describe('HelpWidget', () => {
 
 		render(
 			<Provider store={store}>
-				<MemoryRouter>
-					<MockedProvider>
-						<HelpWidget groupId='23' />
-					</MockedProvider>
-				</MemoryRouter>
+				<MockedProvider>
+					<HelpWidget groupId='23' />
+				</MockedProvider>
 			</Provider>
 		);
 

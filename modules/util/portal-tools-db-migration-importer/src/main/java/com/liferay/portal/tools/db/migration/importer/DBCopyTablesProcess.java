@@ -61,6 +61,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import javax.sql.DataSource;
 
@@ -120,6 +122,8 @@ public class DBCopyTablesProcess {
 		_addCustomColumnsAndTables();
 
 		_copyTables();
+
+		_addCustomIdentities();
 	}
 
 	private void _addCustomColumnsAndTables() throws Exception {
@@ -135,8 +139,59 @@ public class DBCopyTablesProcess {
 				String.CASE_INSENSITIVE_ORDER);
 			Map<String, List<String>> customColumnInfosMap = new TreeMap<>(
 				String.CASE_INSENSITIVE_ORDER);
+			Set<String> identityColumnKeys = new HashSet<>();
 			Set<String> longNameTableNames = new TreeSet<>(
 				String.CASE_INSENSITIVE_ORDER);
+
+			String databaseProductName =
+				databaseMetaData.getDatabaseProductName();
+
+			String databaseProductVersion =
+				databaseMetaData.getDatabaseProductVersion();
+
+			boolean mariaDB = databaseProductVersion.contains("MariaDB");
+
+			Set<String> valueDefaultColumnKeys = new TreeSet<>(
+				String.CASE_INSENSITIVE_ORDER);
+
+			if (!mariaDB && databaseProductName.equals("MySQL")) {
+				try (PreparedStatement preparedStatement =
+						sourceConnection.prepareStatement(
+							StringBundler.concat(
+								"select column_name, table_name from ",
+								"information_schema.columns where ",
+								"table_schema = database() and extra not like ",
+								"'%DEFAULT_GENERATED%'"));
+
+					ResultSet resultSet = preparedStatement.executeQuery()) {
+
+					while (resultSet.next()) {
+						valueDefaultColumnKeys.add(
+							resultSet.getString("table_name") + "." +
+								resultSet.getString("column_name"));
+					}
+				}
+			}
+			else if (databaseProductName.equals("Oracle")) {
+				try (PreparedStatement preparedStatement =
+						sourceConnection.prepareStatement(
+							"select table_name, column_name from " +
+								"all_tab_identity_cols where owner = ?")) {
+
+					preparedStatement.setString(
+						1, sourceConnection.getSchema());
+
+					try (ResultSet resultSet =
+							preparedStatement.executeQuery()) {
+
+						while (resultSet.next()) {
+							identityColumnKeys.add(
+								resultSet.getString("table_name") + "." +
+									resultSet.getString("column_name"));
+						}
+					}
+				}
+			}
 
 			try (ResultSet resultSet = databaseMetaData.getColumns(
 					sourceConnection.getCatalog(), sourceConnection.getSchema(),
@@ -163,8 +218,44 @@ public class DBCopyTablesProcess {
 
 						String columnType = _getPostgreSQLColumnType(resultSet);
 
+						boolean identity = false;
+
+						if (Objects.equals(
+								resultSet.getString("IS_AUTOINCREMENT"),
+								"YES") ||
+							identityColumnKeys.contains(
+								tableName + "." + columnName)) {
+
+							identity = true;
+
+							if (!Objects.equals(columnType, "integer")) {
+								columnType = "bigint";
+							}
+
+							List<String> identityColumnNames =
+								_identityColumnNamesMap.computeIfAbsent(
+									tableName,
+									newTableName -> new ArrayList<>());
+
+							identityColumnNames.add(columnName);
+						}
+
+						List<String> customColumnInfos =
+							customColumnInfosMap.computeIfAbsent(
+								tableName, newTableName -> new ArrayList<>());
+
+						customColumnInfos.add(
+							_getCustomColumnInfo(
+								columnName, columnType, resultSet));
+
 						String columnDefinition = _getColumnDefinition(
 							columnName, columnType);
+
+						if (!identity) {
+							columnDefinition += _getDefaultSQL(
+								columnType, customColumnInfos, mariaDB,
+								resultSet, valueDefaultColumnKeys);
+						}
 
 						if (resultSet.getInt("NULLABLE") ==
 								DatabaseMetaData.columnNoNulls) {
@@ -177,14 +268,6 @@ public class DBCopyTablesProcess {
 								tableName, newTableName -> new ArrayList<>());
 
 						columnDefinitions.add(columnDefinition);
-
-						List<String> customColumnInfos =
-							customColumnInfosMap.computeIfAbsent(
-								tableName, newTableName -> new ArrayList<>());
-
-						customColumnInfos.add(
-							_getCustomColumnInfo(
-								columnName, columnType, resultSet));
 
 						continue;
 					}
@@ -210,16 +293,19 @@ public class DBCopyTablesProcess {
 
 					String columnType = _getPostgreSQLColumnType(resultSet);
 
+					_customColumnInfos.add(
+						_getCustomColumnInfo(
+							columnName, columnType, resultSet));
+
 					statement.executeUpdate(
 						StringBundler.concat(
 							"alter table ",
 							_getQuotedName(StringUtil.toLowerCase(tableName)),
 							" add ",
-							_getColumnDefinition(columnName, columnType)));
-
-					_customColumnInfos.add(
-						_getCustomColumnInfo(
-							columnName, columnType, resultSet));
+							_getColumnDefinition(columnName, columnType),
+							_getDefaultSQL(
+								columnType, _customColumnInfos, mariaDB,
+								resultSet, valueDefaultColumnKeys)));
 				}
 			}
 
@@ -261,6 +347,65 @@ public class DBCopyTablesProcess {
 
 		_loadColumnNamesMap(
 			_targetColumnNamesMap, _targetColumnsType, _targetDataSource);
+	}
+
+	private void _addCustomIdentities() throws Exception {
+		try (Connection connection = _targetDataSource.getConnection();
+
+			Statement statement = connection.createStatement()) {
+
+			for (Map.Entry<String, List<String>> entry :
+					_identityColumnNamesMap.entrySet()) {
+
+				String tableName = entry.getKey();
+
+				if (!_customTableNames.contains(tableName)) {
+					continue;
+				}
+
+				String quotedTableName = _getQuotedName(
+					StringUtil.toLowerCase(tableName));
+
+				for (String columnName : entry.getValue()) {
+					String quotedColumnName = _getQuotedName(
+						StringUtil.toLowerCase(columnName));
+
+					try {
+						long start = 1;
+
+						try (ResultSet resultSet = statement.executeQuery(
+								StringBundler.concat(
+									"select max(", quotedColumnName, ") from ",
+									quotedTableName))) {
+
+							if (resultSet.next()) {
+								start = resultSet.getLong(1) + 1;
+							}
+						}
+
+						statement.executeUpdate(
+							StringBundler.concat(
+								"alter table ", quotedTableName,
+								" alter column ", quotedColumnName,
+								" add generated by default as identity (start ",
+								"with ", start, ")"));
+					}
+					catch (SQLException sqlException) {
+						System.out.println(
+							StringBundler.concat(
+								"Unable to add identity to column ", columnName,
+								" of table ", tableName, _partitionMessage,
+								": ", sqlException.getMessage()));
+
+						_customColumnInfos.add(
+							StringBundler.concat(
+								"custom column ", tableName, ".", columnName,
+								": identity was not migrated because ",
+								_getFirstLine(sqlException)));
+					}
+				}
+			}
+		}
 	}
 
 	private void _addCustomIndexes() throws Exception {
@@ -350,6 +495,13 @@ public class DBCopyTablesProcess {
 								" because index ",
 								matchingIndexMetadata.getIndexName(),
 								" already exists on the same columns"));
+
+						_customColumnInfos.add(
+							StringBundler.concat(
+								"custom index ", tableName, ".", indexName,
+								": was not migrated because nonunique index ",
+								matchingIndexMetadata.getIndexName(),
+								" already exists on the same columns"));
 					}
 
 					continue;
@@ -367,6 +519,12 @@ public class DBCopyTablesProcess {
 							"Unable to create index ", indexName, " on table ",
 							tableName, _partitionMessage,
 							" because one of its columns is an expression"));
+
+					_customColumnInfos.add(
+						StringBundler.concat(
+							"custom index ", tableName, ".", indexName,
+							": was not migrated because one of its columns is ",
+							"an expression"));
 
 					continue;
 				}
@@ -388,6 +546,11 @@ public class DBCopyTablesProcess {
 							"than ", _POSTGRESQL_NAME_MAX_LENGTH,
 							" bytes or a relation with the same name already ",
 							"exists"));
+
+					_customColumnInfos.add(
+						StringBundler.concat(
+							"custom index ", tableName, ".", indexName,
+							": was renamed to ", targetIndexName));
 				}
 
 				List<String> indexColumnSQLs = new ArrayList<>();
@@ -438,6 +601,12 @@ public class DBCopyTablesProcess {
 							tableName, _partitionMessage, ": ",
 							sqlException.getMessage()));
 
+					_customColumnInfos.add(
+						StringBundler.concat(
+							"custom index ", tableName, ".", indexName,
+							": was not migrated because ",
+							_getFirstLine(sqlException)));
+
 					continue;
 				}
 
@@ -449,6 +618,14 @@ public class DBCopyTablesProcess {
 							"index ", indexName, " on table ", tableName,
 							_partitionMessage, " as a ", uniqueSQL,
 							"btree index on (", indexColumnsSQL, ")"));
+
+					_customColumnInfos.add(
+						StringBundler.concat(
+							"custom index ", tableName, ".", indexName, ": ",
+							(indexType == null) ? "" :
+								"source " + indexType + ", ",
+							"was created as ", uniqueSQL, "btree on (",
+							indexColumnsSQL, ")"));
 				}
 
 				targetIndexMetadatas.add(indexMetadata);
@@ -503,6 +680,12 @@ public class DBCopyTablesProcess {
 							"Unable to add primary key to table ",
 							customTableName, _partitionMessage, ": ",
 							sqlException.getMessage()));
+
+					_customColumnInfos.add(
+						StringBundler.concat(
+							"custom table ", customTableName,
+							": primary key was not migrated because ",
+							_getFirstLine(sqlException)));
 				}
 			}
 		}
@@ -528,8 +711,15 @@ public class DBCopyTablesProcess {
 			columnName -> !sourceColumnNamesSet.contains(columnName));
 
 		String selectSQL = StringBundler.concat(
-			"select ", StringUtil.merge(sourceColumnNames), " from ",
-			sourceTableName);
+			"select ",
+			StringUtil.merge(
+				ListUtil.toList(
+					sourceColumnNames,
+					sourceColumnName -> _getQuotedName(
+						sourceColumnName, _sourceIdentifierQuoteString)),
+				", "),
+			" from ",
+			_getQuotedName(sourceTableName, _sourceIdentifierQuoteString));
 		String insertSQL = StringBundler.concat(
 			"insert into ", _getQuotedName(targetTableName), " (",
 			StringUtil.merge(
@@ -562,13 +752,24 @@ public class DBCopyTablesProcess {
 					for (int i = 0; i < sourceColumnNames.size(); i++) {
 						String columnName = sourceColumnNames.get(i);
 
-						_getAndSetColumn(
-							columnName, i + 1, preparedStatement2, resultSet,
-							_sourceColumnsType.get(
-								sourceTableName + "." + columnName),
-							_targetColumnsType.get(
-								targetTableName + "." +
-									targetColumnNames.get(i)));
+						try {
+							_getAndSetColumn(
+								columnName, i + 1, preparedStatement2,
+								resultSet,
+								_sourceColumnsType.get(
+									sourceTableName + "." + columnName),
+								_targetColumnsType.get(
+									targetTableName + "." +
+										targetColumnNames.get(i)));
+						}
+						catch (Exception exception) {
+							throw new PortalException(
+								StringBundler.concat(
+									"Unable to copy column ", columnName,
+									" of table ", sourceTableName,
+									_partitionMessage),
+								exception);
+						}
 					}
 
 					preparedStatement2.addBatch();
@@ -929,6 +1130,53 @@ public class DBCopyTablesProcess {
 			", created as ", columnType);
 	}
 
+	private String _getDefaultSQL(
+			String columnType, List<String> customColumnInfos, boolean mariaDB,
+			ResultSet resultSet, Set<String> valueDefaultColumnKeys)
+		throws SQLException {
+
+		String columnDefault = resultSet.getString("COLUMN_DEF");
+
+		if (columnDefault == null) {
+			return StringPool.BLANK;
+		}
+
+		String columnName = resultSet.getString("COLUMN_NAME");
+		String tableName = resultSet.getString("TABLE_NAME");
+
+		String defaultSQL = _getPostgreSQLDefaultSQL(
+			columnDefault, columnType, mariaDB,
+			valueDefaultColumnKeys.contains(tableName + "." + columnName));
+
+		if (defaultSQL != null) {
+			return " default " + defaultSQL;
+		}
+
+		customColumnInfos.add(
+			StringBundler.concat(
+				"custom column ", tableName, ".", columnName, ": default ",
+				StringUtil.trim(columnDefault),
+				" was not migrated because it has no PostgreSQL equivalent"));
+
+		return StringPool.BLANK;
+	}
+
+	private String _getFirstLine(SQLException sqlException) {
+		String message = sqlException.getMessage();
+
+		if (message == null) {
+			return String.valueOf(sqlException);
+		}
+
+		int index = message.indexOf(CharPool.NEW_LINE);
+
+		if (index == -1) {
+			return message;
+		}
+
+		return message.substring(0, index);
+	}
+
 	private List<IndexMetadata> _getIndexMetadatas(Connection connection)
 		throws SQLException {
 
@@ -951,8 +1199,9 @@ public class DBCopyTablesProcess {
 				"syscat.indexes inner join syscat.indexcoluse on ",
 				"syscat.indexcoluse.indschema = syscat.indexes.indschema and ",
 				"syscat.indexcoluse.indname = syscat.indexes.indname where ",
-				"syscat.indexes.tabschema = ? and syscat.indexcoluse.colorder ",
-				"<> 'I'");
+				"syscat.indexes.tabschema = ? and syscat.indexes.indextype ",
+				"not in ('XPTH', 'XRGN', 'XVIP') and ",
+				"syscat.indexcoluse.colorder <> 'I'");
 		}
 		else if (databaseProductName.equals("MariaDB") ||
 				 databaseProductName.equals("MySQL")) {
@@ -1077,10 +1326,12 @@ public class DBCopyTablesProcess {
 			databaseProductName.equals("MySQL")) {
 
 			schemaName = connection.getCatalog();
-			sql =
-				"select distinct table_name, index_name, index_type from " +
-					"information_schema.statistics where table_schema = ? " +
-						"and index_type not in ('BTREE', 'HASH')";
+			sql = StringBundler.concat(
+				"select distinct table_name, index_name, case when index_type ",
+				"in ('BTREE', 'HASH') then 'prefix' else index_type end from ",
+				"information_schema.statistics where table_schema = ? and ",
+				"(index_type not in ('BTREE', 'HASH') or (non_unique = 0 and ",
+				"sub_part is not null))");
 		}
 		else if (databaseProductName.equals("Microsoft SQL Server")) {
 			schemaName = connection.getSchema();
@@ -1210,15 +1461,146 @@ public class DBCopyTablesProcess {
 		throws SQLException {
 
 		return _getPostgreSQLColumnType(
-			resultSet.getInt("COLUMN_SIZE"), resultSet.getInt("DATA_TYPE"),
+			resultSet.getInt("COLUMN_SIZE"),
+			_sourceColumnsType.get(
+				resultSet.getString("TABLE_NAME") + "." +
+					resultSet.getString("COLUMN_NAME")),
 			resultSet.getInt("DECIMAL_DIGITS"));
 	}
 
+	private String _getPostgreSQLDefaultSQL(
+		String columnDefault, String columnType, boolean mariaDB,
+		boolean value) {
+
+		if (columnType == null) {
+			columnType = "text";
+		}
+
+		String functionName = null;
+		String sql = columnDefault;
+
+		if (!value) {
+			sql = StringUtil.trim(sql);
+
+			while (sql.startsWith(StringPool.OPEN_PARENTHESIS) &&
+				   sql.endsWith(StringPool.CLOSE_PARENTHESIS)) {
+
+				sql = StringUtil.trim(sql.substring(1, sql.length() - 1));
+			}
+
+			if (StringUtil.equalsIgnoreCase(sql, "null")) {
+				return "null";
+			}
+
+			Matcher matcher = _stringLiteralPattern.matcher(sql);
+
+			if (matcher.matches()) {
+				sql = StringUtil.replace(
+					matcher.group(1), StringPool.DOUBLE_APOSTROPHE,
+					StringPool.APOSTROPHE);
+				value = true;
+
+				if (mariaDB && sql.contains(StringPool.BACK_SLASH)) {
+					return null;
+				}
+			}
+			else {
+				matcher = _functionPattern.matcher(StringUtil.toLowerCase(sql));
+
+				if (matcher.matches()) {
+					functionName = matcher.group(1);
+				}
+			}
+		}
+
+		if (columnType.equals("text") || columnType.startsWith("varchar")) {
+			if (value) {
+				return StringBundler.concat(
+					StringPool.APOSTROPHE,
+					StringUtil.replace(
+						sql, CharPool.APOSTROPHE, StringPool.DOUBLE_APOSTROPHE),
+					StringPool.APOSTROPHE);
+			}
+
+			int columnSize = GetterUtil.getInteger(
+				StringUtil.extractDigits(columnType), Integer.MAX_VALUE);
+
+			if ((Objects.equals(functionName, "newid") ||
+				 Objects.equals(functionName, "uuid")) &&
+				(columnSize >= 36)) {
+
+				return "gen_random_uuid()";
+			}
+
+			return null;
+		}
+
+		if (columnType.equals("bool")) {
+			String lowerCaseSQL = StringUtil.toLowerCase(sql);
+
+			if (lowerCaseSQL.equals("0") || lowerCaseSQL.equals("b'0'") ||
+				lowerCaseSQL.equals("false")) {
+
+				return "false";
+			}
+
+			if (lowerCaseSQL.equals("1") || lowerCaseSQL.equals("b'1'") ||
+				lowerCaseSQL.equals("true")) {
+
+				return "true";
+			}
+
+			return null;
+		}
+
+		if (columnType.equals("bigint") ||
+			columnType.equals("double precision") ||
+			columnType.equals("integer") || columnType.startsWith("decimal") ||
+			columnType.startsWith("numeric")) {
+
+			Matcher numberMatcher = _numberPattern.matcher(sql);
+
+			if (numberMatcher.matches()) {
+				return sql;
+			}
+
+			return null;
+		}
+
+		if (columnType.startsWith("timestamp")) {
+			if (Objects.equals(functionName, "curdate") ||
+				Objects.equals(functionName, "current date")) {
+
+				return "current_date";
+			}
+
+			if (Objects.equals(functionName, "current timestamp") ||
+				Objects.equals(functionName, "current_timestamp") ||
+				Objects.equals(functionName, "getdate") ||
+				Objects.equals(functionName, "localtimestamp") ||
+				Objects.equals(functionName, "now") ||
+				Objects.equals(functionName, "sysdate") ||
+				Objects.equals(functionName, "sysdatetime") ||
+				Objects.equals(functionName, "systimestamp")) {
+
+				return "current_timestamp";
+			}
+		}
+
+		return null;
+	}
+
 	private String _getQuotedName(String name) {
+		return _getQuotedName(name, StringPool.QUOTE);
+	}
+
+	private String _getQuotedName(String name, String identifierQuoteString) {
 		return StringBundler.concat(
-			StringPool.QUOTE,
-			StringUtil.replace(name, CharPool.QUOTE, StringPool.DOUBLE_QUOTE),
-			StringPool.QUOTE);
+			identifierQuoteString,
+			StringUtil.replace(
+				name, identifierQuoteString,
+				identifierQuoteString + identifierQuoteString),
+			identifierQuoteString);
 	}
 
 	private String _getSanitizedString(String value) {
@@ -1303,6 +1685,9 @@ public class DBCopyTablesProcess {
 		try (Connection connection = _sourceDataSource.getConnection()) {
 			DatabaseMetaData databaseMetaData = connection.getMetaData();
 
+			_sourceIdentifierQuoteString =
+				databaseMetaData.getIdentifierQuoteString();
+
 			String databaseProductName =
 				databaseMetaData.getDatabaseProductName();
 
@@ -1317,6 +1702,57 @@ public class DBCopyTablesProcess {
 					"EXPLAIN_INSTANCE", "EXPLAIN_OBJECT", "EXPLAIN_OPERATOR",
 					"EXPLAIN_PREDICATE", "EXPLAIN_STATEMENT", "EXPLAIN_STREAM",
 					"OBJECT_METRICS");
+
+				try (PreparedStatement preparedStatement =
+						connection.prepareStatement(
+							StringBundler.concat(
+								"select colname, tabname from syscat.columns ",
+								"where tabschema = ? and typename in ",
+								"('BINARY', 'VARBINARY')"))) {
+
+					preparedStatement.setString(1, connection.getSchema());
+
+					try (ResultSet resultSet =
+							preparedStatement.executeQuery()) {
+
+						while (resultSet.next()) {
+							_sourceColumnsType.put(
+								resultSet.getString("tabname") + "." +
+									resultSet.getString("colname"),
+								Types.VARBINARY);
+						}
+					}
+				}
+			}
+			else if (databaseProductName.equals("MariaDB") ||
+					 databaseProductName.equals("MySQL")) {
+
+				try (PreparedStatement preparedStatement =
+						connection.prepareStatement(
+							StringBundler.concat(
+								"select column_name, data_type, table_name ",
+								"from information_schema.columns where ",
+								"table_schema = database() and ((data_type = ",
+								"'bit' and numeric_precision > 1) or ",
+								"column_type like 'tinyint(1)%')"));
+
+					ResultSet resultSet = preparedStatement.executeQuery()) {
+
+					while (resultSet.next()) {
+						int dataType = Types.TINYINT;
+
+						if (StringUtil.equals(
+								resultSet.getString("data_type"), "bit")) {
+
+							dataType = Types.VARBINARY;
+						}
+
+						_sourceColumnsType.put(
+							resultSet.getString("table_name") + "." +
+								resultSet.getString("column_name"),
+							dataType);
+					}
+				}
 			}
 			else if (databaseProductName.equals("Microsoft SQL Server")) {
 				sql = "select name from sys.tables where is_ms_shipped = 1";
@@ -1462,14 +1898,24 @@ public class DBCopyTablesProcess {
 
 	private static final int _SQL_TYPE_SQL_SERVER_DATETIMEOFFSET = -155;
 
+	private static final Pattern _functionPattern = Pattern.compile(
+		"(\\w+(?: \\w+)?)(?:\\(\\d*\\))?");
+	private static final Pattern _numberPattern = Pattern.compile(
+		"[+-]?(\\d+\\.?\\d*|\\.\\d+)(e[+-]?\\d+)?", Pattern.CASE_INSENSITIVE);
+	private static final Pattern _stringLiteralPattern = Pattern.compile(
+		"[Nn]?'((?:[^']|'')*)'", Pattern.DOTALL);
+
 	private final List<String> _customColumnInfos = new ArrayList<>();
 	private final Set<String> _customTableNames = new TreeSet<>(
 		String.CASE_INSENSITIVE_ORDER);
+	private final Map<String, List<String>> _identityColumnNamesMap =
+		new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
 	private final String _partitionMessage;
 	private final Map<String, List<String>> _sourceColumnNamesMap =
 		new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
 	private final Map<String, Integer> _sourceColumnsType = new HashMap<>();
 	private final DataSource _sourceDataSource;
+	private String _sourceIdentifierQuoteString;
 	private final Map<String, List<String>> _targetColumnNamesMap =
 		new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
 	private final Map<String, Integer> _targetColumnsType = new HashMap<>();

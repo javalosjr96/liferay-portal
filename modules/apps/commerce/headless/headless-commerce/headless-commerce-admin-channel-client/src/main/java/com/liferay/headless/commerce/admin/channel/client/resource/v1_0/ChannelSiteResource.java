@@ -145,6 +145,12 @@ public interface ChannelSiteResource {
 			return this;
 		}
 
+		public Builder timeout(int timeout) {
+			_timeout = timeout;
+
+			return this;
+		}
+
 		private Builder() {
 		}
 
@@ -157,6 +163,7 @@ public interface ChannelSiteResource {
 		private Map<String, String> _parameters = new LinkedHashMap<>();
 		private int _port = 8080;
 		private String _scheme = "http";
+		private int _timeout;
 
 	}
 
@@ -247,13 +254,15 @@ public interface ChannelSiteResource {
 				httpInvoker.header(entry.getKey(), entry.getValue());
 			}
 
+			httpInvoker.httpMethod(HttpInvoker.HttpMethod.GET);
+
 			for (Map.Entry<String, String> entry :
 					_builder._parameters.entrySet()) {
 
 				httpInvoker.parameter(entry.getKey(), entry.getValue());
 			}
 
-			httpInvoker.httpMethod(HttpInvoker.HttpMethod.GET);
+			httpInvoker.timeout(_builder._timeout);
 
 			if (search != null) {
 				httpInvoker.parameter("search", String.valueOf(search));
@@ -369,13 +378,15 @@ public interface ChannelSiteResource {
 				httpInvoker.header(entry.getKey(), entry.getValue());
 			}
 
+			httpInvoker.httpMethod(HttpInvoker.HttpMethod.GET);
+
 			for (Map.Entry<String, String> entry :
 					_builder._parameters.entrySet()) {
 
 				httpInvoker.parameter(entry.getKey(), entry.getValue());
 			}
 
-			httpInvoker.httpMethod(HttpInvoker.HttpMethod.GET);
+			httpInvoker.timeout(_builder._timeout);
 
 			if (search != null) {
 				httpInvoker.parameter("search", String.valueOf(search));
@@ -415,4 +426,4 @@ public interface ChannelSiteResource {
 	}
 
 }
-// LIFERAY-REST-BUILDER-HASH:-645027105
+// LIFERAY-REST-BUILDER-HASH:178125336

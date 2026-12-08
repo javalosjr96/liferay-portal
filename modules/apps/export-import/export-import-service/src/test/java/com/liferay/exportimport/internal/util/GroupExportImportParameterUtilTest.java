@@ -58,10 +58,23 @@ public class GroupExportImportParameterUtilTest {
 	}
 
 	@Test
+	public void testGetGroupExportParameterMapForcesPermissionsEnabled() {
+		Assert.assertTrue(
+			MapUtil.getBoolean(
+				GroupExportImportParameterUtil.getGroupExportParameterMap(
+					RandomTestUtil.randomString(),
+					HashMapBuilder.put(
+						PortletDataHandlerKeys.PERMISSIONS,
+						new String[] {Boolean.FALSE.toString()}
+					).build()),
+				PortletDataHandlerKeys.PERMISSIONS));
+	}
+
+	@Test
 	public void testGetGroupExportParameterMapRemovesGroupExternalReferenceCodes() {
 		String externalReferenceCode = RandomTestUtil.randomString();
 
-		Map<String, String[]> groupParameterMap =
+		Map<String, String[]> groupExportParameterMap =
 			GroupExportImportParameterUtil.getGroupExportParameterMap(
 				externalReferenceCode,
 				HashMapBuilder.put(
@@ -74,18 +87,20 @@ public class GroupExportImportParameterUtilTest {
 		Assert.assertArrayEquals(
 			new String[0],
 			GroupExportImportParameterUtil.
-				getSelectedGroupExternalReferenceCodes(groupParameterMap));
+				getSelectedGroupExternalReferenceCodes(
+					groupExportParameterMap));
 		Assert.assertEquals(
 			externalReferenceCode,
 			GroupExportImportParameterUtil.getCurrentGroupExternalReferenceCode(
-				groupParameterMap));
+				groupExportParameterMap));
 		Assert.assertTrue(
-			GroupExportImportParameterUtil.isGroupScoped(groupParameterMap));
+			GroupExportImportParameterUtil.isGroupScoped(
+				groupExportParameterMap));
 	}
 
 	@Test
 	public void testGetGroupExportParameterMapWithCommentsAndRatings() {
-		Map<String, String[]> groupParameterMap =
+		Map<String, String[]> groupExportParameterMap =
 			GroupExportImportParameterUtil.getGroupExportParameterMap(
 				RandomTestUtil.randomString(),
 				HashMapBuilder.put(
@@ -98,15 +113,15 @@ public class GroupExportImportParameterUtilTest {
 
 		Assert.assertTrue(
 			MapUtil.getBoolean(
-				groupParameterMap, PortletDataHandlerKeys.COMMENTS));
+				groupExportParameterMap, PortletDataHandlerKeys.COMMENTS));
 		Assert.assertTrue(
 			MapUtil.getBoolean(
-				groupParameterMap, PortletDataHandlerKeys.RATINGS));
+				groupExportParameterMap, PortletDataHandlerKeys.RATINGS));
 	}
 
 	@Test
-	public void testGetGroupExportParameterMapWithDeletionsAndPermissionsEnabled() {
-		Map<String, String[]> groupParameterMap =
+	public void testGetGroupExportParameterMapWithDeletionsEnabled() {
+		Map<String, String[]> groupExportParameterMap =
 			GroupExportImportParameterUtil.getGroupExportParameterMap(
 				RandomTestUtil.randomString(),
 				HashMapBuilder.put(
@@ -118,30 +133,24 @@ public class GroupExportImportParameterUtilTest {
 				).put(
 					PortletDataHandlerKeys.LAYOUT_SET_PROTOTYPE_SETTINGS,
 					new String[] {Boolean.TRUE.toString()}
-				).put(
-					PortletDataHandlerKeys.PERMISSIONS,
-					new String[] {Boolean.TRUE.toString()}
 				).build());
 
 		Assert.assertFalse(
 			MapUtil.getBoolean(
-				groupParameterMap, PortletDataHandlerKeys.DELETIONS));
+				groupExportParameterMap, PortletDataHandlerKeys.DELETIONS));
 		Assert.assertFalse(
 			MapUtil.getBoolean(
-				groupParameterMap,
+				groupExportParameterMap,
 				PortletDataHandlerKeys.LAYOUT_SET_PRIVATE_LAYOUT));
 		Assert.assertFalse(
 			MapUtil.getBoolean(
-				groupParameterMap,
+				groupExportParameterMap,
 				PortletDataHandlerKeys.LAYOUT_SET_PROTOTYPE_SETTINGS));
-		Assert.assertFalse(
-			MapUtil.getBoolean(
-				groupParameterMap, PortletDataHandlerKeys.PERMISSIONS));
 	}
 
 	@Test
 	public void testGetGroupExportParameterMapWithDisabledPortletData() {
-		Map<String, String[]> groupParameterMap =
+		Map<String, String[]> groupExportParameterMap =
 			GroupExportImportParameterUtil.getGroupExportParameterMap(
 				RandomTestUtil.randomString(),
 				HashMapBuilder.put(
@@ -157,22 +166,37 @@ public class GroupExportImportParameterUtilTest {
 
 		Assert.assertTrue(
 			MapUtil.getBoolean(
-				groupParameterMap, PortletDataHandlerKeys.PORTLET_DATA));
+				groupExportParameterMap,
+				PortletDataHandlerKeys.LAYOUT_SET_SETTINGS));
 		Assert.assertTrue(
 			MapUtil.getBoolean(
-				groupParameterMap, PortletDataHandlerKeys.PORTLET_DATA_ALL));
+				groupExportParameterMap, PortletDataHandlerKeys.PORTLET_DATA));
 		Assert.assertTrue(
 			MapUtil.getBoolean(
-				groupParameterMap,
+				groupExportParameterMap,
+				PortletDataHandlerKeys.PORTLET_DATA_ALL));
+		Assert.assertTrue(
+			MapUtil.getBoolean(
+				groupExportParameterMap,
 				PortletDataHandlerKeys.PORTLET_DATA_CONTROL_DEFAULT));
+	}
+
+	@Test
+	public void testGetGroupImportParameterMapForcesPermissionsEnabled() {
 		Assert.assertTrue(
 			MapUtil.getBoolean(
-				groupParameterMap, PortletDataHandlerKeys.LAYOUT_SET_SETTINGS));
+				GroupExportImportParameterUtil.getGroupImportParameterMap(
+					RandomTestUtil.randomString(),
+					HashMapBuilder.put(
+						PortletDataHandlerKeys.PERMISSIONS,
+						new String[] {Boolean.FALSE.toString()}
+					).build()),
+				PortletDataHandlerKeys.PERMISSIONS));
 	}
 
 	@Test
 	public void testGetGroupImportParameterMapWithCopyAsNewDataStrategy() {
-		Map<String, String[]> groupParameterMap =
+		Map<String, String[]> groupImportParameterMap =
 			GroupExportImportParameterUtil.getGroupImportParameterMap(
 				RandomTestUtil.randomString(),
 				HashMapBuilder.put(
@@ -190,16 +214,17 @@ public class GroupExportImportParameterUtilTest {
 		Assert.assertEquals(
 			PortletDataHandlerKeys.DATA_STRATEGY_MIRROR,
 			MapUtil.getString(
-				groupParameterMap, PortletDataHandlerKeys.DATA_STRATEGY));
+				groupImportParameterMap, PortletDataHandlerKeys.DATA_STRATEGY));
 		Assert.assertEquals(
 			PortletDataHandlerKeys.LAYOUTS_IMPORT_MODE_MERGE_BY_LAYOUT_UUID,
 			MapUtil.getString(
-				groupParameterMap, PortletDataHandlerKeys.LAYOUTS_IMPORT_MODE));
+				groupImportParameterMap,
+				PortletDataHandlerKeys.LAYOUTS_IMPORT_MODE));
 	}
 
 	@Test
 	public void testGetGroupImportParameterMapWithDeleteFlagsEnabled() {
-		Map<String, String[]> groupParameterMap =
+		Map<String, String[]> groupImportParameterMap =
 			GroupExportImportParameterUtil.getGroupImportParameterMap(
 				RandomTestUtil.randomString(),
 				HashMapBuilder.put(
@@ -212,11 +237,12 @@ public class GroupExportImportParameterUtilTest {
 
 		Assert.assertFalse(
 			MapUtil.getBoolean(
-				groupParameterMap,
+				groupImportParameterMap,
 				PortletDataHandlerKeys.DELETE_MISSING_LAYOUTS));
 		Assert.assertFalse(
 			MapUtil.getBoolean(
-				groupParameterMap, PortletDataHandlerKeys.DELETE_PORTLET_DATA));
+				groupImportParameterMap,
+				PortletDataHandlerKeys.DELETE_PORTLET_DATA));
 	}
 
 	@Test

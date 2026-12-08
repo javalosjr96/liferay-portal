@@ -2,17 +2,14 @@ import * as API from 'shared/api';
 import ConfirmationModal from 'shared/components/ConfirmationModal';
 import ManageLifecycleNotificationsModal from 'shared/components/modals/ManageLifecycleNotificationsModal';
 import React from 'react';
-import {addAlert} from 'shared/actions/alerts';
+import {addAlert} from 'shared/util/alerts';
 import {Alert} from 'shared/types';
 import {getLifecycleSaveErrorMessage} from 'lifecycle/utils/lifecycleErrors';
 import {ILifecycle} from 'shared/api/lifecycle';
-import {Routes, toRoute} from 'shared/util/router';
 import {sub} from 'shared/util/lang';
-import {useCurrentUser} from 'shared/hooks/useCurrentUser';
-import {useDispatch} from 'react-redux';
-import {useHistoryAdapter} from 'shared/hooks/useHistoryAdapter';
 import {useModal} from '@clayui/modal';
-import {useParams} from 'react-router-dom';
+import {usePageConfig} from 'shared/context/pageConfig';
+import {setUriQueryValues} from 'shared/util/url';
 
 interface ILifecycleAction {
 	className?: string;
@@ -42,17 +39,18 @@ export const useLifecycleActions = ({
 	onShowDetails,
 	onView,
 }: IUseLifecycleActionsOptions): IUseLifecycleActionsResult => {
-	const currentUser = useCurrentUser();
+	const {
+		currentUser,
+		editLifecycleURL,
+		groupId,
+		lifecycleURL,
+		lifecyclesURL,
+		params: {lifecycleId: openLifecycleId},
+	} = usePageConfig();
 
 	const deleteModal = useModal();
 
 	const notificationsModal = useModal();
-
-	const dispatch = useDispatch();
-
-	const history = useHistoryAdapter();
-
-	const {channelId, groupId, lifecycleId: openLifecycleId} = useParams();
 
 	if (!lifecycle) {
 		return {
@@ -76,56 +74,46 @@ export const useLifecycleActions = ({
 		API.lifecycle
 			.setDefaultLifecycle({groupId: groupId!, lifecycleId})
 			.then(() => {
-				dispatch(
-					addAlert({
-						alertType: Alert.Types.Success,
-						message: Liferay.Language.get(
-							'the-default-lifecycle-was-updated-successfully'
-						),
-					})
-				);
+				addAlert({
+					alertType: Alert.Types.Success,
+					message: Liferay.Language.get(
+						'the-default-lifecycle-was-updated-successfully'
+					),
+				});
 
 				onDefaultChange?.();
 			})
 			.catch((error) =>
-				dispatch(
-					addAlert({
-						alertType: Alert.Types.Error,
-						message: getLifecycleSaveErrorMessage(error),
-					})
-				)
+				addAlert({
+					alertType: Alert.Types.Error,
+					message: getLifecycleSaveErrorMessage(error),
+				})
 			);
 
 	const removeLifecycle = () =>
 		API.lifecycle.deleteLifecycle({groupId: groupId!, lifecycleId}).then(
 			() => {
-				dispatch(
-					addAlert({
-						alertType: Alert.Types.Success,
-						message: sub(Liferay.Language.get('x-was-deleted'), [
-							lifecycleName,
-						]) as string,
-					})
-				);
+				addAlert({
+					alertType: Alert.Types.Success,
+					message: sub(Liferay.Language.get('x-was-deleted'), [
+						lifecycleName,
+					]) as string,
+				});
 
 				if (lifecycleERC === openLifecycleId) {
-					history.replace(
-						toRoute(Routes.LIFECYCLE, {channelId, groupId})
-					);
+					window.location.replace(lifecyclesURL);
 				}
 				else {
 					onDelete?.(lifecycle);
 				}
 			},
 			() =>
-				dispatch(
-					addAlert({
-						alertType: Alert.Types.Error,
-						message: Liferay.Language.get(
-							'the-delete-process-failed-to-complete.-try-again-later'
-						),
-					})
-				)
+				addAlert({
+					alertType: Alert.Types.Error,
+					message: Liferay.Language.get(
+						'the-delete-process-failed-to-complete.-try-again-later'
+					),
+				})
 		);
 
 	const actions = [
@@ -135,12 +123,13 @@ export const useLifecycleActions = ({
 						icon: {symbol: 'view'},
 						label: Liferay.Language.get('view'),
 						onClick: () => {
-							history.push(
-								toRoute(Routes.LIFECYCLE_DASHBOARD, {
-									channelId,
-									groupId,
-									lifecycleId: lifecycleERC,
-								})
+							Liferay.Util.navigate(
+								setUriQueryValues(
+									{
+										lifecycleId: lifecycleERC,
+									},
+									lifecycleURL
+								)
 							);
 
 							onView();
@@ -154,24 +143,26 @@ export const useLifecycleActions = ({
 						icon: {symbol: 'pencil'},
 						label: Liferay.Language.get('edit'),
 						onClick: () =>
-							history.push(
-								toRoute(Routes.LIFECYCLE_EDIT, {
-									channelId,
-									groupId,
-									lifecycleId: lifecycleERC,
-								})
+							Liferay.Util.navigate(
+								setUriQueryValues(
+									{
+										lifecycleId: lifecycleERC,
+									},
+									editLifecycleURL
+								)
 							),
 					},
 					{
 						icon: {symbol: 'copy'},
 						label: Liferay.Language.get('duplicate'),
 						onClick: () =>
-							history.push(
-								toRoute(Routes.LIFECYCLE_DUPLICATE, {
-									channelId,
-									groupId,
-									sourceLifecycleId: lifecycleERC,
-								})
+							Liferay.Util.navigate(
+								setUriQueryValues(
+									{
+										sourceLifecycleId: lifecycleERC,
+									},
+									editLifecycleURL
+								)
 							),
 					},
 				]

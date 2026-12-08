@@ -37,6 +37,7 @@ import com.liferay.portal.kernel.service.ServiceComponentLocalServiceUtil;
 import com.liferay.portal.kernel.service.configuration.ServiceComponentConfiguration;
 import com.liferay.portal.kernel.upgrade.recorder.UpgradeLogProgressTracker;
 import com.liferay.portal.kernel.upgrade.util.UpgradeProcessUtil;
+import com.liferay.portal.kernel.util.ArrayUtil;
 import com.liferay.portal.kernel.util.GetterUtil;
 import com.liferay.portal.kernel.util.HashMapDictionaryBuilder;
 import com.liferay.portal.kernel.util.ListUtil;
@@ -46,6 +47,7 @@ import com.liferay.portal.kernel.util.PropsUtil;
 import com.liferay.portal.kernel.util.PropsValues;
 import com.liferay.portal.kernel.util.ReleaseInfo;
 import com.liferay.portal.kernel.util.Time;
+import com.liferay.portal.kernel.util.Validator;
 import com.liferay.portal.kernel.version.Version;
 import com.liferay.portal.transaction.TransactionsUtil;
 import com.liferay.portal.upgrade.PortalUpgradeProcess;
@@ -60,7 +62,10 @@ import com.liferay.portal.verify.VerifyProcess;
 import com.liferay.portal.verify.VerifyProcessSuite;
 import com.liferay.util.dao.orm.CustomSQLUtil;
 
+import java.io.File;
 import java.io.InputStream;
+
+import java.nio.file.Files;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -146,6 +151,15 @@ public class DBUpgrader {
 		}
 	}
 
+	public static File getUpgradeDescriptionFile() {
+		if (Validator.isNotNull(PropsValues.UPGRADE_REPORT_DIR)) {
+			return new File(
+				PropsValues.UPGRADE_REPORT_DIR, "upgrade_description.json");
+		}
+
+		return new File("reports", "upgrade_description.json");
+	}
+
 	public static long getUpgradeTime() {
 		if (_stopWatch == null) {
 			return 0;
@@ -155,6 +169,10 @@ public class DBUpgrader {
 	}
 
 	public static boolean isUpgradeDatabaseAutoRunEnabled() {
+		if (UpgradeProcessUtil.isDescribe()) {
+			return false;
+		}
+
 		if (UpgradeProcessUtil.isUpgradeClient()) {
 			return true;
 		}
@@ -184,6 +202,7 @@ public class DBUpgrader {
 	public static void main(String[] args) {
 		String result = "Completed";
 
+		UpgradeProcessUtil.setDescribe(ArrayUtil.contains(args, "describe"));
 		UpgradeProcessUtil.setUpgradeClient(true);
 
 		Runtime runtime = Runtime.getRuntime();
@@ -221,7 +240,18 @@ public class DBUpgrader {
 
 			StartupHelperUtil.printPatchLevel();
 
-			upgradePortal();
+			if (UpgradeProcessUtil.isDescribe()) {
+				if (_log.isInfoEnabled()) {
+					_log.info("Describing the upgrade without running it");
+				}
+
+				File upgradeDescriptionFile = getUpgradeDescriptionFile();
+
+				Files.deleteIfExists(upgradeDescriptionFile.toPath());
+			}
+			else {
+				upgradePortal();
+			}
 
 			InitUtil.registerContext();
 
@@ -234,6 +264,20 @@ public class DBUpgrader {
 
 			if (collection.isEmpty()) {
 				throw new IllegalStateException("Missing default Store");
+			}
+
+			if (UpgradeProcessUtil.isDescribe()) {
+				File upgradeDescriptionFile = getUpgradeDescriptionFile();
+
+				if (!upgradeDescriptionFile.exists()) {
+					throw new IllegalStateException(
+						"Unable to write the upgrade description to " +
+							upgradeDescriptionFile.getAbsolutePath());
+				}
+
+				System.out.println(
+					"Upgrade description written to " +
+						upgradeDescriptionFile.getAbsolutePath());
 			}
 		}
 		catch (Exception exception) {
@@ -376,8 +420,9 @@ public class DBUpgrader {
 		PortalCacheHelperUtil.clearPortalCaches(
 			PortalCacheManagerNames.MULTI_VM);
 
-		if (UpgradeProcessUtil.isUpgradeClient() ||
-			StartupHelperUtil.isNewRelease()) {
+		if (!UpgradeProcessUtil.isDescribe() &&
+			(UpgradeProcessUtil.isUpgradeClient() ||
+			 StartupHelperUtil.isNewRelease())) {
 
 			IndexUpdaterUtil.updateAllIndexes();
 		}

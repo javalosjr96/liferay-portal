@@ -16,6 +16,7 @@ import {map, uniqBy} from 'lodash';
 import {Map} from 'immutable';
 import {PropTypes} from 'prop-types';
 import {sub} from 'shared/util/lang';
+import withPageConfig from 'shared/hoc/WithPageConfig';
 
 const FIELD_PREVIEW_COUNT = 10;
 
@@ -211,7 +212,13 @@ export class DataTransformationListRow extends React.Component {
 		) {
 			arr = arr.concat([
 				{
-					name: Liferay.Language.get('analytics-cloud-fields'),
+					name: this.props.pageConfig.ldpEnabled
+						? Liferay.Language.get(
+								'liferay-data-platform-fields'
+							)
+						: Liferay.Language.get(
+								'analytics-cloud-fields'
+							),
 					subheader: true
 				},
 				...searchedSuggestions
@@ -231,9 +238,13 @@ export class DataTransformationListRow extends React.Component {
 		const unmatched = !sourceName || !suggestionName;
 
 		if (isDuplicateTargetField) {
-			return Liferay.Language.get(
-				'only-one-field-per-source-can-be-mapped-to-the-same-analytics-cloud-field'
-			);
+			return this.props.pageConfig.ldpEnabled
+				? Liferay.Language.get(
+						'only-one-field-per-source-can-be-mapped-to-the-same-liferay-data-platform-field'
+					)
+				: Liferay.Language.get(
+						'only-one-field-per-source-can-be-mapped-to-the-same-analytics-cloud-field'
+					);
 		} else if (unmatched) {
 			return Liferay.Language.get(
 				'no-fields-matched.-please-select-a-field-from-the-dropdown-or-create-a-new-one'
@@ -352,9 +363,15 @@ export class DataTransformationListRow extends React.Component {
 						name={`${sourceName}.${index}`}
 						onSearchInput={this.handleMappingSearch}
 						onSearchSelect={this.handleMappingSelect}
-						placeholder={Liferay.Language.get(
-							'select-analytics-cloud-field'
-						)}
+						placeholder={
+							this.props.pageConfig.ldpEnabled
+								? Liferay.Language.get(
+										'select-liferay-data-platform-field'
+									)
+								: Liferay.Language.get(
+										'select-analytics-cloud-field'
+									)
+						}
 						readOnly={readOnly}
 						searchInputValue={suggestionQuery}
 						searchItems={this.getMappingSuggestions()}
@@ -461,4 +478,4 @@ export class DataTransformationListRow extends React.Component {
 	}
 }
 
-export default DataTransformationListRow;
+export default withPageConfig(DataTransformationListRow);

@@ -5,10 +5,8 @@
 
 package com.liferay.friendly.url.internal.util;
 
-import com.liferay.normalizer.internal.NormalizerImpl;
 import com.liferay.petra.nio.CharsetEncoderUtil;
 import com.liferay.petra.string.StringPool;
-import com.liferay.portal.kernel.test.ReflectionTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.test.rule.LiferayUnitTestRule;
@@ -16,9 +14,9 @@ import com.liferay.portal.test.rule.LiferayUnitTestRule;
 import java.net.URLEncoder;
 
 import java.nio.charset.CharsetEncoder;
+import java.nio.charset.StandardCharsets;
 
 import org.junit.Assert;
-import org.junit.BeforeClass;
 import org.junit.ClassRule;
 import org.junit.Rule;
 import org.junit.Test;
@@ -32,12 +30,6 @@ public class FriendlyURLNormalizerImplTest {
 	@Rule
 	public static final LiferayUnitTestRule liferayUnitTestRule =
 		LiferayUnitTestRule.INSTANCE;
-
-	@BeforeClass
-	public static void setUpClass() {
-		ReflectionTestUtil.setFieldValue(
-			_friendlyURLNormalizerImpl, "_normalizer", new NormalizerImpl());
-	}
 
 	@Test
 	public void testNormalizeBlank() {
@@ -174,7 +166,7 @@ public class FriendlyURLNormalizerImplTest {
 
 		String value = "テスト";
 
-		String encodedValue = URLEncoder.encode(value, StringPool.UTF8);
+		String encodedValue = URLEncoder.encode(value, StandardCharsets.UTF_8);
 
 		value = value + StringPool.SLASH + value;
 
@@ -191,8 +183,8 @@ public class FriendlyURLNormalizerImplTest {
 			StringPool.UTF8);
 
 		String encodedReplacement = URLEncoder.encode(
-			new String(charsetEncoder.replacement(), StringPool.UTF8),
-			StringPool.UTF8);
+			new String(charsetEncoder.replacement(), StandardCharsets.UTF_8),
+			StandardCharsets.UTF_8);
 
 		Assert.assertEquals(
 			encodedReplacement + "a" + encodedReplacement,
@@ -203,7 +195,7 @@ public class FriendlyURLNormalizerImplTest {
 
 		String value = "テスト";
 
-		String encodedValue = URLEncoder.encode(value, StringPool.UTF8);
+		String encodedValue = URLEncoder.encode(value, StandardCharsets.UTF_8);
 
 		Assert.assertEquals(
 			encodedReplacement + StringPool.DASH + encodedValue,
@@ -261,18 +253,17 @@ public class FriendlyURLNormalizerImplTest {
 			"wordnc", _friendlyURLNormalizerImpl.normalize("word\u00F1\u00C7"));
 	}
 
-	private void _testNormalizeWithEncodingPeriodAndSlashesUnicode(String s)
-		throws Exception {
-
+	private void _testNormalizeWithEncodingPeriodAndSlashesUnicode(String s) {
 		Assert.assertEquals(
-			URLEncoder.encode(StringUtil.toLowerCase(s), StringPool.UTF8),
+			URLEncoder.encode(
+				StringUtil.toLowerCase(s), StandardCharsets.UTF_8),
 			_friendlyURLNormalizerImpl.normalizeWithEncodingPeriodsAndSlashes(
 				s));
 	}
 
-	private void _testNormalizeWithEncodingUnicode(String s) throws Exception {
+	private void _testNormalizeWithEncodingUnicode(String s) {
 		Assert.assertEquals(
-			URLEncoder.encode(s, StringPool.UTF8),
+			URLEncoder.encode(s, StandardCharsets.UTF_8),
 			_friendlyURLNormalizerImpl.normalizeWithEncoding(s));
 	}
 

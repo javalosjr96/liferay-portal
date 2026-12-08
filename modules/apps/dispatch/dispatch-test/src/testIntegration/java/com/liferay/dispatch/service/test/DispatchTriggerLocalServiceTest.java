@@ -18,6 +18,7 @@ import com.liferay.dispatch.model.DispatchLog;
 import com.liferay.dispatch.model.DispatchTrigger;
 import com.liferay.dispatch.service.DispatchLogLocalService;
 import com.liferay.dispatch.service.DispatchTriggerLocalService;
+import com.liferay.dispatch.service.DispatchTriggerService;
 import com.liferay.dispatch.test.util.CronExpressionTestUtil;
 import com.liferay.dispatch.test.util.DispatchTriggerTestUtil;
 import com.liferay.petra.string.StringBundler;
@@ -33,14 +34,12 @@ import com.liferay.portal.kernel.scheduler.messaging.SchedulerResponse;
 import com.liferay.portal.kernel.test.ReflectionTestUtil;
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.rule.DataGuard;
-import com.liferay.portal.kernel.test.rule.SynchronousDestinationTestRule;
 import com.liferay.portal.kernel.test.util.CompanyTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
 import com.liferay.portal.kernel.test.util.UserTestUtil;
 import com.liferay.portal.kernel.util.CalendarFactoryUtil;
 import com.liferay.portal.kernel.util.DateUtil;
-import com.liferay.portal.kernel.util.SystemProperties;
 import com.liferay.portal.kernel.util.Time;
 import com.liferay.portal.kernel.util.UnicodeProperties;
 import com.liferay.portal.test.rule.Inject;
@@ -77,8 +76,7 @@ public class DispatchTriggerLocalServiceTest {
 	public static final AggregateTestRule aggregateTestRule =
 		new AggregateTestRule(
 			new LiferayIntegrationTestRule(),
-			PermissionCheckerMethodTestRule.INSTANCE,
-			SynchronousDestinationTestRule.INSTANCE);
+			PermissionCheckerMethodTestRule.INSTANCE);
 
 	@Test
 	public void testAddDispatchTriggerExceptions() throws Exception {
@@ -176,26 +174,18 @@ public class DispatchTriggerLocalServiceTest {
 
 		Assert.assertEquals(dispatchTrigger.getTimeZoneStartDate(), date);
 
-		String liferayMode = SystemProperties.get("liferay.mode");
+		_dispatchTriggerService.deleteDispatchTrigger(
+			dispatchTrigger.getDispatchTriggerId());
 
-		try {
-			SystemProperties.clear("liferay.mode");
-
-			_dispatchTriggerLocalService.deleteDispatchTrigger(dispatchTrigger);
-
-			if (dispatchTrigger.isSystem()) {
-				Assert.assertNotNull(
-					_dispatchTriggerLocalService.fetchDispatchTrigger(
-						dispatchTrigger.getDispatchTriggerId()));
-			}
-			else {
-				Assert.assertNull(
-					_dispatchTriggerLocalService.fetchDispatchTrigger(
-						dispatchTrigger.getDispatchTriggerId()));
-			}
+		if (dispatchTrigger.isSystem()) {
+			Assert.assertNotNull(
+				_dispatchTriggerLocalService.fetchDispatchTrigger(
+					dispatchTrigger.getDispatchTriggerId()));
 		}
-		finally {
-			SystemProperties.set("liferay.mode", liferayMode);
+		else {
+			Assert.assertNull(
+				_dispatchTriggerLocalService.fetchDispatchTrigger(
+					dispatchTrigger.getDispatchTriggerId()));
 		}
 	}
 
@@ -796,6 +786,9 @@ public class DispatchTriggerLocalServiceTest {
 
 	@Inject
 	private DispatchTriggerLocalService _dispatchTriggerLocalService;
+
+	@Inject
+	private DispatchTriggerService _dispatchTriggerService;
 
 	@Inject
 	private SchedulerEngineHelper _schedulerEngineHelper;

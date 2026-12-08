@@ -5,7 +5,6 @@
 
 package com.liferay.portal.scripting.internal;
 
-import com.liferay.osgi.service.tracker.collections.map.ServiceReferenceMapperFactory;
 import com.liferay.osgi.service.tracker.collections.map.ServiceTrackerMap;
 import com.liferay.osgi.service.tracker.collections.map.ServiceTrackerMapFactory;
 import com.liferay.petra.io.unsync.UnsyncStringReader;
@@ -38,16 +37,6 @@ import org.osgi.service.component.annotations.Deactivate;
  */
 @Component(service = Scripting.class)
 public class ScriptingImpl implements Scripting {
-
-	@Override
-	public ScriptingExecutor createScriptingExecutor(
-		String language, boolean executeInSeparateThread) {
-
-		ScriptingExecutor scriptingExecutor = _serviceTrackerMap.getService(
-			language);
-
-		return scriptingExecutor.newInstance(executeInSeparateThread);
-	}
 
 	@Override
 	public Map<String, Object> eval(
@@ -83,15 +72,6 @@ public class ScriptingImpl implements Scripting {
 	}
 
 	@Override
-	public void exec(
-			Set<String> allowedClasses, Map<String, Object> inputObjects,
-			String language, String script)
-		throws ScriptingException {
-
-		eval(allowedClasses, inputObjects, null, language, script);
-	}
-
-	@Override
 	public Set<String> getSupportedLanguages() {
 		return _serviceTrackerMap.keySet();
 	}
@@ -109,11 +89,7 @@ public class ScriptingImpl implements Scripting {
 	@Activate
 	protected void activate(BundleContext bundleContext) {
 		_serviceTrackerMap = ServiceTrackerMapFactory.openSingleValueMap(
-			bundleContext, ScriptingExecutor.class, null,
-			ServiceReferenceMapperFactory.create(
-				bundleContext,
-				(scriptingExecutor, emitter) -> emitter.emit(
-					scriptingExecutor.getLanguage())));
+			bundleContext, ScriptingExecutor.class, "scripting.language");
 	}
 
 	@Deactivate

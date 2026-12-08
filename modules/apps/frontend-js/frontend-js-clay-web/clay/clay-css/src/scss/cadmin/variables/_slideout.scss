@@ -19,7 +19,7 @@ $cadmin-c-slideout-transition-in: () !default;
 $cadmin-c-slideout-transition-in: map-merge(
 	(
 		overflow: hidden,
-		transition: var(--cadmin-c-slideout-transition-in, all 0.3s ease-in-out),
+		transition: var(--cadmin-c-slideout-transition-in, all 0.14s ease-out),
 	),
 	$cadmin-c-slideout-transition-in
 );
@@ -28,7 +28,7 @@ $cadmin-c-slideout-transition-out: () !default;
 $cadmin-c-slideout-transition-out: map-merge(
 	(
 		overflow: hidden,
-		transition: var(--cadmin-c-slideout-transition-out, all 0.2s ease-in),
+		transition: var(--cadmin-c-slideout-transition-out, all 0.14s ease-out),
 	),
 	$cadmin-c-slideout-transition-out
 );
@@ -128,6 +128,7 @@ $cadmin-c-slideout: map-deep-merge(
 		sidebar: (
 			display: none,
 			flex-shrink: 0,
+			opacity: 0,
 			position: relative,
 			width: $cadmin-c-slideout-sidebar-width,
 
@@ -156,11 +157,13 @@ $cadmin-c-slideout: map-deep-merge(
 		sidebar-c-slideout-show: (
 			display: flex,
 			flex-direction: column,
+			opacity: 1,
 		),
 
 		sidebar-c-slideout-transition: (
 			display: flex,
 			flex-direction: column,
+			overflow: auto,
 
 			c-horizontal-resizer: (
 				display: none,
@@ -252,12 +255,7 @@ $cadmin-c-slideout-start-sm-down: map-deep-merge(
 		),
 
 		sidebar: (
-			left:
-				calc(
-					(
-							#{$cadmin-c-slideout-sidebar-width-mobile} + #{$cadmin-c-slideout-tbar-stacked-min-width-mobile}
-						) * -1
-				),
+			left: -56px,
 			width: $cadmin-c-slideout-sidebar-width-mobile,
 		),
 
@@ -280,12 +278,7 @@ $cadmin-c-slideout-start: map-deep-merge(
 		),
 
 		sidebar: (
-			left:
-				calc(
-					(
-							#{$cadmin-c-slideout-sidebar-width} + #{$cadmin-c-slideout-tbar-stacked-min-width}
-						) * -1
-				),
+			left: -56px,
 			width: $cadmin-c-slideout-sidebar-width,
 		),
 
@@ -318,12 +311,7 @@ $cadmin-c-slideout-end-sm-down: map-deep-merge(
 		),
 
 		sidebar: (
-			right:
-				calc(
-					(
-							#{$cadmin-c-slideout-sidebar-width-mobile} + #{$cadmin-c-slideout-tbar-stacked-min-width-mobile}
-						) * -1
-				),
+			right: -56px,
 		),
 
 		tbar-stacked: (
@@ -346,12 +334,7 @@ $cadmin-c-slideout-end: map-deep-merge(
 		),
 
 		sidebar: (
-			right:
-				calc(
-					(
-							#{$cadmin-c-slideout-sidebar-width} + #{$cadmin-c-slideout-tbar-stacked-min-width}
-						) * -1
-				),
+			right: -56px,
 		),
 
 		sidebar-c-slideout-show: (

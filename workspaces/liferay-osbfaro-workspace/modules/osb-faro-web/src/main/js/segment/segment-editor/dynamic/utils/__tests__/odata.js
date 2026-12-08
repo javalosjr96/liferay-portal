@@ -1,6 +1,5 @@
 import * as data from 'test/data';
 import * as ODataUtil from '../odata';
-import * as Utils from '../utils';
 import {
 	ALL_APPLICATION_IDS,
 	ALL_EVENT_IDS,
@@ -27,12 +26,12 @@ function testConversionToAndFrom(testQuery, queryConjunction) {
 	expect(translatedString).toEqual(testQuery);
 }
 
-describe('odata', () => {
-	beforeAll(() => {
-		Utils.generateGroupId = jest.fn(() => 'group_01');
-		Utils.generateRowId = jest.fn(() => 'row_01');
-	});
+// Group and row ids are a namespace plus a uuid, so this pins them to
+// group_01 and row_01.
 
+jest.mock('uuid', () => ({v4: () => '01'}));
+
+describe('odata', () => {
 	describe('convertBetweenToSubstring', () => {
 		it('should convert between to substring', () => {
 			expect(
@@ -895,40 +894,6 @@ describe('odata', () => {
 
 		it('should be able to translate a query string with greater than / less than characters', () => {
 			const testQuery = "(value eq '<A>, <B>')";
-
-			testConversionToAndFrom(testQuery);
-		});
-
-		it.skip('should be able to translate a collection type query string with "contains" to map and back to string', () => {
-			const testQuery =
-				"(cookies/any(c:contains(c, 'keyTest=valueTest')))";
-
-			testConversionToAndFrom(testQuery);
-		});
-
-		it.skip('should be able to translate a collection type query string with "not contains" to map and back to string', () => {
-			const testQuery =
-				"((not (cookies/any(c:contains(c, 'keyTest=valueTest')))))";
-
-			testConversionToAndFrom(testQuery);
-		});
-
-		it.skip('should be able to translate a collection type query string with "eq" to map and back to string', () => {
-			const testQuery = "(cookies/any(c:c eq 'keyTest=valueTest'))";
-
-			testConversionToAndFrom(testQuery);
-		});
-
-		it.skip('should be able to translate a collection type query string with "not" to map and back to string', () => {
-			const testQuery =
-				"((not (cookies/any(c:c eq 'keyTest=valueTest'))))";
-
-			testConversionToAndFrom(testQuery);
-		});
-
-		it.skip('should be able to translate a nested and complex collection type query string to map and back to string', () => {
-			const testQuery =
-				"((not (cookies/any(c:c eq 'keyTest1=valueTest1'))) and ((not (cookies/any(c:c eq 'keyTest2=valueTest2'))) or (cookies/any(c:c eq 'keyTest3=valueTest3') and cookies/any(c:c eq 'keyTest4=valueTest4'))) and name eq 'test')";
 
 			testConversionToAndFrom(testQuery);
 		});

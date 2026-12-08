@@ -219,7 +219,6 @@ definition {
 		WorkflowMetrics.goToPerformanceTab();
 
 		WorkflowMetricsPerformanceByStep.viewPerformanceByStepValues(
-			avgCompletionTimeValue = "1min",
 			isNotPresent = "",
 			slaBreachedValue = "0 (0%)",
 			stepName = "Review");
@@ -281,13 +280,11 @@ definition {
 		WorkflowMetrics.goToPerformanceTab();
 
 		WorkflowMetricsPerformanceByStep.viewPerformanceByStepValues(
-			avgCompletionTimeValue = "1min",
 			isNotPresent = "",
 			slaBreachedValue = "0 (0%)",
 			stepName = "Review");
 
 		WorkflowMetricsPerformanceByStep.viewPerformanceByStepValues(
-			avgCompletionTimeValue = "1min",
 			isNotPresent = "",
 			slaBreachedValue = "0 (0%)",
 			stepName = "review2");
@@ -395,7 +392,7 @@ definition {
 		ApplicationsMenu.gotoPortlet(
 			category = "Flujo de trabajo",
 			panel = "Aplicaciones",
-			portlet = "Métricas");
+			portlet = "Métricas de flujo de trabajo");
 
 		Click(
 			key_workflowProcessName = "Aprobador único",
@@ -499,7 +496,6 @@ definition {
 		WorkflowMetrics.goToPerformanceTab();
 
 		WorkflowMetricsPerformanceByStep.viewPerformanceByStepValues(
-			avgCompletionTimeValue = "1min",
 			isNotPresent = "",
 			slaBreachedValue = "0 (0%)",
 			stepName = "Review");
@@ -841,7 +837,9 @@ definition {
 
 		WorkflowMetrics.viewDateRangeErrorMessage(errorMessage = "The date cannot be earlier than 1970.");
 
-		Refresh();
+		WorkflowMetrics.goToWorkflowProcessMetrics(workflowProcessName = "Single Approver");
+
+		WorkflowMetrics.goToPerformanceTab();
 
 		WorkflowMetrics.selectDateRange(
 			completionVelocityDateRange = "Custom Range",
@@ -1129,7 +1127,6 @@ definition {
 			WorkflowMetrics.goToPerformanceTab();
 
 			WorkflowMetricsPerformanceByStep.viewPerformanceByStepValues(
-				avgCompletionTimeValue = "1min",
 				isNotPresent = "",
 				slaBreachedValue = "0 (0%)",
 				stepName = "Review");

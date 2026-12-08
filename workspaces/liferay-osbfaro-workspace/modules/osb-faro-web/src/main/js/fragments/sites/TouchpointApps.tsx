@@ -1,7 +1,12 @@
 import BundleRouter from 'route-middleware/BundleRouter';
 import PageApp, {IPageAppProps} from '../PageApp';
 import React, {lazy} from 'react';
-import TouchpointProfile from 'sites/touchpoints/pages/TouchpointProfile';
+import TouchpointProfile, {
+	ACCOUNTS_TAB_ID,
+	KNOWN_INDIVIDUALS_TAB_ID,
+	OVERVIEW_TAB_ID,
+	PATH_TAB_ID,
+} from 'sites/touchpoints/pages/TouchpointProfile';
 import {RangeSelectors} from 'shared/types';
 
 const Accounts = lazy(() => import('sites/touchpoints/pages/Accounts'));
@@ -17,39 +22,14 @@ interface ITouchpointContentArgs {
 	pathRangeSelectors: RangeSelectors;
 }
 
-interface ITouchpointParams {
-	[name: string]: string | undefined;
-	accountId?: string;
-	accountName?: string;
-	downloadReport?: string;
-	experienceId?: string;
-	rangeEnd?: string;
-	rangeKey?: string;
-	rangeStart?: string;
-	segmentId?: string;
-	segmentName?: string;
-	title?: string;
-	touchpoint: string;
-}
-
-interface ITouchpointListParams extends ITouchpointParams {
-	delta?: string;
-	field?: string;
-	page?: string;
-	query?: string;
-	sortOrder?: string;
-	useDB?: string;
-}
-
-function createTouchpointApp<
-	Params extends {[name: string]: string | undefined},
->(
+function createTouchpointApp(
+	tabId: string,
 	renderContent: (args: ITouchpointContentArgs) => React.ReactNode
-): React.FC<IPageAppProps<Params>> {
+): React.FC<IPageAppProps> {
 	return (props) => (
 		<PageApp {...props}>
 			<BundleRouter
-				componentProps={{renderContent}}
+				componentProps={{renderContent, tabId}}
 				data={TouchpointProfile}
 				destructured={false}
 			/>
@@ -57,20 +37,21 @@ function createTouchpointApp<
 	);
 }
 
-export const PageAccountsApp = createTouchpointApp<ITouchpointListParams>(
-	() => <BundleRouter data={Accounts} destructured={false} />
+export const PageAccountsApp = createTouchpointApp(ACCOUNTS_TAB_ID, () => (
+	<BundleRouter data={Accounts} destructured={false} />
+));
+
+export const PageKnownIndividualsApp = createTouchpointApp(
+	KNOWN_INDIVIDUALS_TAB_ID,
+	() => <BundleRouter data={KnownIndividuals} destructured={false} />
 );
 
-export const PageKnownIndividualsApp =
-	createTouchpointApp<ITouchpointListParams>(() => (
-		<BundleRouter data={KnownIndividuals} destructured={false} />
-	));
-
-export const PageOverviewApp = createTouchpointApp<ITouchpointParams>(() => (
+export const PageOverviewApp = createTouchpointApp(OVERVIEW_TAB_ID, () => (
 	<BundleRouter data={TouchpointOverviewPage} destructured={false} />
 ));
 
-export const PagePathApp = createTouchpointApp<ITouchpointParams>(
+export const PagePathApp = createTouchpointApp(
+	PATH_TAB_ID,
 	({pathRangeSelectors}) => (
 		<BundleRouter
 			componentProps={{rangeSelectors: pathRangeSelectors}}

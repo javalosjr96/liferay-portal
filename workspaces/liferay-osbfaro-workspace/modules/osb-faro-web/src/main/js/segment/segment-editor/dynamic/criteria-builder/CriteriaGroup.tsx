@@ -1,6 +1,6 @@
 import Alert from '@clayui/alert';
 import ClayIcon from 'shared/components/Icon';
-import Conjunction from './Conjunction';
+import Conjunction, {getConjunctionLabel} from './Conjunction';
 import CriteriaRow from './CriteriaRow';
 import DropZone from './DropZone';
 import EmptyDropZone from './EmptyDropZone';
@@ -171,6 +171,20 @@ class CriteriaGroup extends React.Component<ICriteriaGroupProps> {
 		});
 	}
 
+	getListLabel(singleRow: boolean) {
+		const {criteria, root, sequential} = this.props;
+
+		if (sequential) {
+			return undefined;
+		}
+
+		if (!singleRow) {
+			return getGroupOperatorLabel(criteria.conjunctionName);
+		}
+
+		return root ? Liferay.Language.get('segment-criteria') : undefined;
+	}
+
 	isCriteriaEmpty() {
 		const {criteria} = this.props;
 
@@ -216,6 +230,7 @@ class CriteriaGroup extends React.Component<ICriteriaGroupProps> {
 	) {
 		const {
 			channelId,
+			criteria,
 			criteriaGroupId,
 			groupId,
 			id,
@@ -227,12 +242,16 @@ class CriteriaGroup extends React.Component<ICriteriaGroupProps> {
 		} = this.props;
 
 		const criterionGroup = isCriterionGroup(criterion);
-		const hasMultipleTopLevel =
-			(this.props.criteria?.items?.length ?? 0) > 1;
+		const hasMultipleTopLevel = (criteria?.items?.length ?? 0) > 1;
 		const stepNumber =
 			root && sequential && hasMultipleTopLevel
 				? index + 1
 				: this.props.stepNumber;
+
+		const precedingConjunction =
+			!sequential && index > 0
+				? getConjunctionLabel(criteria.conjunctionName)
+				: undefined;
 
 		const classes = getCN('criterion', {
 			'criterion-group': criterionGroup,
@@ -241,7 +260,11 @@ class CriteriaGroup extends React.Component<ICriteriaGroupProps> {
 		const NestedCriteriaGroupWithDrag = this.NestedCriteriaGroupWithDrag;
 
 		return (
-			<div className={classes}>
+			<div className={classes} role={sequential ? undefined : 'listitem'}>
+				{!sequential &&
+					index > 0 &&
+					this.renderConjunction(index, disabled)}
+
 				{criterionGroup ? (
 					<NestedCriteriaGroupWithDrag
 						channelId={channelId}
@@ -277,6 +300,7 @@ class CriteriaGroup extends React.Component<ICriteriaGroupProps> {
 						onChange={this.handleCriterionChange(index)}
 						onDelete={this.handleCriterionDelete}
 						onMove={onMove}
+						precedingConjunction={precedingConjunction}
 						segmentCategory={segmentCategory}
 						segmentType={segmentType}
 						sequential={sequential}
@@ -321,19 +345,20 @@ class CriteriaGroup extends React.Component<ICriteriaGroupProps> {
 				: null;
 		const atLimit = !!alertConfig;
 
+		const singleRow =
+			criteria && criteria.items && criteria.items.length === 1;
+
 		const classes = getCN(
 			'sheet',
 			{
 				'criteria-group-root': criteria,
+				'criteria-group-with-operator': !sequential && !singleRow,
 			},
 			`criteria-group-item${root ? '-root' : ''}`,
 			{
 				'dnd-drag': dragging,
 			}
 		);
-		const singleRow =
-			criteria && criteria.items && criteria.items.length === 1;
-
 		if (this.isCriteriaEmpty()) {
 			return (
 				<EmptyDropZone
@@ -343,20 +368,10 @@ class CriteriaGroup extends React.Component<ICriteriaGroupProps> {
 			);
 		}
 
-		// A group names itself with its operator sentence. A single item or a
-		// sequential group has no operator to announce, so it stays unnamed.
-
 		const hasOperator = !sequential && !singleRow;
-		const groupLabel = hasOperator
-			? getGroupOperatorLabel(criteria.conjunctionName)
-			: undefined;
 
 		return connectDragPreview(
-			<div
-				aria-label={groupLabel}
-				className={classes}
-				role={groupLabel ? 'group' : undefined}
-			>
+			<div className={classes}>
 				<>
 					<DropZone
 						criteriaGroupId={criteriaGroupId}
@@ -384,25 +399,32 @@ class CriteriaGroup extends React.Component<ICriteriaGroupProps> {
 						/>
 					)}
 
-					{isCriterionGroup(criteria) &&
-						criteria.items.map((criterion, index) => (
-							<Fragment
-								key={`${criteriaGroupId}-${
-									isCriterionGroup(criterion)
-										? criterion.criteriaGroupId
-										: criterion.rowId
-								}`}
-							>
-								{index !== 0 &&
-									this.renderConjunction(index, atLimit)}
+					<div
+						aria-label={this.getListLabel(singleRow)}
+						className="criteria-group-items"
+						role={sequential ? undefined : 'list'}
+					>
+						{isCriterionGroup(criteria) &&
+							criteria.items.map((criterion, index) => (
+								<Fragment
+									key={`${criteriaGroupId}-${
+										isCriterionGroup(criterion)
+											? criterion.criteriaGroupId
+											: criterion.rowId
+									}`}
+								>
+									{sequential &&
+										index !== 0 &&
+										this.renderConjunction(index, atLimit)}
 
-								{this.renderCriterion(
-									criterion,
-									index,
-									atLimit
-								)}
-							</Fragment>
-						))}
+									{this.renderCriterion(
+										criterion,
+										index,
+										atLimit
+									)}
+								</Fragment>
+							))}
+					</div>
 
 					{alertConfig && (
 						<Alert

@@ -19,12 +19,10 @@ import com.liferay.petra.function.transform.TransformUtil;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.kernel.json.JSONUtil;
 import com.liferay.portal.kernel.test.ReflectionTestUtil;
-import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.rule.DeleteAfterTestRun;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.test.log.LogCapture;
 import com.liferay.portal.test.log.LoggerTestUtil;
-import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
 import com.liferay.portal.test.rule.PermissionCheckerMethodTestRule;
 
 import java.net.HttpURLConnection;
@@ -49,10 +47,9 @@ public class PerformanceHistogramMetricResourceTest
 
 	@ClassRule
 	@Rule
-	public static final AggregateTestRule aggregateTestRule =
-		new AggregateTestRule(
-			new LiferayIntegrationTestRule(),
-			PermissionCheckerMethodTestRule.INSTANCE);
+	public static final PermissionCheckerMethodTestRule
+		permissionCheckerMethodTestRule =
+			PermissionCheckerMethodTestRule.INSTANCE;
 
 	@Before
 	@Override
@@ -134,9 +131,6 @@ public class PerformanceHistogramMetricResourceTest
 
 			Histogram[] histograms = performanceHistogramMetric.getHistograms();
 
-			Assert.assertEquals(
-				Arrays.toString(histograms), 1, histograms.length);
-
 			Histogram histogram = histograms[0];
 
 			Assert.assertEquals("downloadsMetric", histogram.getMetricName());
@@ -146,6 +140,9 @@ public class PerformanceHistogramMetricResourceTest
 			Metric[] metrics = histogram.getMetrics();
 
 			Assert.assertEquals(Arrays.toString(metrics), 2, metrics.length);
+
+			Assert.assertEquals(
+				Arrays.toString(histograms), 1, histograms.length);
 
 			DepotEntryTestUtil.assertGroupIds(
 				_depotEntries, analyticsCloudHttpServer.getLocation());
@@ -311,9 +308,6 @@ public class PerformanceHistogramMetricResourceTest
 
 			Histogram[] histograms = performanceHistogramMetric.getHistograms();
 
-			Assert.assertEquals(
-				Arrays.toString(histograms), 1, histograms.length);
-
 			Histogram histogram = histograms[0];
 
 			Assert.assertEquals("viewsMetric", histogram.getMetricName());
@@ -322,10 +316,13 @@ public class PerformanceHistogramMetricResourceTest
 
 			Metric[] metrics = histogram.getMetrics();
 
-			Assert.assertEquals(Arrays.toString(metrics), 1, metrics.length);
-
 			Assert.assertEquals(1, metrics[0].getValue(), 0);
 			Assert.assertEquals("2025-07-24T00:00", metrics[0].getValueKey());
+
+			Assert.assertEquals(Arrays.toString(metrics), 1, metrics.length);
+
+			Assert.assertEquals(
+				Arrays.toString(histograms), 1, histograms.length);
 
 			DepotEntryTestUtil.assertCMPProjectId(
 				objectEntry, analyticsCloudHttpServer.getLocation());

@@ -1,6 +1,6 @@
 Bundle-Name: Liferay Calendar API
 Bundle-SymbolicName: com.liferay.calendar.api
-Bundle-Version: 16.0.1
+Bundle-Version: 17.0.0
 Export-Package:\
 	com.liferay.calendar.configuration,\
 	com.liferay.calendar.constants,\
@@ -14,7 +14,6 @@ Export-Package:\
 	com.liferay.calendar.social,\
 	com.liferay.calendar.util,\
 	com.liferay.calendar.util.comparator,\
-	com.liferay.calendar.workflow,\
 	com.liferay.calendar.workflow.constants
 Import-Package:\
 	!org.joda.*,\

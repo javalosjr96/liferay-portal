@@ -1,11 +1,7 @@
-import client from 'shared/apollo/client';
 import VisitorsListCard from '../VisitorsListCard';
-import mockStore from 'test/mock-store';
 import React from 'react';
-import {ApolloProvider} from '@apollo/client';
-import {fireEvent, render} from '@testing-library/react';
-import {MemoryRouter} from 'react-router-dom';
-import {Provider} from 'react-redux';
+import {fireEvent, render} from 'test/render';
+import {WorkspacePage} from 'test/mock-page-context';
 
 const MOCK_ROUTER = {
 	params: {
@@ -18,17 +14,13 @@ const MOCK_ROUTER = {
 describe('VisitorsListCard', () => {
 	it('shows an Accounts tab active by default and switches to the Known Individuals tab on click', () => {
 		const {getByTestId, getByText} = render(
-			<Provider store={mockStore()}>
-				<ApolloProvider client={client}>
-					<MemoryRouter>
-						<VisitorsListCard router={MOCK_ROUTER} />
-					</MemoryRouter>
-				</ApolloProvider>
-			</Provider>
+			<WorkspacePage>
+				<VisitorsListCard router={MOCK_ROUTER} />
+			</WorkspacePage>
 		);
 
-		expect(getByText(/^accounts$/i)).toBeTruthy();
-		expect(getByText(/^known individuals$/i)).toBeTruthy();
+		expect(getByText(/^accounts$/i)).toBeInTheDocument();
+		expect(getByText(/^known individuals$/i)).toBeInTheDocument();
 
 		expect(getByTestId('accounts').className).toContain('active');
 		expect(getByTestId('individuals').className).not.toContain('active');

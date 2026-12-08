@@ -49,10 +49,7 @@ public class CTCollectionHistoryProviderRegistryImpl
 	@Activate
 	protected void activate(BundleContext bundleContext) {
 		_serviceTrackerMap = ServiceTrackerMapFactory.openSingleValueMap(
-			bundleContext,
-			(Class<CTCollectionHistoryProvider<?>>)
-				(Class<?>)CTCollectionHistoryProvider.class,
-			null,
+			bundleContext, CTCollectionHistoryProvider.class, null,
 			(serviceReference, emitter) -> {
 				CTCollectionHistoryProvider<?> ctCollectionHistoryProvider =
 					bundleContext.getService(serviceReference);
@@ -84,7 +81,7 @@ public class CTCollectionHistoryProviderRegistryImpl
 	private ClassNameLocalService _classNameLocalService;
 
 	private CTCollectionHistoryProvider<?> _defaultctCollectionHistoryProvider;
-	private volatile ServiceTrackerMap<String, CTCollectionHistoryProvider<?>>
+	private ServiceTrackerMap<String, CTCollectionHistoryProvider<?>>
 		_serviceTrackerMap;
 
 }

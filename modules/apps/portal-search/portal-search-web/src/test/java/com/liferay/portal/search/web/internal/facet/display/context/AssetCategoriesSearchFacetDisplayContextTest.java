@@ -87,10 +87,10 @@ public class AssetCategoriesSearchFacetDisplayContextTest
 		assetCategoriesSearchFacetDisplayContextBuilder.setFrequenciesVisible(
 			true);
 		assetCategoriesSearchFacetDisplayContextBuilder.setFrequencyThreshold(
-			0);
+			frequencyThreshold);
 		assetCategoriesSearchFacetDisplayContextBuilder.setLocale(
 			LocaleUtil.getDefault());
-		assetCategoriesSearchFacetDisplayContextBuilder.setMaxTerms(0);
+		assetCategoriesSearchFacetDisplayContextBuilder.setMaxTerms(maxTerms);
 		assetCategoriesSearchFacetDisplayContextBuilder.setOrder(order);
 		assetCategoriesSearchFacetDisplayContextBuilder.setParameterName(
 			facet.getFieldId());
@@ -313,6 +313,75 @@ public class AssetCategoriesSearchFacetDisplayContextTest
 
 	@Override
 	@Test
+	public void testLimitResultCountAccuracy() throws Exception {
+		setUpLimitResultCountAccuracy(facet);
+
+		long[] assetCategoryIds = {3, 4, 2, 1};
+
+		List<TermCollector> termCollectors = _getTermCollectors(
+			assetCategoryIds, new int[] {6, 5, 5, 4});
+
+		_testOrderBy(
+			assetCategoryIds, termCollectors, "count:asc",
+			new String[] {"1", "2", "3", "4"}, new int[] {0, 0, 0, 0});
+
+		_testOrderBy(
+			assetCategoryIds, termCollectors, "count:desc",
+			new String[] {"1", "2", "3", "4"}, new int[] {0, 0, 0, 0});
+
+		_testOrderBy(
+			assetCategoryIds, termCollectors, "key:asc",
+			new String[] {"1", "2", "3", "4"}, new int[] {0, 0, 0, 0});
+
+		_testOrderBy(
+			assetCategoryIds, termCollectors, "key:desc",
+			new String[] {"1", "2", "3", "4"}, new int[] {0, 0, 0, 0});
+
+		frequencyThreshold = 5;
+		maxTerms = 2;
+
+		_testOrderBy(
+			assetCategoryIds, termCollectors, "count:desc",
+			new String[] {"3", "4"}, new int[] {0, 0});
+
+		FacetDisplayContext facetDisplayContext = createFacetDisplayContext(
+			StringPool.BLANK, "count:desc");
+
+		List<BucketDisplayContext> bucketDisplayContexts =
+			facetDisplayContext.getBucketDisplayContexts();
+
+		BucketDisplayContext bucketDisplayContext = bucketDisplayContexts.get(
+			0);
+
+		Assert.assertFalse(bucketDisplayContext.isFrequencyVisible());
+	}
+
+	@Test
+	public void testLimitResultCountAccuracyWithGetPopularity()
+		throws Exception {
+
+		setUpLimitResultCountAccuracy(facet);
+
+		long assetCategoryId = RandomTestUtil.randomLong();
+
+		_setUpAssetCategory(assetCategoryId, 0);
+
+		setUpOneTermCollector(assetCategoryId, RandomTestUtil.randomInt());
+
+		FacetDisplayContext facetDisplayContext = createFacetDisplayContext(
+			StringPool.BLANK);
+
+		List<BucketDisplayContext> bucketDisplayContexts =
+			facetDisplayContext.getBucketDisplayContexts();
+
+		BucketDisplayContext bucketDisplayContext = bucketDisplayContexts.get(
+			0);
+
+		Assert.assertEquals(1, bucketDisplayContext.getPopularity());
+	}
+
+	@Override
+	@Test
 	public void testOneTerm() throws Exception {
 		long assetCategoryId = RandomTestUtil.randomLong();
 
@@ -330,9 +399,6 @@ public class AssetCategoriesSearchFacetDisplayContextTest
 		List<BucketDisplayContext> bucketDisplayContexts =
 			facetDisplayContext.getBucketDisplayContexts();
 
-		Assert.assertEquals(
-			bucketDisplayContexts.toString(), 1, bucketDisplayContexts.size());
-
 		BucketDisplayContext bucketDisplayContext = bucketDisplayContexts.get(
 			0);
 
@@ -345,6 +411,9 @@ public class AssetCategoriesSearchFacetDisplayContextTest
 		Assert.assertEquals(frequency, bucketDisplayContext.getFrequency());
 		Assert.assertTrue(bucketDisplayContext.isFrequencyVisible());
 		Assert.assertFalse(bucketDisplayContext.isSelected());
+
+		Assert.assertEquals(
+			bucketDisplayContexts.toString(), 1, bucketDisplayContexts.size());
 
 		Assert.assertEquals(
 			facetParam, facetDisplayContext.getParameterValue());
@@ -369,9 +438,6 @@ public class AssetCategoriesSearchFacetDisplayContextTest
 		List<BucketDisplayContext> bucketDisplayContexts =
 			facetDisplayContext.getBucketDisplayContexts();
 
-		Assert.assertEquals(
-			bucketDisplayContexts.toString(), 1, bucketDisplayContexts.size());
-
 		BucketDisplayContext bucketDisplayContext = bucketDisplayContexts.get(
 			0);
 
@@ -384,6 +450,9 @@ public class AssetCategoriesSearchFacetDisplayContextTest
 		Assert.assertEquals(frequency, bucketDisplayContext.getFrequency());
 		Assert.assertTrue(bucketDisplayContext.isFrequencyVisible());
 		Assert.assertTrue(bucketDisplayContext.isSelected());
+
+		Assert.assertEquals(
+			bucketDisplayContexts.toString(), 1, bucketDisplayContexts.size());
 
 		Assert.assertEquals(
 			assetCategoryId,

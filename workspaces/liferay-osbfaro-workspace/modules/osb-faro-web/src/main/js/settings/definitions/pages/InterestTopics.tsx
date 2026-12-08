@@ -18,39 +18,32 @@ import {
 	useSelectionContext,
 	withSelectionProvider,
 } from 'shared/context/selection';
-import {addAlert} from 'shared/actions/alerts';
+import {addAlert} from 'shared/util/alerts';
 import {Alert} from 'shared/types';
 import {compose} from 'shared/hoc';
-import {connect, ConnectedProps} from 'react-redux';
 import {CREATE_DATE, createOrderIOMap, KEYWORD} from 'shared/util/pagination';
 import {formatDateToTimeZone, getCustomDateFormat} from 'shared/util/date';
 import {getDefinitions} from 'shared/util/breadcrumbs';
 import {partition} from 'lodash';
-import {Routes, toRoute} from 'shared/util/router';
 import {Sizes} from 'shared/util/constants';
 import {sub} from 'shared/util/lang';
 import {UNAUTHORIZED_ACCESS} from 'shared/util/request';
-import {useCurrentUser} from 'shared/hooks/useCurrentUser';
 import {useModal} from '@clayui/modal';
 import {useQueryPagination} from 'shared/hooks/useQueryPagination';
 import {useRequest} from 'shared/hooks/useRequest';
 import {useTimeZone} from 'shared/hooks/useTimeZone';
+import {usePageConfig} from 'shared/context/pageConfig';
 
 const INITIAL_PAGE = 1;
 
-const connector = connect(null, {addAlert});
-
-type PropsFromRedux = ConnectedProps<typeof connector>;
-
-interface IInterestTopicsProps extends PropsFromRedux {
+interface IInterestTopicsProps {
 	groupId: string;
 }
 
-const InterestTopics: React.FC<IInterestTopicsProps> = ({
-	addAlert,
-	groupId,
-}) => {
-	const currentUser = useCurrentUser();
+const InterestTopics: React.FC<IInterestTopicsProps> = ({groupId}) => {
+	const config = usePageConfig();
+
+	const {currentUser, interestTopicsURL, ldpEnabled} = config;
 	const {timeZoneId} = useTimeZone();
 	const {selectedItems, selectionDispatch} = useSelectionContext();
 
@@ -105,15 +98,10 @@ const InterestTopics: React.FC<IInterestTopicsProps> = ({
 
 					addAlert({
 						alertType: Alert.Types.Success,
-						message: sub(
-							nonDuplicatedMessage,
-							[
-								<b key="nonDuplicateCount">
-									{nonDuplicate.length}
-								</b>,
-							],
-							false
-						),
+						messageHTML: sub(
+							Liferay.Util.escapeHTML(nonDuplicatedMessage),
+							[`<b>${nonDuplicate.length}</b>`]
+						) as string,
 					});
 				}
 
@@ -211,9 +199,7 @@ const InterestTopics: React.FC<IInterestTopicsProps> = ({
 					button
 					className="button-root"
 					displayType="secondary"
-					href={toRoute(Routes.SETTINGS_DEFINITIONS_INTEREST_TOPICS, {
-						groupId,
-					})}
+					href={interestTopicsURL}
 				>
 					{Liferay.Language.get('back-to-interest-topics')}
 				</ClayLink>
@@ -259,18 +245,26 @@ const InterestTopics: React.FC<IInterestTopicsProps> = ({
 					'approximates-what-topics-individuals-are-interested-in-based-on-their-interactions-with-registered-touchpoints'
 				)}
 				<br />
-				{Liferay.Language.get(
-					'liferay-analytics-cloud-automatically-associates-registered-touchpoints-with-keywords-based-on-their-meta-tags-titles-and-descriptions'
-				)}
+				{ldpEnabled
+					? Liferay.Language.get(
+							'liferay-data-platform-automatically-associates-registered-touchpoints-with-keywords-based-on-their-meta-tags-titles-and-descriptions'
+						)
+					: Liferay.Language.get(
+							'liferay-analytics-cloud-automatically-associates-registered-touchpoints-with-keywords-based-on-their-meta-tags-titles-and-descriptions'
+						)}
 			</p>
 
 			<div className="h4">
 				{Liferay.Language.get('keywords-blocklist')}
 			</div>
 			<p>
-				{Liferay.Language.get(
-					'keywords-can-be-excluded-by-adding-them-to-a-blocklist-manage-the-keywords-that-you-dont-want-listed-in-liferay-analytics-cloud-and-dont-want-them-to-be-used-to-generate-content-recommendation-in-liferay-dxp'
-				)}
+				{ldpEnabled
+					? Liferay.Language.get(
+							'keywords-can-be-excluded-by-adding-them-to-a-blocklist-manage-the-keywords-that-you-dont-want-listed-in-liferay-data-platform-and-dont-want-them-to-be-used-to-generate-content-recommendation-in-liferay-dxp'
+						)
+					: Liferay.Language.get(
+							'keywords-can-be-excluded-by-adding-them-to-a-blocklist-manage-the-keywords-that-you-dont-want-listed-in-liferay-analytics-cloud-and-dont-want-them-to-be-used-to-generate-content-recommendation-in-liferay-dxp'
+						)}
 			</p>
 		</>
 	);
@@ -279,7 +273,7 @@ const InterestTopics: React.FC<IInterestTopicsProps> = ({
 		<>
 			<BasePage
 				breadcrumbItems={[
-					getDefinitions({groupId}),
+					getDefinitions(config),
 					{
 						active: true,
 						label: Liferay.Language.get('interest-topics'),
@@ -374,15 +368,10 @@ const InterestTopics: React.FC<IInterestTopicsProps> = ({
 
 								addAlert({
 									alertType: Alert.Types.Success,
-									message: sub(
-										deletedMessage,
-										[
-											<b key="deleteCount">
-												{keywordIdsToDelete.length}
-											</b>,
-										],
-										false
-									),
+									messageHTML: sub(
+										Liferay.Util.escapeHTML(deletedMessage),
+										[`<b>${keywordIdsToDelete.length}</b>`]
+									) as string,
 								});
 
 								selectionDispatch?.({
@@ -412,7 +401,6 @@ const InterestTopics: React.FC<IInterestTopicsProps> = ({
 	);
 };
 
-export default compose<React.ComponentType<any>>(
-	connector,
-	withSelectionProvider
-)(InterestTopics);
+export default compose<React.ComponentType<any>>(withSelectionProvider)(
+	InterestTopics
+);

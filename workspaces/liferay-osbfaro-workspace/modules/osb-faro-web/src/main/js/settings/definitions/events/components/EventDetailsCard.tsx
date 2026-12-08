@@ -7,18 +7,21 @@ import {Attribute} from 'event-analysis/utils/types';
 import {attributeListColumns} from 'shared/util/table-columns';
 import {Column} from 'shared/components/table';
 import {Map, OrderedMap} from 'immutable';
+import {usePageConfig} from 'shared/context/pageConfig';
 
 interface IEventDetailsCardProps {
 	eventAttributes: Attribute[];
 	eventName: string;
-	groupId: string;
 }
 
 const EventDetailsCard: React.FC<IEventDetailsCardProps> = ({
 	eventAttributes,
 	eventName,
-	groupId,
 }) => {
+	const config = usePageConfig();
+
+	const {ldpEnabled} = config;
+
 	const [codeLines, setCodeLines] = useState([
 		`Analytics.track('${eventName}', {`,
 		'});',
@@ -72,9 +75,13 @@ const EventDetailsCard: React.FC<IEventDetailsCardProps> = ({
 
 			<Card.Body>
 				<span className="mt-2 mb-4 w-50">
-					{Liferay.Language.get(
-						'use-this-script-to-start-sending-events-to-analytics-cloud.-you-can-customize-which-attributes-to-send-with-a-specific-event.-selecting-the-attributes-below-will-generate-a-new-sample-script'
-					)}
+					{ldpEnabled
+						? Liferay.Language.get(
+								'use-this-script-to-start-sending-events-to-liferay-data-platform.-you-can-customize-which-attributes-to-send-with-a-specific-event.-selecting-the-attributes-below-will-generate-a-new-sample-script'
+							)
+						: Liferay.Language.get(
+								'use-this-script-to-start-sending-events-to-analytics-cloud.-you-can-customize-which-attributes-to-send-with-a-specific-event.-selecting-the-attributes-below-will-generate-a-new-sample-script'
+							)}
 				</span>
 
 				<Label>{Liferay.Language.get('sample-javascript-colon')}</Label>
@@ -86,10 +93,7 @@ const EventDetailsCard: React.FC<IEventDetailsCardProps> = ({
 				className="mb-0"
 				columns={
 					[
-						attributeListColumns.getName({
-							channelId: 'channelId',
-							groupId,
-						}),
+						attributeListColumns.getName(config),
 						attributeListColumns.displayName,
 						attributeListColumns.description,
 						attributeListColumns.sampleValue,

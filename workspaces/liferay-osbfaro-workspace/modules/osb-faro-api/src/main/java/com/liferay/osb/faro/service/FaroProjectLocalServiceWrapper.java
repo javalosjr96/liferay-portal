@@ -348,10 +348,17 @@ public class FaroProjectLocalServiceWrapper
 
 	@Override
 	public java.util.List<com.liferay.osb.faro.model.FaroProject>
-		getFaroProjectsByEmailAddressDomain(String emailAddressDomains) {
+		getFaroProjectsByCompanyId(long companyId) {
+
+		return _faroProjectLocalService.getFaroProjectsByCompanyId(companyId);
+	}
+
+	@Override
+	public java.util.List<com.liferay.osb.faro.model.FaroProject>
+		getFaroProjectsByEmailAddressDomain(String emailAddressDomain) {
 
 		return _faroProjectLocalService.getFaroProjectsByEmailAddressDomain(
-			emailAddressDomains);
+			emailAddressDomain);
 	}
 
 	@Override
@@ -472,4 +479,4 @@ public class FaroProjectLocalServiceWrapper
 	private FaroProjectLocalService _faroProjectLocalService;
 
 }
-// LIFERAY-SERVICE-BUILDER-HASH:1884756296
+// LIFERAY-SERVICE-BUILDER-HASH:-1351058410

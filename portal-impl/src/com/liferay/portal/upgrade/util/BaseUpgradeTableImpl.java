@@ -35,10 +35,6 @@ public abstract class BaseUpgradeTableImpl extends Table {
 		return _allowUniqueIndexes;
 	}
 
-	public boolean isDeleteTempFile() {
-		return _deleteTempFile;
-	}
-
 	public void setAllowUniqueIndexes(boolean allowUniqueIndexes) {
 		_allowUniqueIndexes = allowUniqueIndexes;
 	}
@@ -51,10 +47,6 @@ public abstract class BaseUpgradeTableImpl extends Table {
 		}
 
 		super.setCreateSQL(createSQL);
-	}
-
-	public void setDeleteTempFile(boolean deleteTempFile) {
-		_deleteTempFile = deleteTempFile;
 	}
 
 	public void setIndexesSQL(String[] indexesSQL) {
@@ -78,49 +70,46 @@ public abstract class BaseUpgradeTableImpl extends Table {
 
 		String tempFileName = getTempFileName();
 
-		try {
-			DB db = DBManagerUtil.getDB();
+		DB db = DBManagerUtil.getDB();
 
-			if (Validator.isNotNull(tempFileName) && deleteSource) {
-				db.runSQL(sourceConnection, getDeleteSQL());
+		if (Validator.isNotNull(tempFileName) && deleteSource) {
+			db.runSQL(sourceConnection, getDeleteSQL());
+		}
+
+		String createSQL = getCreateSQL();
+
+		if (Validator.isNotNull(createSQL)) {
+			if (deleteSource) {
+				db.runSQL(sourceConnection, "drop table " + getTableName());
 			}
 
-			String createSQL = getCreateSQL();
+			db.runSQL(targetConnection, createSQL);
+		}
 
-			if (Validator.isNotNull(createSQL)) {
-				if (deleteSource) {
-					db.runSQL(sourceConnection, "drop table " + getTableName());
-				}
+		populateTable(targetConnection);
 
-				db.runSQL(targetConnection, createSQL);
+		String[] indexesSQL = getIndexesSQL();
+
+		for (String indexSQL : indexesSQL) {
+			if (!isAllowUniqueIndexes() &&
+				indexSQL.contains("create unique index")) {
+
+				indexSQL = StringUtil.replace(
+					indexSQL, "create unique index ", "create index ");
 			}
 
-			populateTable(targetConnection);
-
-			String[] indexesSQL = getIndexesSQL();
-
-			for (String indexSQL : indexesSQL) {
-				if (!isAllowUniqueIndexes() &&
-					indexSQL.contains("create unique index")) {
-
-					indexSQL = StringUtil.replace(
-						indexSQL, "create unique index ", "create index ");
-				}
-
-				try {
-					db.runSQLTemplate(targetConnection, indexSQL, false);
-				}
-				catch (Exception exception) {
-					if (_log.isWarnEnabled()) {
-						_log.warn(exception.getMessage() + ": " + indexSQL);
-					}
+			try {
+				db.runSQLTemplate(targetConnection, indexSQL, false);
+			}
+			catch (Exception exception) {
+				if (_log.isWarnEnabled()) {
+					_log.warn(exception.getMessage() + ": " + indexSQL);
 				}
 			}
 		}
-		finally {
-			if (Validator.isNotNull(tempFileName) && _deleteTempFile) {
-				FileUtil.delete(tempFileName);
-			}
+
+		if (Validator.isNotNull(tempFileName)) {
+			FileUtil.delete(tempFileName);
 		}
 	}
 
@@ -129,7 +118,6 @@ public abstract class BaseUpgradeTableImpl extends Table {
 
 	private boolean _allowUniqueIndexes;
 	private boolean _calledUpdateTable;
-	private boolean _deleteTempFile;
 	private String[] _indexesSQL = new String[0];
 
 }

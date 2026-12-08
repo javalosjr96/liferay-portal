@@ -90,9 +90,6 @@ public class CacheFieldEntryPersistenceImplTest {
 
 		cacheFieldEntries = _cacheFieldEntryPersistence.findByGroupId(groupId);
 
-		Assert.assertEquals(
-			cacheFieldEntries.toString(), 1, cacheFieldEntries.size());
-
 		CacheFieldEntry existingCacheFieldEntry = cacheFieldEntries.get(0);
 
 		Assert.assertNull(
@@ -101,6 +98,9 @@ public class CacheFieldEntryPersistenceImplTest {
 
 		Assert.assertEquals(
 			"Nickname_test.name", existingCacheFieldEntry.getNickname());
+
+		Assert.assertEquals(
+			cacheFieldEntries.toString(), 1, cacheFieldEntries.size());
 
 		existingCacheFieldEntry = _cacheFieldEntryPersistence.fetchByPrimaryKey(
 			_cacheFieldEntry.getPrimaryKey());
@@ -111,15 +111,15 @@ public class CacheFieldEntryPersistenceImplTest {
 		cacheFieldEntries = _cacheFieldEntryPersistence.findByGroupId(
 			groupId, QueryUtil.ALL_POS, QueryUtil.ALL_POS, null, false);
 
-		Assert.assertEquals(
-			cacheFieldEntries.toString(), 1, cacheFieldEntries.size());
-
 		existingCacheFieldEntry = cacheFieldEntries.get(0);
 
 		Assert.assertEquals(
 			"Nickname_test.name",
 			ReflectionTestUtil.getFieldValue(
 				existingCacheFieldEntry, "_nickname"));
+
+		Assert.assertEquals(
+			cacheFieldEntries.toString(), 1, cacheFieldEntries.size());
 	}
 
 	@Test

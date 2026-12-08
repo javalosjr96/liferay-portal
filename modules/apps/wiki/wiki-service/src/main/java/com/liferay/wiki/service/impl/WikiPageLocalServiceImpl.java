@@ -12,7 +12,7 @@ import com.liferay.asset.kernel.service.AssetTagLocalService;
 import com.liferay.asset.link.constants.AssetLinkConstants;
 import com.liferay.asset.link.model.AssetLink;
 import com.liferay.asset.link.service.AssetLinkLocalService;
-import com.liferay.diff.DiffHtml;
+import com.liferay.diff.util.DiffHtmlUtil;
 import com.liferay.document.library.kernel.model.DLFolderConstants;
 import com.liferay.expando.kernel.model.ExpandoBridge;
 import com.liferay.expando.kernel.service.ExpandoRowLocalService;
@@ -127,9 +127,9 @@ import com.liferay.wiki.service.base.WikiPageLocalServiceBaseImpl;
 import com.liferay.wiki.service.persistence.WikiNodePersistence;
 import com.liferay.wiki.service.persistence.WikiPageResourcePersistence;
 import com.liferay.wiki.social.WikiActivityKeys;
+import com.liferay.wiki.util.WikiPageTitleValidatorUtil;
 import com.liferay.wiki.util.comparator.PageCreateDateComparator;
 import com.liferay.wiki.util.comparator.PageVersionComparator;
-import com.liferay.wiki.validator.WikiPageTitleValidator;
 
 import jakarta.portlet.PortletRequest;
 import jakarta.portlet.PortletURL;
@@ -1736,7 +1736,7 @@ public class WikiPageLocalServiceImpl extends WikiPageLocalServiceBaseImpl {
 		newTitle = StringUtil.replace(
 			newTitle, CharPool.NO_BREAK_SPACE, CharPool.SPACE);
 
-		_wikiPageTitleValidator.validate(newTitle);
+		WikiPageTitleValidatorUtil.validate(newTitle);
 
 		if (StringUtil.equalsIgnoreCase(title, newTitle)) {
 			throw new DuplicatePageException(newTitle);
@@ -2989,7 +2989,7 @@ public class WikiPageLocalServiceImpl extends WikiPageLocalServiceBaseImpl {
 		subscriptionSender.setContextAttribute(
 			"[$PAGE_CONTENT$]", pageContent, false);
 		subscriptionSender.setContextAttribute(
-			"[$PAGE_DIFFS$]", _diffHtml.replaceStyles(pageDiffs), false);
+			"[$PAGE_DIFFS$]", DiffHtmlUtil.replaceStyles(pageDiffs), false);
 
 		WikiNode node = page.getNode();
 
@@ -3364,7 +3364,7 @@ public class WikiPageLocalServiceImpl extends WikiPageLocalServiceBaseImpl {
 			throw new DuplicatePageException("{nodeId=" + nodeId + "}");
 		}
 
-		_wikiPageTitleValidator.validate(title);
+		WikiPageTitleValidatorUtil.validate(title);
 
 		_validate(nodeId, content, format);
 	}
@@ -3410,9 +3410,6 @@ public class WikiPageLocalServiceImpl extends WikiPageLocalServiceBaseImpl {
 
 	@Reference
 	private ConfigurationProvider _configurationProvider;
-
-	@Reference
-	private DiffHtml _diffHtml;
 
 	@Reference
 	private ExpandoRowLocalService _expandoRowLocalService;
@@ -3480,9 +3477,6 @@ public class WikiPageLocalServiceImpl extends WikiPageLocalServiceBaseImpl {
 
 	@Reference
 	private WikiPageResourcePersistence _wikiPageResourcePersistence;
-
-	@Reference
-	private WikiPageTitleValidator _wikiPageTitleValidator;
 
 	@Reference
 	private WorkflowInstanceLinkLocalService _workflowInstanceLinkLocalService;

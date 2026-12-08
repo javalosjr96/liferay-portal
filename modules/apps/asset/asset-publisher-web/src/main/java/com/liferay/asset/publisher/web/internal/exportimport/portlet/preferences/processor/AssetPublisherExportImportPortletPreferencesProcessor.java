@@ -30,7 +30,7 @@ import com.liferay.document.library.kernel.service.DLFileEntryTypeLocalService;
 import com.liferay.dynamic.data.mapping.model.DDMStructure;
 import com.liferay.dynamic.data.mapping.service.DDMStructureLocalService;
 import com.liferay.dynamic.data.mapping.util.DDMIndexer;
-import com.liferay.exportimport.kernel.lar.ExportImportProcessCallbackRegistry;
+import com.liferay.exportimport.kernel.lar.ExportImportProcessCallbackUtil;
 import com.liferay.exportimport.kernel.lar.ExportImportThreadLocal;
 import com.liferay.exportimport.kernel.lar.PortletDataContext;
 import com.liferay.exportimport.kernel.lar.PortletDataException;
@@ -233,7 +233,7 @@ public class AssetPublisherExportImportPortletPreferencesProcessor
 				return;
 			}
 
-			exportImportProcessCallbackRegistry.registerCallback(
+			ExportImportProcessCallbackUtil.registerCallback(
 				String.valueOf(
 					ExportImportThreadLocal.getExportImportConfigurationId()),
 				() -> {
@@ -566,10 +566,6 @@ public class AssetPublisherExportImportPortletPreferencesProcessor
 		exportImportPortletPreferencesProcessorHelper;
 
 	@Reference
-	protected ExportImportProcessCallbackRegistry
-		exportImportProcessCallbackRegistry;
-
-	@Reference
 	protected GroupLocalService groupLocalService;
 
 	@Reference(target = "(name=CommonPortletDisplayTemplateImportCapability)")
@@ -746,7 +742,7 @@ public class AssetPublisherExportImportPortletPreferencesProcessor
 
 		String classTypeKey = null;
 		long groupId = 0L;
-		String uuid = null;
+		String key = null;
 
 		if (className.equals(AssetCategory.class.getName())) {
 			AssetCategory assetCategory =
@@ -754,7 +750,7 @@ public class AssetPublisherExportImportPortletPreferencesProcessor
 
 			if (assetCategory != null) {
 				groupId = assetCategory.getGroupId();
-				uuid = assetCategory.getUuid();
+				key = assetCategory.getUuid();
 			}
 		}
 		else if (className.equals(AssetVocabulary.class.getName())) {
@@ -764,7 +760,7 @@ public class AssetPublisherExportImportPortletPreferencesProcessor
 
 			if (assetVocabulary != null) {
 				groupId = assetVocabulary.getGroupId();
-				uuid = assetVocabulary.getUuid();
+				key = assetVocabulary.getExternalReferenceCode();
 			}
 		}
 		else if (className.equals(DDMStructure.class.getName())) {
@@ -774,7 +770,7 @@ public class AssetPublisherExportImportPortletPreferencesProcessor
 			if (ddmStructure != null) {
 				classTypeKey = ddmStructure.getStructureKey();
 				groupId = ddmStructure.getGroupId();
-				uuid = ddmStructure.getUuid();
+				key = ddmStructure.getUuid();
 			}
 		}
 		else if (className.equals(DLFileEntryType.class.getName())) {
@@ -785,11 +781,11 @@ public class AssetPublisherExportImportPortletPreferencesProcessor
 			if (dlFileEntryType != null) {
 				classTypeKey = dlFileEntryType.getFileEntryTypeKey();
 				groupId = dlFileEntryType.getGroupId();
-				uuid = dlFileEntryType.getUuid();
+				key = dlFileEntryType.getUuid();
 			}
 		}
 
-		if (Validator.isNull(uuid)) {
+		if (Validator.isNull(key)) {
 			return null;
 		}
 
@@ -805,7 +801,7 @@ public class AssetPublisherExportImportPortletPreferencesProcessor
 					companyId, group.getExternalReferenceCode());
 
 		String value = StringUtil.merge(
-			new Object[] {uuid, groupExternalReferenceCode}, StringPool.POUND);
+			new Object[] {key, groupExternalReferenceCode}, StringPool.POUND);
 
 		if (group.isCompany() && Validator.isNotNull(classTypeKey) &&
 			!Validator.isNumber(classTypeKey)) {
@@ -1008,7 +1004,14 @@ public class AssetPublisherExportImportPortletPreferencesProcessor
 		else if (className.equals(AssetVocabulary.class.getName())) {
 			AssetVocabulary assetVocabulary =
 				assetVocabularyLocalService.
-					fetchAssetVocabularyByUuidAndGroupId(uuid, groupId);
+					fetchAssetVocabularyByExternalReferenceCode(
+						oldValues[0], groupId);
+
+			if (assetVocabulary == null) {
+				assetVocabulary =
+					assetVocabularyLocalService.
+						fetchAssetVocabularyByUuidAndGroupId(uuid, groupId);
+			}
 
 			if (assetVocabulary != null) {
 				return assetVocabulary.getVocabularyId();

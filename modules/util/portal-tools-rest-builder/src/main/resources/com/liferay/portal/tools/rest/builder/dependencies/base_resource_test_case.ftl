@@ -88,7 +88,6 @@ import com.fasterxml.jackson.databind.util.ISO8601DateFormat;
 
 <#if generateWaitForFinishMethod>
 	import com.liferay.headless.batch.engine.client.dto.v1_0.ImportTask;
-	import com.liferay.headless.batch.engine.client.http.HttpInvoker.HttpResponse;
 	import com.liferay.headless.batch.engine.client.resource.v1_0.ImportTaskResource;
 </#if>
 
@@ -153,6 +152,7 @@ import com.liferay.portal.test.rule.PermissionCheckerMethodTestRule;
 import com.liferay.portal.vulcan.accept.language.AcceptLanguage;
 import com.liferay.portal.vulcan.crud.VulcanCRUDItemDelegate;
 import com.liferay.portal.vulcan.crud.VulcanCRUDItemDelegateBuilder;
+import com.liferay.portal.vulcan.crud.VulcanCRUDItemDelegateBuilder.VulcanCRUDItemDelegateSafeCloseable;
 import com.liferay.portal.vulcan.crud.VulcanCRUDItemDelegateBuilderRegistry;
 import com.liferay.portal.vulcan.resource.EntityModelResource;
 
@@ -1339,7 +1339,12 @@ public abstract class Base${schemaName}ResourceTestCase {
 						</#list>
 					);
 
-					VulcanCRUDItemDelegate vulcanCRUDItemDelegate = _vulcanCRUDItemDelegateBuilderRegistry.builder(
+					<#if freeMarkerTool.isVersionCompatible(configYAML, 18)>
+						try (VulcanCRUDItemDelegateSafeCloseable<?> vulcanCRUDItemDelegateSafeCloseable = _vulcanCRUDItemDelegateBuilderRegistry.builder(
+					<#else>
+						VulcanCRUDItemDelegate vulcanCRUDItemDelegate = _vulcanCRUDItemDelegateBuilderRegistry.builder(
+					</#if>
+
 						testCompany,
 						"${schemaJavaType}"
 					).acceptLanguage(
@@ -1380,11 +1385,20 @@ public abstract class Base${schemaName}ResourceTestCase {
 						testVulcanCRUDItemDelegate_getUriInfo()
 					).user(
 						testVulcanCRUDItemDelegate_getUser()
-					).build();
+					<#if freeMarkerTool.isVersionCompatible(configYAML, 18)>
+						).buildWithSafeCloseable()) {
 
-					Object item = vulcanCRUDItemDelegate.getItem(post${schemaName}.${getIdMethodName}());
+							Object item = vulcanCRUDItemDelegateSafeCloseable.getItem(post${schemaName}.${getIdMethodName}());
 
-					assertEquals(get${schemaName}, ${schemaName}SerDes.toDTO(item.toString()));
+							assertEquals(get${schemaName}, ${schemaName}SerDes.toDTO(item.toString()));
+						}
+					<#else>
+						).build();
+
+						Object item = vulcanCRUDItemDelegate.getItem(post${schemaName}.${getIdMethodName}());
+
+						assertEquals(get${schemaName}, ${schemaName}SerDes.toDTO(item.toString()));
+					</#if>
 				}
 
 				protected HttpServletRequest testVulcanCRUDItemDelegate_getHttpServletRequest() {
@@ -2967,18 +2981,9 @@ public abstract class Base${schemaName}ResourceTestCase {
 				</#if>
 
 				protected void testBatchEngineDeleteImportTask_delete${schemaName}(int expectedStatusCode, String externalReferenceCode,<#if useDeleteById> ${properties[idParameterName]} id,</#if> String... parameters) throws Exception {
-					ImportTaskResource importTaskResource = ImportTaskResource.builder(
-						).authentication(
-							_testCompanyAdminUser.getEmailAddress(), PropsValues.DEFAULT_ADMIN_PASSWORD
-						).endpoint(
-							testCompany.getVirtualHostname(), PortalUtil.getPortalServerPort(false), "http"
-						).parameters(
-							parameters
-						).build();
+					HttpInvoker httpInvoker = HttpInvoker.newHttpInvoker();
 
-					HttpResponse httpResponse = importTaskResource.deleteImportTaskHttpResponse(
-						"${configYAML.apiPackagePath}.dto.${escapedVersion}.${schemaName}",
-						null, null, null, null,
+					httpInvoker.body(
 						JSONUtil.putAll(
 							JSONUtil.put(
 								"externalReferenceCode", () -> externalReferenceCode
@@ -2988,7 +2993,18 @@ public abstract class Base${schemaName}ResourceTestCase {
 								"${idParameterName}", () -> id
 							)
 							</#if>
-						));
+						).toString(),
+						"application/json");
+					httpInvoker.httpMethod(HttpInvoker.HttpMethod.DELETE);
+
+					for (int i = 0; i < parameters.length; i += 2) {
+						httpInvoker.parameter(parameters[i], parameters[i + 1]);
+					}
+
+					httpInvoker.path("http://" + testCompany.getVirtualHostname() + ":" + PortalUtil.getPortalServerPort(false) + "/o/headless-batch-engine/v1.0/import-task/${configYAML.apiPackagePath}.dto.${escapedVersion}.${schemaName}");
+					httpInvoker.userNameAndPassword(_testCompanyAdminUser.getEmailAddress() + ":" + PropsValues.DEFAULT_ADMIN_PASSWORD);
+
+					HttpInvoker.HttpResponse httpResponse = httpInvoker.invoke();
 
 					Assert.assertEquals(expectedStatusCode, httpResponse.getStatusCode());
 

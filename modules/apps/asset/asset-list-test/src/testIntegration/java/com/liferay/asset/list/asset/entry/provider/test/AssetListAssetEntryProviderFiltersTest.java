@@ -54,7 +54,6 @@ import com.liferay.portal.kernel.search.IndexerRegistryUtil;
 import com.liferay.portal.kernel.service.ServiceContext;
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.rule.DeleteAfterTestRun;
-import com.liferay.portal.kernel.test.rule.SynchronousDestinationTestRule;
 import com.liferay.portal.kernel.test.util.GroupTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
@@ -101,8 +100,7 @@ public class AssetListAssetEntryProviderFiltersTest {
 	public static final AggregateTestRule aggregateTestRule =
 		new AggregateTestRule(
 			new LiferayIntegrationTestRule(),
-			PermissionCheckerMethodTestRule.INSTANCE,
-			SynchronousDestinationTestRule.INSTANCE);
+			PermissionCheckerMethodTestRule.INSTANCE);
 
 	@Before
 	public void setUp() throws Exception {
@@ -464,14 +462,14 @@ public class AssetListAssetEntryProviderFiltersTest {
 		List<Long> actualClassPKs = TransformUtil.transform(
 			infoPage.getPageItems(), AssetEntry::getClassPK);
 
-		Assert.assertEquals(
-			actualClassPKs.toString(), 2, actualClassPKs.size());
 		Assert.assertTrue(
 			actualClassPKs.toString(),
 			actualClassPKs.containsAll(
 				Arrays.asList(
 					objectEntry1.getObjectEntryId(),
 					journalArticle.getResourcePrimKey())));
+		Assert.assertEquals(
+			actualClassPKs.toString(), 2, actualClassPKs.size());
 	}
 
 	@Test
@@ -1156,9 +1154,6 @@ public class AssetListAssetEntryProviderFiltersTest {
 		JSONArray actualJSONArray = (JSONArray)assetEntryQuery.getAttribute(
 			"filters");
 
-		Assert.assertEquals(
-			actualJSONArray.toString(), 2, actualJSONArray.length());
-
 		JSONObject jsonObject = actualJSONArray.getJSONObject(0);
 
 		Assert.assertEquals(
@@ -1166,6 +1161,9 @@ public class AssetListAssetEntryProviderFiltersTest {
 			jsonObject.getString("objectDefinitionExternalReferenceCode"));
 		Assert.assertEquals(propertyName, jsonObject.getString("propertyName"));
 		Assert.assertEquals(value, jsonObject.getString("value"));
+
+		Assert.assertEquals(
+			actualJSONArray.toString(), 2, actualJSONArray.length());
 	}
 
 	@Test
@@ -1307,15 +1305,15 @@ public class AssetListAssetEntryProviderFiltersTest {
 
 		List<Long> actualClassPKs = _getFilteredClassPKs(filtersJSONArray);
 
-		Assert.assertEquals(
-			actualClassPKs.toString(), expectedClassPKs.length,
-			actualClassPKs.size());
-
 		for (long expectedClassPK : expectedClassPKs) {
 			Assert.assertTrue(
 				actualClassPKs.toString(),
 				actualClassPKs.contains(expectedClassPK));
 		}
+
+		Assert.assertEquals(
+			actualClassPKs.toString(), expectedClassPKs.length,
+			actualClassPKs.size());
 	}
 
 	private void _assertFilteredJournalArticles(

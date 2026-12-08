@@ -5,11 +5,11 @@
 
 package com.liferay.portal.cluster.multiple.internal;
 
+import com.liferay.osgi.service.tracker.collections.list.ServiceTrackerListFactory;
 import com.liferay.petra.string.StringBundler;
 import com.liferay.petra.string.StringPool;
-import com.liferay.portal.cluster.multiple.configuration.ClusterExecutorConfiguration;
-import com.liferay.portal.configuration.metatype.bnd.util.ConfigurableUtil;
 import com.liferay.portal.kernel.cluster.Address;
+import com.liferay.portal.kernel.cluster.ClusterEventListener;
 import com.liferay.portal.kernel.cluster.ClusterInvokeThreadLocal;
 import com.liferay.portal.kernel.cluster.ClusterNode;
 import com.liferay.portal.kernel.cluster.ClusterNodeResponse;
@@ -31,9 +31,7 @@ import com.liferay.portal.test.rule.LiferayUnitTestRule;
 
 import java.io.Serializable;
 
-import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.ExecutorService;
 
 import org.junit.Assert;
@@ -59,10 +57,10 @@ public class ClusterExecutorImplTest extends BaseClusterTestCase {
 		List<TestClusterChannel> clusterChannels =
 			TestClusterChannel.getClusterChannels();
 
+		TestClusterChannel clusterChannel = clusterChannels.get(0);
+
 		Assert.assertEquals(
 			clusterChannels.toString(), 1, clusterChannels.size());
-
-		TestClusterChannel clusterChannel = clusterChannels.get(0);
 
 		ExecutorService executorService =
 			clusterExecutorImpl.getExecutorService();
@@ -102,11 +100,12 @@ public class ClusterExecutorImplTest extends BaseClusterTestCase {
 		FutureClusterResponses futureClusterResponses =
 			clusterExecutorImpl.execute(clusterRequest);
 
-		Assert.assertEquals(
-			multicastMessages.toString(), 1, multicastMessages.size());
 		Assert.assertTrue(
 			multicastMessages.toString(),
 			multicastMessages.contains(clusterRequest));
+
+		Assert.assertEquals(
+			multicastMessages.toString(), 1, multicastMessages.size());
 		Assert.assertTrue(
 			unicastMessages.toString(), unicastMessages.isEmpty());
 
@@ -129,11 +128,12 @@ public class ClusterExecutorImplTest extends BaseClusterTestCase {
 
 		futureClusterResponses = clusterExecutorImpl.execute(clusterRequest);
 
-		Assert.assertEquals(
-			multicastMessages.toString(), 1, multicastMessages.size());
 		Assert.assertTrue(
 			multicastMessages.toString(),
 			multicastMessages.contains(clusterRequest));
+
+		Assert.assertEquals(
+			multicastMessages.toString(), 1, multicastMessages.size());
 		Assert.assertTrue(
 			unicastMessages.toString(), unicastMessages.isEmpty());
 
@@ -200,13 +200,14 @@ public class ClusterExecutorImplTest extends BaseClusterTestCase {
 
 		Assert.assertTrue(
 			multicastMessages.toString(), multicastMessages.isEmpty());
-		Assert.assertEquals(
-			unicastMessages.toString(), 1, unicastMessages.size());
 
 		ObjectValuePair<Serializable, Address> receivedMessage =
 			unicastMessages.get(0);
 
 		Assert.assertEquals(clusterRequest, receivedMessage.getKey());
+
+		Assert.assertEquals(
+			unicastMessages.toString(), 1, unicastMessages.size());
 	}
 
 	@Test
@@ -320,24 +321,19 @@ public class ClusterExecutorImplTest extends BaseClusterTestCase {
 	}
 
 	private ClusterExecutorImpl _getClusterExecutorImpl() {
-		ClusterExecutorImpl clusterExecutorImpl = new ClusterExecutorImpl() {
+		ClusterExecutorImpl clusterExecutorImpl = new ClusterExecutorImpl();
 
-			@Override
-			protected void modified(Map<String, Object> properies) {
-				clusterExecutorConfiguration =
-					ConfigurableUtil.createConfigurable(
-						ClusterExecutorConfiguration.class, properies);
-
-				ReflectionTestUtil.setFieldValue(
-					this, "_clusterChannelFactory",
-					new TestClusterChannelFactory());
-			}
-
-		};
-
+		ReflectionTestUtil.setFieldValue(
+			clusterExecutorImpl, "_clusterChannelFactory",
+			new TestClusterChannelFactory());
 		ReflectionTestUtil.setFieldValue(
 			clusterExecutorImpl, "_portalExecutorManager",
 			new MockPortalExecutorManager());
+		ReflectionTestUtil.setFieldValue(
+			clusterExecutorImpl, "_serviceTrackerList",
+			ServiceTrackerListFactory.open(
+				SystemBundleUtil.getBundleContext(),
+				ClusterEventListener.class));
 
 		PropsUtil.set(
 			PropsKeys.CLUSTER_LINK_CHANNEL_NAME_CONTROL,
@@ -346,8 +342,10 @@ public class ClusterExecutorImplTest extends BaseClusterTestCase {
 			PropsKeys.CLUSTER_LINK_CHANNEL_PROPERTIES_CONTROL,
 			"test-channel-properties-control");
 
-		clusterExecutorImpl.activate(
-			SystemBundleUtil.getBundleContext(), Collections.emptyMap());
+		clusterExecutorImpl.initialize(
+			PropsUtil.get(PropsKeys.CLUSTER_LINK_CHANNEL_LOGIC_NAME_CONTROL),
+			PropsUtil.get(PropsKeys.CLUSTER_LINK_CHANNEL_PROPERTIES_CONTROL),
+			PropsUtil.get(PropsKeys.CLUSTER_LINK_CHANNEL_NAME_CONTROL));
 
 		return clusterExecutorImpl;
 	}

@@ -8,9 +8,7 @@ package com.liferay.object.rest.internal.odata.filter.expression.field.predicate
 import com.liferay.asset.entry.rel.model.AssetEntryAssetCategoryRelTable;
 import com.liferay.asset.kernel.model.AssetEntryTable;
 import com.liferay.object.model.ObjectDefinition;
-import com.liferay.object.odata.filter.expression.field.predicate.provider.FieldPredicateProvider;
 import com.liferay.object.rest.internal.util.BinaryExpressionConverterUtil;
-import com.liferay.object.service.ObjectDefinitionLocalService;
 import com.liferay.petra.function.transform.TransformUtil;
 import com.liferay.petra.sql.dsl.Column;
 import com.liferay.petra.sql.dsl.DSLQueryFactoryUtil;
@@ -22,28 +20,26 @@ import com.liferay.portal.odata.filter.expression.BinaryExpression;
 import java.util.List;
 import java.util.function.Function;
 
-import org.osgi.service.component.annotations.Component;
-import org.osgi.service.component.annotations.Reference;
-
 /**
  * @author Alejandro Tardín
  */
-@Component(
-	property = "field.predicate.provider.key=taxonomyCategoryIds",
-	service = FieldPredicateProvider.class
-)
 public class TaxonomyCategoryIdsFieldPredicateProvider
 	implements FieldPredicateProvider {
 
+	public TaxonomyCategoryIdsFieldPredicateProvider(
+		ClassNameLocalService classNameLocalService) {
+
+		_classNameLocalService = classNameLocalService;
+	}
+
 	@Override
 	public Predicate getBinaryExpressionPredicate(
-		Object left,
+		Object left, ObjectDefinition objectDefinition,
 		Function<String, Column<?, ?>> objectDefinitionColumnSupplier,
-		long objectDefinitionId, BinaryExpression.Operation operation,
-		Object right) {
+		BinaryExpression.Operation operation, Object right) {
 
 		return _getTaxonomyCategoryIdsPredicate(
-			objectDefinitionColumnSupplier, objectDefinitionId,
+			objectDefinition, objectDefinitionColumnSupplier,
 			BinaryExpressionConverterUtil.getExpressionPredicate(
 				AssetEntryAssetCategoryRelTable.INSTANCE.assetCategoryId,
 				operation, (Long)right));
@@ -51,9 +47,8 @@ public class TaxonomyCategoryIdsFieldPredicateProvider
 
 	@Override
 	public Predicate getContainsPredicate(
-		String fieldName, Object fieldValue,
-		Function<String, Column<?, ?>> objectDefinitionColumnSupplier,
-		long objectDefinitionId) {
+		String fieldName, Object fieldValue, ObjectDefinition objectDefinition,
+		Function<String, Column<?, ?>> objectDefinitionColumnSupplier) {
 
 		throw new UnsupportedOperationException(
 			"Unsupported method getContainsPredicate for taxonomyCategoryIds");
@@ -61,12 +56,12 @@ public class TaxonomyCategoryIdsFieldPredicateProvider
 
 	@Override
 	public Predicate getInPredicate(
-		Object left,
+		Object left, ObjectDefinition objectDefinition,
 		Function<String, Column<?, ?>> objectDefinitionColumnSupplier,
-		long objectDefinitionId, List<Object> rights) {
+		List<Object> rights) {
 
 		return _getTaxonomyCategoryIdsPredicate(
-			objectDefinitionColumnSupplier, objectDefinitionId,
+			objectDefinition, objectDefinitionColumnSupplier,
 			AssetEntryAssetCategoryRelTable.INSTANCE.assetCategoryId.in(
 				TransformUtil.transformToArray(
 					rights, assetCategoryId -> (Long)assetCategoryId,
@@ -75,33 +70,25 @@ public class TaxonomyCategoryIdsFieldPredicateProvider
 
 	@Override
 	public Predicate getIsNotEmptyPredicate(
-		String fieldName,
-		Function<String, Column<?, ?>> objectDefinitionColumnSupplier,
-		long objectDefinitionId) {
+		String fieldName, ObjectDefinition objectDefinition,
+		Function<String, Column<?, ?>> objectDefinitionColumnSupplier) {
 
 		return _getTaxonomyCategoryIdsPredicate(
-			objectDefinitionColumnSupplier, objectDefinitionId, null);
+			objectDefinition, objectDefinitionColumnSupplier, null);
 	}
 
 	@Override
 	public Predicate getStartsWithPredicate(
-		String fieldName, Object fieldValue,
-		Function<String, Column<?, ?>> objectDefinitionColumnSupplier,
-		long objectDefinitionId) {
+		String fieldName, Object fieldValue, ObjectDefinition objectDefinition,
+		Function<String, Column<?, ?>> objectDefinitionColumnSupplier) {
 
 		throw new UnsupportedOperationException(
 			"Unsupported method getStartsWithPredicate for " +
 				"taxonomyCategoryIds");
 	}
 
-	private Predicate _getClassNameIdPredicate(long objectDefinitionId) {
-		ObjectDefinition objectDefinition =
-			_objectDefinitionLocalService.fetchObjectDefinition(
-				objectDefinitionId);
-
-		if (objectDefinition == null) {
-			return null;
-		}
+	private Predicate _getClassNameIdPredicate(
+		ObjectDefinition objectDefinition) {
 
 		return AssetEntryTable.INSTANCE.classNameId.eq(
 			_classNameLocalService.getClassNameId(
@@ -109,8 +96,9 @@ public class TaxonomyCategoryIdsFieldPredicateProvider
 	}
 
 	private Predicate _getTaxonomyCategoryIdsPredicate(
+		ObjectDefinition objectDefinition,
 		Function<String, Column<?, ?>> objectDefinitionColumnSupplier,
-		long objectDefinitionId, Expression<Boolean> valueExpression) {
+		Expression<Boolean> valueExpression) {
 
 		Column<?, ?> column = objectDefinitionColumnSupplier.apply("id");
 
@@ -126,15 +114,11 @@ public class TaxonomyCategoryIdsFieldPredicateProvider
 				).and(
 					valueExpression
 				).and(
-					_getClassNameIdPredicate(objectDefinitionId)
+					_getClassNameIdPredicate(objectDefinition)
 				)
 			));
 	}
 
-	@Reference
-	private ClassNameLocalService _classNameLocalService;
-
-	@Reference
-	private ObjectDefinitionLocalService _objectDefinitionLocalService;
+	private final ClassNameLocalService _classNameLocalService;
 
 }

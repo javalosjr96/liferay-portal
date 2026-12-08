@@ -14,8 +14,6 @@ import com.liferay.portal.test.log.LogCapture;
 import com.liferay.portal.test.log.LogEntry;
 import com.liferay.portal.test.log.LoggerTestUtil;
 
-import java.io.UnsupportedEncodingException;
-
 import java.net.URLEncoder;
 
 import java.nio.ByteBuffer;
@@ -170,11 +168,11 @@ public class URLCodecTest {
 
 			List<LogEntry> logEntries = logCapture.getLogEntries();
 
-			Assert.assertEquals(logEntries.toString(), 1, logEntries.size());
-
 			LogEntry logEntry = logEntries.get(0);
 
 			Assert.assertEquals("Input length = 1", logEntry.getMessage());
+
+			Assert.assertEquals(logEntries.toString(), 1, logEntries.size());
 		}
 		finally {
 			ReflectionTestUtil.setFieldValue(
@@ -283,17 +281,12 @@ public class URLCodecTest {
 		_ENCODED_URLS = new String[_RAW_URLS.length];
 		_ESCAPE_SPACES_ENCODED_URLS = new String[_RAW_URLS.length];
 
-		try {
-			for (int i = 1; i < _RAW_URLS.length; i++) {
-				_ENCODED_URLS[i] = URLEncoder.encode(
-					_RAW_URLS[i], StringPool.UTF8);
+		for (int i = 1; i < _RAW_URLS.length; i++) {
+			_ENCODED_URLS[i] = URLEncoder.encode(
+				_RAW_URLS[i], StandardCharsets.UTF_8);
 
-				_ESCAPE_SPACES_ENCODED_URLS[i] = StringUtil.replace(
-					_ENCODED_URLS[i], CharPool.PLUS, "%20");
-			}
-		}
-		catch (UnsupportedEncodingException unsupportedEncodingException) {
-			throw new ExceptionInInitializerError(unsupportedEncodingException);
+			_ESCAPE_SPACES_ENCODED_URLS[i] = StringUtil.replace(
+				_ENCODED_URLS[i], CharPool.PLUS, "%20");
 		}
 	}
 

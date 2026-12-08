@@ -13,7 +13,6 @@ import com.liferay.jenkins.results.parser.JenkinsMaster;
 import com.liferay.jenkins.results.parser.JenkinsResultsParserUtil;
 
 import java.io.File;
-import java.io.FileNotFoundException;
 import java.io.IOException;
 
 import java.util.ArrayList;
@@ -122,7 +121,7 @@ public abstract class BasePersistentResource implements PersistentResource {
 
 			boolean allSucceeded = true;
 
-			String dataS3ObjectPath = _getDataS3ObjectPath();
+			String dataS3ObjectPath = getDataS3ObjectPath();
 
 			try {
 				if (CloudBucketUtil.isS3ObjectPathAvailable(dataS3ObjectPath)) {
@@ -226,7 +225,7 @@ public abstract class BasePersistentResource implements PersistentResource {
 			return _dataJSONObject;
 		}
 
-		String dataS3ObjectPath = _getDataS3ObjectPath();
+		String dataS3ObjectPath = getDataS3ObjectPath();
 
 		if (!CloudBucketUtil.isS3ObjectPathAvailable(dataS3ObjectPath)) {
 			return null;
@@ -239,6 +238,11 @@ public abstract class BasePersistentResource implements PersistentResource {
 		catch (Exception exception) {
 			throw new RuntimeException(exception);
 		}
+	}
+
+	protected String getDataS3ObjectPath() {
+		return JenkinsResultsParserUtil.combine(
+			getBaseS3ObjectPath(), "/data.json.gz");
 	}
 
 	protected synchronized Properties getStartProperties() {
@@ -312,23 +316,7 @@ public abstract class BasePersistentResource implements PersistentResource {
 	}
 
 	protected boolean isBuildDiscarded(String buildURL) {
-		if (!JenkinsResultsParserUtil.isURL(buildURL)) {
-			return false;
-		}
-
-		try {
-			JenkinsResultsParserUtil.toString(
-				JenkinsResultsParserUtil.getLocalURL(buildURL) +
-					"/api/json?tree=number",
-				false, 0, 0, 5000);
-		}
-		catch (FileNotFoundException fileNotFoundException) {
-			return true;
-		}
-		catch (IOException ioException) {
-		}
-
-		return false;
+		return !JenkinsAPIUtil.isBuildAvailable(buildURL);
 	}
 
 	protected boolean isController() {
@@ -412,7 +400,7 @@ public abstract class BasePersistentResource implements PersistentResource {
 
 		try {
 			CloudBucketUtil.uploadS3Object(
-				String.valueOf(dataJSONObject), _getDataS3ObjectPath());
+				String.valueOf(dataJSONObject), getDataS3ObjectPath());
 		}
 		catch (IOException ioException) {
 			throw new RuntimeException(ioException);
@@ -457,11 +445,6 @@ public abstract class BasePersistentResource implements PersistentResource {
 		}
 
 		return _artifacts;
-	}
-
-	private String _getDataS3ObjectPath() {
-		return JenkinsResultsParserUtil.combine(
-			getBaseS3ObjectPath(), "/data.json.gz");
 	}
 
 	private boolean _touchArtifacts() {

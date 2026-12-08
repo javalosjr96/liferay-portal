@@ -403,6 +403,14 @@ public class AssetEntryAssetCategoryRelLocalServiceWrapper
 	}
 
 	@Override
+	public java.util.Map<Long, java.util.List<AssetEntryAssetCategoryRel>>
+		getAssetEntryAssetCategoryRelsMapByAssetEntryIds(long[] assetEntryIds) {
+
+		return _assetEntryAssetCategoryRelLocalService.
+			getAssetEntryAssetCategoryRelsMapByAssetEntryIds(assetEntryIds);
+	}
+
+	@Override
 	public com.liferay.portal.kernel.dao.orm.IndexableActionableDynamicQuery
 		getIndexableActionableDynamicQuery() {
 
@@ -494,4 +502,4 @@ public class AssetEntryAssetCategoryRelLocalServiceWrapper
 		_assetEntryAssetCategoryRelLocalService;
 
 }
-// LIFERAY-SERVICE-BUILDER-HASH:-561491171
+// LIFERAY-SERVICE-BUILDER-HASH:-80155852

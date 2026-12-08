@@ -9,6 +9,7 @@ import com.liferay.depot.model.DepotEntry;
 import com.liferay.design.library.resource.type.DesignLibraryResourceTypeContributor;
 import com.liferay.portal.kernel.security.permission.PermissionChecker;
 import com.liferay.portal.kernel.test.ReflectionTestUtil;
+import com.liferay.portal.kernel.test.util.ServiceTrackerListTestUtil;
 import com.liferay.portal.test.rule.LiferayUnitTestRule;
 
 import java.util.Arrays;
@@ -68,7 +69,8 @@ public class DesignLibraryResourceTypeContributorRegistryImplTest {
 		ReflectionTestUtil.setFieldValue(
 			designLibraryResourceTypeContributorRegistryImpl,
 			"_designLibraryResourceTypeContributors",
-			Arrays.asList(designLibraryResourceTypeContributors));
+			ServiceTrackerListTestUtil.create(
+				Arrays.asList(designLibraryResourceTypeContributors)));
 
 		return designLibraryResourceTypeContributorRegistryImpl.
 			getDesignLibraryResourceTypeContributors(

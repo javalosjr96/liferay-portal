@@ -282,6 +282,8 @@ definition {
 
 		Button.clickDone();
 
+		SelectFrame.selectFrameTop();
+
 		Alert.viewSuccessMessage();
 	}
 
@@ -358,6 +360,8 @@ definition {
 			workflowTask = ${workflowTask});
 
 		LexiconEntry.gotoVerticalEllipsisMenuItemNoError(menuItem = "Assign to Me");
+
+		WaitForElementPresent(locator1 = "IFrame#MODAL_BODY");
 
 		Workflow.confirmWorkflowAction();
 
@@ -515,6 +519,8 @@ definition {
 
 	@summary = "Default summary"
 	macro confirmWorkflowAction() {
+		WaitForElementPresent(locator1 = "MyWorkflowTasks#DIALOG_BOX_DONE_BUTTON_OR_IFRAME");
+
 		IFrame.selectConfigurationFrame();
 
 		AssertElementPresent(locator1 = "Button#DONE");
@@ -1124,6 +1130,8 @@ definition {
 		}
 
 		Workflow.confirmWorkflowAction();
+
+		SelectFrameTop();
 
 		Workflow.viewTaskAssignedToMyRoles(
 			ddlDataDefinitionName = ${ddlDataDefinitionName},

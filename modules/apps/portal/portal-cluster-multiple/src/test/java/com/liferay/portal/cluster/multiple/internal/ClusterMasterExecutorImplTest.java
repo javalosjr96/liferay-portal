@@ -8,7 +8,6 @@ package com.liferay.portal.cluster.multiple.internal;
 import com.liferay.osgi.service.tracker.collections.list.ServiceTrackerListFactory;
 import com.liferay.petra.concurrent.NoticeableFuture;
 import com.liferay.petra.reflect.ReflectionUtil;
-import com.liferay.portal.cluster.multiple.configuration.ClusterExecutorConfiguration;
 import com.liferay.portal.kernel.cluster.Address;
 import com.liferay.portal.kernel.cluster.ClusterEvent;
 import com.liferay.portal.kernel.cluster.ClusterEventListener;
@@ -26,9 +25,6 @@ import com.liferay.portal.kernel.test.rule.NewEnv;
 import com.liferay.portal.kernel.util.MethodHandler;
 import com.liferay.portal.kernel.util.MethodKey;
 import com.liferay.portal.kernel.util.Validator;
-import com.liferay.portal.test.log.LogCapture;
-import com.liferay.portal.test.log.LogEntry;
-import com.liferay.portal.test.log.LoggerTestUtil;
 import com.liferay.portal.test.rule.LiferayUnitTestRule;
 
 import java.io.Closeable;
@@ -65,7 +61,7 @@ public class ClusterMasterExecutorImplTest extends BaseClusterTestCase {
 		ClusterMasterExecutorImpl clusterMasterExecutorImpl =
 			new ClusterMasterExecutorImpl();
 
-		MockClusterExecutor mockClusterExecutor = _getMockClusterExecutor(true);
+		MockClusterExecutor mockClusterExecutor = _getMockClusterExecutor();
 
 		ReflectionTestUtil.setFieldValue(
 			clusterMasterExecutorImpl, "_clusterExecutor", mockClusterExecutor);
@@ -124,7 +120,7 @@ public class ClusterMasterExecutorImplTest extends BaseClusterTestCase {
 
 		ReflectionTestUtil.setFieldValue(
 			clusterMasterExecutorImpl, "_clusterExecutor",
-			_getMockClusterExecutor(true));
+			_getMockClusterExecutor());
 
 		try (Closeable closeable = _activate(clusterMasterExecutorImpl)) {
 			Set<ClusterMasterTokenTransitionListener>
@@ -168,13 +164,10 @@ public class ClusterMasterExecutorImplTest extends BaseClusterTestCase {
 
 	@Test
 	public void testDeactivate() throws Exception {
-
-		// Test 1, destroy when cluster link is enabled
-
 		ClusterMasterExecutorImpl clusterMasterExecutorImpl =
 			new ClusterMasterExecutorImpl();
 
-		MockClusterExecutor mockClusterExecutor = _getMockClusterExecutor(true);
+		MockClusterExecutor mockClusterExecutor = _getMockClusterExecutor();
 
 		ReflectionTestUtil.setFieldValue(
 			clusterMasterExecutorImpl, "_clusterExecutor", mockClusterExecutor);
@@ -194,108 +187,6 @@ public class ClusterMasterExecutorImplTest extends BaseClusterTestCase {
 
 		Assert.assertTrue(
 			clusterEventListeners.toString(), clusterEventListeners.isEmpty());
-
-		// Test 2, destory when cluster link is disabled
-
-		clusterMasterExecutorImpl = new ClusterMasterExecutorImpl();
-
-		ReflectionTestUtil.setFieldValue(
-			clusterMasterExecutorImpl, "_clusterExecutor",
-			_getMockClusterExecutor(false));
-
-		clusterMasterExecutorImpl.activate(_bundleContext);
-
-		clusterMasterExecutorImpl.deactivate();
-	}
-
-	@Test
-	public void testExecuteOnMasterDisabled() throws Exception {
-
-		// Test 1, execute without exception when log is eanbled
-
-		ClusterMasterExecutorImpl clusterMasterExecutorImpl =
-			new ClusterMasterExecutorImpl();
-
-		ReflectionTestUtil.setFieldValue(
-			clusterMasterExecutorImpl, "_clusterExecutor",
-			_getMockClusterExecutor(false));
-
-		clusterMasterExecutorImpl.activate(_bundleContext);
-
-		Assert.assertFalse(clusterMasterExecutorImpl.isEnabled());
-
-		String timeString = String.valueOf(System.currentTimeMillis());
-
-		MethodHandler methodHandler = new MethodHandler(
-			_TEST_METHOD, timeString);
-
-		try (LogCapture logCapture = LoggerTestUtil.configureLog4JLogger(
-				ClusterMasterExecutorImpl.class.getName(),
-				LoggerTestUtil.WARN)) {
-
-			NoticeableFuture<String> noticeableFuture =
-				clusterMasterExecutorImpl.executeOnMaster(methodHandler);
-
-			Assert.assertSame(timeString, noticeableFuture.get());
-
-			List<LogEntry> logEntries = logCapture.getLogEntries();
-
-			Assert.assertEquals(logEntries.toString(), 1, logEntries.size());
-
-			LogEntry logEntry = logEntries.get(0);
-
-			Assert.assertEquals(
-				"Executing on the local node because the cluster master " +
-					"executor is disabled",
-				logEntry.getMessage());
-		}
-
-		// Test 2, execute without exception when log is disabled
-
-		try (LogCapture logCapture = LoggerTestUtil.configureLog4JLogger(
-				ClusterMasterExecutorImpl.class.getName(),
-				LoggerTestUtil.OFF)) {
-
-			NoticeableFuture<String> noticeableFuture =
-				clusterMasterExecutorImpl.executeOnMaster(methodHandler);
-
-			Assert.assertSame(timeString, noticeableFuture.get());
-
-			List<LogEntry> logEntries = logCapture.getLogEntries();
-
-			Assert.assertTrue(logEntries.toString(), logEntries.isEmpty());
-		}
-
-		// Test 3, execute with exception
-
-		try (LogCapture logCapture = LoggerTestUtil.configureLog4JLogger(
-				ClusterMasterExecutorImpl.class.getName(),
-				LoggerTestUtil.WARN)) {
-
-			try {
-				clusterMasterExecutorImpl.executeOnMaster(null);
-
-				Assert.fail();
-			}
-			catch (SystemException systemException) {
-				Throwable throwable = systemException.getCause();
-
-				Assert.assertSame(
-					NullPointerException.class, throwable.getClass());
-
-				List<LogEntry> logEntries = logCapture.getLogEntries();
-
-				Assert.assertEquals(
-					logEntries.toString(), 1, logEntries.size());
-
-				LogEntry logEntry = logEntries.get(0);
-
-				Assert.assertEquals(
-					"Executing on the local node because the cluster master " +
-						"executor is disabled",
-					logEntry.getMessage());
-			}
-		}
 	}
 
 	@Test
@@ -306,7 +197,7 @@ public class ClusterMasterExecutorImplTest extends BaseClusterTestCase {
 		ClusterMasterExecutorImpl clusterMasterExecutorImpl =
 			new ClusterMasterExecutorImpl();
 
-		MockClusterExecutor mockClusterExecutor = _getMockClusterExecutor(true);
+		MockClusterExecutor mockClusterExecutor = _getMockClusterExecutor();
 
 		ReflectionTestUtil.setFieldValue(
 			clusterMasterExecutorImpl, "_clusterExecutor", mockClusterExecutor);
@@ -346,7 +237,7 @@ public class ClusterMasterExecutorImplTest extends BaseClusterTestCase {
 		ClusterMasterExecutorImpl clusterMasterExecutorImpl =
 			new ClusterMasterExecutorImpl();
 
-		MockClusterExecutor mockClusterExecutor = _getMockClusterExecutor(true);
+		MockClusterExecutor mockClusterExecutor = _getMockClusterExecutor();
 
 		ReflectionTestUtil.setFieldValue(
 			clusterMasterExecutorImpl, "_clusterExecutor", mockClusterExecutor);
@@ -394,37 +285,23 @@ public class ClusterMasterExecutorImplTest extends BaseClusterTestCase {
 	@Test
 	public void testInitialize() throws Exception {
 
-		// Test 1, initialize when cluster link is disabled
+		// Test 1, initialize when master exists
 
 		ClusterMasterExecutorImpl clusterMasterExecutorImpl =
 			new ClusterMasterExecutorImpl();
 
 		ReflectionTestUtil.setFieldValue(
 			clusterMasterExecutorImpl, "_clusterExecutor",
-			_getMockClusterExecutor(false));
-
-		clusterMasterExecutorImpl.activate(_bundleContext);
-
-		Assert.assertFalse(clusterMasterExecutorImpl.isEnabled());
-		Assert.assertTrue(clusterMasterExecutorImpl.isMaster());
-
-		// Test 2, initialize when cluster link is enabled and master is exist
-
-		clusterMasterExecutorImpl = new ClusterMasterExecutorImpl();
-
-		ReflectionTestUtil.setFieldValue(
-			clusterMasterExecutorImpl, "_clusterExecutor",
-			_getMockClusterExecutor(true));
+			_getMockClusterExecutor());
 
 		try (Closeable closeable = _activate(clusterMasterExecutorImpl)) {
 			Assert.assertTrue(clusterMasterExecutorImpl.isEnabled());
 			Assert.assertTrue(clusterMasterExecutorImpl.isMaster());
 		}
 
-		// Test 3, initialize when cluster link is enabled and master is not
-		// exist
+		// Test 2, initialize when master does not exist
 
-		MockClusterExecutor mockClusterExecutor = _getMockClusterExecutor(true);
+		MockClusterExecutor mockClusterExecutor = _getMockClusterExecutor();
 
 		mockClusterExecutor.setCoordinatorAddress(_TEST_ADDRESS);
 
@@ -447,13 +324,7 @@ public class ClusterMasterExecutorImplTest extends BaseClusterTestCase {
 
 		ReflectionTestUtil.setFieldValue(
 			clusterMasterExecutorImpl, "_clusterExecutor",
-			_getMockClusterExecutor(false));
-
-		clusterMasterExecutorImpl.activate(_bundleContext);
-
-		ReflectionTestUtil.setFieldValue(
-			clusterMasterExecutorImpl, "_clusterExecutor",
-			_getMockClusterExecutor(true));
+			_getMockClusterExecutor());
 
 		clusterMasterExecutorImpl.activate(_bundleContext);
 		clusterMasterExecutorImpl.deactivate();
@@ -511,9 +382,8 @@ public class ClusterMasterExecutorImplTest extends BaseClusterTestCase {
 		return clusterMasterExecutorImpl::deactivate;
 	}
 
-	private MockClusterExecutor _getMockClusterExecutor(boolean enabled) {
-		MockClusterExecutor mockClusterExecutor = new MockClusterExecutor(
-			enabled);
+	private MockClusterExecutor _getMockClusterExecutor() {
+		MockClusterExecutor mockClusterExecutor = new MockClusterExecutor();
 
 		ReflectionTestUtil.setFieldValue(
 			mockClusterExecutor, "_clusterChannelFactory",
@@ -526,29 +396,9 @@ public class ClusterMasterExecutorImplTest extends BaseClusterTestCase {
 			ServiceTrackerListFactory.open(
 				_bundleContext, ClusterEventListener.class));
 
-		mockClusterExecutor.clusterExecutorConfiguration =
-			new ClusterExecutorConfiguration() {
-
-				@Override
-				public boolean debugEnabled() {
-					return false;
-				}
-
-				@Override
-				public String[] excludedPropertyKeys() {
-					return new String[] {
-						"access_key", "connection_password",
-						"connection_username", "secret_access_key"
-					};
-				}
-
-			};
-
-		if (enabled) {
-			mockClusterExecutor.initialize(
-				"test-channel-logic-name-mock", "test-channel-properties-mock",
-				"test-channel-name-mock");
-		}
+		mockClusterExecutor.initialize(
+			"test-channel-logic-name-mock", "test-channel-properties-mock",
+			"test-channel-name-mock");
 
 		return mockClusterExecutor;
 	}
@@ -568,24 +418,11 @@ public class ClusterMasterExecutorImplTest extends BaseClusterTestCase {
 
 		@Override
 		public FutureClusterResponses execute(ClusterRequest clusterRequest) {
-			if (!_enabled) {
-				return null;
-			}
-
 			if (clusterRequest.getPayload() == _BAD_METHOD_HANDLER) {
 				throw new RuntimeException();
 			}
 
 			return super.execute(clusterRequest);
-		}
-
-		@Override
-		public List<ClusterNode> getClusterNodes() {
-			if (!isEnabled()) {
-				return Collections.emptyList();
-			}
-
-			return super.getClusterNodes();
 		}
 
 		public Address getCoordinatorAddress() {
@@ -595,15 +432,6 @@ public class ClusterMasterExecutorImplTest extends BaseClusterTestCase {
 				clusterChannel.getClusterReceiver();
 
 			return clusterReceiver.getCoordinatorAddress();
-		}
-
-		@Override
-		public ClusterNode getLocalClusterNode() {
-			if (!_enabled) {
-				return null;
-			}
-
-			return super.getLocalClusterNode();
 		}
 
 		public String getLocalClusterNodeId() {
@@ -618,16 +446,7 @@ public class ClusterMasterExecutorImplTest extends BaseClusterTestCase {
 				throw new NullPointerException();
 			}
 
-			if (!_enabled) {
-				return false;
-			}
-
 			return super.isClusterNodeAlive(clusterNodeId);
-		}
-
-		@Override
-		public boolean isEnabled() {
-			return _enabled;
 		}
 
 		public void setCoordinatorAddress(Address address) throws Exception {
@@ -641,12 +460,6 @@ public class ClusterMasterExecutorImplTest extends BaseClusterTestCase {
 
 			field.set(clusterReceiver, address);
 		}
-
-		private MockClusterExecutor(boolean enabled) {
-			_enabled = enabled;
-		}
-
-		private final boolean _enabled;
 
 	}
 

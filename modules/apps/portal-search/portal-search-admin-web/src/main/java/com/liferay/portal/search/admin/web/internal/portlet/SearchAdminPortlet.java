@@ -7,12 +7,12 @@ package com.liferay.portal.search.admin.web.internal.portlet;
 
 import com.liferay.osgi.service.tracker.collections.map.ServiceTrackerMap;
 import com.liferay.osgi.service.tracker.collections.map.ServiceTrackerMapFactory;
+import com.liferay.petra.function.transform.TransformUtil;
 import com.liferay.portal.configuration.metatype.bnd.util.ConfigurableUtil;
 import com.liferay.portal.kernel.language.Language;
 import com.liferay.portal.kernel.module.service.Snapshot;
 import com.liferay.portal.kernel.portlet.bridges.mvc.MVCPortlet;
 import com.liferay.portal.kernel.util.GetterUtil;
-import com.liferay.portal.kernel.util.ListUtil;
 import com.liferay.portal.kernel.util.ParamUtil;
 import com.liferay.portal.kernel.util.Portal;
 import com.liferay.portal.kernel.util.WebKeys;
@@ -29,7 +29,6 @@ import com.liferay.portal.search.configuration.ReindexConfiguration;
 import com.liferay.portal.search.engine.SearchEngineInformation;
 import com.liferay.portal.search.index.IndexInformation;
 import com.liferay.portal.search.spi.reindexer.IndexReindexer;
-import com.liferay.portal.search.spi.reindexer.IndexReindexerRegistry;
 
 import jakarta.portlet.Portlet;
 import jakarta.portlet.PortletException;
@@ -38,7 +37,6 @@ import jakarta.portlet.RenderResponse;
 
 import java.io.IOException;
 
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -90,14 +88,6 @@ public class SearchAdminPortlet extends MVCPortlet {
 		searchAdminDisplayContextBuilder.setIndexInformation(
 			_indexInformationSnapshot.get());
 
-		List<String> indexReindexerClassNames = ListUtil.fromCollection(
-			_indexReindexerRegistry.getIndexReindexerClassNames());
-
-		Collections.sort(indexReindexerClassNames);
-
-		searchAdminDisplayContextBuilder.setIndexReindexerClassNames(
-			indexReindexerClassNames);
-
 		SearchAdminDisplayContext searchAdminDisplayContext =
 			searchAdminDisplayContextBuilder.build();
 
@@ -144,20 +134,27 @@ public class SearchAdminPortlet extends MVCPortlet {
 					new IndexActionsDisplayContextBuilder(
 						_language, _portal, _reindexConfiguration,
 						renderRequest, _searchCapabilities);
-
 			Map<String, List<String>> indexReindexerClassNamesMap =
 				new TreeMap<>();
 
+			long companyId = _portal.getCompanyId(renderRequest);
+
 			for (String category : _serviceTrackerMap.keySet()) {
-				List<String> categoryClassNames = new ArrayList<>();
+				List<String> categoryClassNames = TransformUtil.transform(
+					_serviceTrackerMap.getService(category),
+					indexReindexer -> {
+						if (!indexReindexer.isEnabled(companyId)) {
+							return null;
+						}
 
-				for (IndexReindexer indexReindexer :
-						_serviceTrackerMap.getService(category)) {
+						Class<? extends IndexReindexer> clazz =
+							indexReindexer.getClass();
 
-					Class<? extends IndexReindexer> clazz =
-						indexReindexer.getClass();
+						return clazz.getName();
+					});
 
-					categoryClassNames.add(clazz.getName());
+				if (categoryClassNames.isEmpty()) {
+					continue;
 				}
 
 				Collections.sort(categoryClassNames);
@@ -211,15 +208,12 @@ public class SearchAdminPortlet extends MVCPortlet {
 			true);
 
 	@Reference
-	private IndexReindexerRegistry _indexReindexerRegistry;
-
-	@Reference
 	private Language _language;
 
 	@Reference
 	private Portal _portal;
 
-	private volatile ReindexConfiguration _reindexConfiguration;
+	private ReindexConfiguration _reindexConfiguration;
 
 	@Reference
 	private SearchCapabilities _searchCapabilities;

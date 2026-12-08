@@ -2,46 +2,38 @@ import ClayAlert from '@clayui/alert';
 import ClayForm from '@clayui/form';
 import DisconnectDataSourceModal from 'shared/components/modals/DisconnectDataSourceModal';
 import React from 'react';
-import {Alert} from 'shared/types';
 import {ConnectSalesforceAuth} from 'settings/components/salesforce/ConnectSalesforceAuth';
 import {DataSourceStatuses} from 'shared/util/constants';
 import {disconnect} from 'shared/api/data-source';
-import {Routes, toRoute} from 'shared/util/router';
 import {updateSearchParams} from 'settings/components/base-page/utis';
-import {useHistoryAdapter} from 'shared/hooks/useHistoryAdapter';
 import {useModal} from '@clayui/modal';
 import {useWizardPage} from '../../base-page/WizardPageContext';
 import {WizardPageButtonGroup} from 'settings/components/base-page/WizardPageButtonGroup';
+import {usePageConfig} from 'shared/context/pageConfig';
 
 interface IConnectSalesforceStepProps {
-	addAlert: Alert.AddAlert;
 	groupId: string;
 	onNext: () => void;
 }
 
 const ConnectSalesforceStep = ({
-	addAlert,
 	groupId,
 	onNext,
 }: IConnectSalesforceStepProps) => {
-	const history = useHistoryAdapter();
+	const {dataSourcesURL} = usePageConfig();
+
 	const {dataSource, refetchDataSource} = useWizardPage();
 	const modal = useModal();
 
 	if (!dataSource) {
 		return (
 			<ConnectSalesforceAuth
-				addAlert={addAlert}
 				buttonProps={{block: true}}
 				onCancel={() => {
-					history.push(
-						toRoute(Routes.SETTINGS_DATA_SOURCE_LIST, {
-							groupId,
-						})
-					);
+					Liferay.Util.navigate(dataSourcesURL);
 				}}
 				onSubmit={(dataSource) => {
-					updateSearchParams(history, 'dataSourceId', dataSource.id);
+					updateSearchParams('dataSourceId', dataSource.id);
 
 					onNext();
 				}}
@@ -68,7 +60,6 @@ const ConnectSalesforceStep = ({
 				</ClayAlert>
 
 				<ConnectSalesforceAuth
-					addAlert={addAlert}
 					buttonProps={{block: true}}
 					dataSource={dataSource}
 					disabled
@@ -87,7 +78,6 @@ const ConnectSalesforceStep = ({
 
 				{modal.open && (
 					<DisconnectDataSourceModal
-						addAlert={addAlert}
 						errorMessage={Liferay.Language.get(
 							'there-was-an-error-processing-your-request.-try-again.-if-the-problem-persists,-please-contact-support'
 						)}
@@ -112,15 +102,10 @@ const ConnectSalesforceStep = ({
 
 	return (
 		<ConnectSalesforceAuth
-			addAlert={addAlert}
 			buttonProps={{block: true}}
 			dataSource={dataSource}
 			onCancel={() => {
-				history.push(
-					toRoute(Routes.SETTINGS_DATA_SOURCE_LIST, {
-						groupId,
-					})
-				);
+				Liferay.Util.navigate(dataSourcesURL);
 			}}
 			onSubmit={onNext}
 		/>

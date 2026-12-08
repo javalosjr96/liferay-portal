@@ -1,0 +1,95 @@
+/**
+ * SPDX-FileCopyrightText: (c) 2026 Liferay, Inc. https://liferay.com
+ * SPDX-License-Identifier: LGPL-2.1-or-later OR LicenseRef-Liferay-DXP-EULA-2.0.0-2023-06
+ */
+
+package com.liferay.cdn.internal.provider;
+
+import com.liferay.cdn.configuration.CDNConfiguration;
+import com.liferay.cdn.provider.CDNProvider;
+import com.liferay.petra.string.StringBundler;
+import com.liferay.petra.string.StringPool;
+import com.liferay.portal.kernel.json.JSONObject;
+import com.liferay.portal.kernel.json.JSONUtil;
+import com.liferay.portal.kernel.servlet.HttpHeaders;
+import com.liferay.portal.kernel.util.ContentTypes;
+import com.liferay.portal.kernel.util.Http;
+import com.liferay.portal.kernel.util.URLCodec;
+import com.liferay.portal.kernel.util.Validator;
+import com.liferay.portal.security.key.secret.SecretResolverUtil;
+
+import java.util.Collection;
+import java.util.Locale;
+
+import org.osgi.service.component.annotations.Component;
+
+/**
+ * @author Gianmarco Brunialti Masera
+ */
+@Component(
+	property = "cdn.provider.key=cloudflare", service = CDNProvider.class
+)
+public class CloudflareCDNProvider extends BaseCDNProvider {
+
+	@Override
+	public String getKey() {
+		return "cloudflare";
+	}
+
+	@Override
+	public int getMaxCacheTagsPerRequest() {
+		return 100;
+	}
+
+	@Override
+	public String getName(Locale locale) {
+		return "Cloudflare";
+	}
+
+	@Override
+	public int purgeAll(long companyId) throws Exception {
+		return _purge(companyId, JSONUtil.put("purge_everything", true));
+	}
+
+	@Override
+	public int purgeByCacheTags(
+			Collection<String> cacheTags, long companyId, boolean softPurge)
+		throws Exception {
+
+		return _purge(
+			companyId,
+			JSONUtil.put("tags", JSONUtil.putAll(cacheTags.toArray())));
+	}
+
+	private int _purge(long companyId, JSONObject jsonObject) throws Exception {
+		Http.Options options = new Http.Options();
+
+		CDNConfiguration cdnConfiguration = getCDNConfiguration(companyId);
+
+		String apiKey = SecretResolverUtil.resolve(
+			companyId, cdnConfiguration.apiKey());
+
+		options.addHeader(HttpHeaders.AUTHORIZATION, "Bearer " + apiKey);
+
+		options.setBody(
+			jsonObject.toString(), ContentTypes.APPLICATION_JSON,
+			StringPool.UTF8);
+
+		String endpoint = cdnConfiguration.endpoint();
+
+		if (Validator.isNull(endpoint)) {
+			endpoint = "https://api.cloudflare.com";
+		}
+
+		options.setLocation(
+			StringBundler.concat(
+				endpoint, "/client/v4/zones/",
+				URLCodec.encodeURL(cdnConfiguration.serviceId()),
+				"/purge_cache"));
+
+		options.setPost(true);
+
+		return purge(options);
+	}
+
+}

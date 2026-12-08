@@ -20,18 +20,6 @@ import com.liferay.portal.odata.filter.expression.PrimitivePropertyExpression;
 import com.liferay.portal.odata.filter.expression.PropertyExpression;
 import com.liferay.portal.odata.filter.expression.UnaryExpression;
 import com.liferay.portal.odata.filter.expression.factory.ExpressionFactory;
-import com.liferay.portal.odata.internal.filter.expression.BinaryExpressionImpl;
-import com.liferay.portal.odata.internal.filter.expression.CollectionPropertyExpressionImpl;
-import com.liferay.portal.odata.internal.filter.expression.ComplexPropertyExpressionImpl;
-import com.liferay.portal.odata.internal.filter.expression.LambdaFunctionExpressionImpl;
-import com.liferay.portal.odata.internal.filter.expression.LambdaVariableExpressionImpl;
-import com.liferay.portal.odata.internal.filter.expression.ListExpressionImpl;
-import com.liferay.portal.odata.internal.filter.expression.LiteralExpressionImpl;
-import com.liferay.portal.odata.internal.filter.expression.MemberExpressionImpl;
-import com.liferay.portal.odata.internal.filter.expression.MethodExpressionImpl;
-import com.liferay.portal.odata.internal.filter.expression.NavigationPropertyExpressionImpl;
-import com.liferay.portal.odata.internal.filter.expression.PrimitivePropertyExpressionImpl;
-import com.liferay.portal.odata.internal.filter.expression.UnaryExpressionImpl;
 
 import java.util.List;
 
@@ -49,7 +37,7 @@ public class ExpressionFactoryImpl implements ExpressionFactory {
 		BinaryExpression.Operation operation,
 		Expression rightOperationExpression) {
 
-		return new BinaryExpressionImpl(
+		return new BinaryExpression(
 			leftOperationExpression, operation, rightOperationExpression);
 	}
 
@@ -58,15 +46,15 @@ public class ExpressionFactoryImpl implements ExpressionFactory {
 		LambdaFunctionExpression lambdaFunctionExpression,
 		PropertyExpression propertyExpression) {
 
-		return new CollectionPropertyExpressionImpl(
-			propertyExpression, lambdaFunctionExpression);
+		return new CollectionPropertyExpression(
+			lambdaFunctionExpression, propertyExpression);
 	}
 
 	@Override
 	public ComplexPropertyExpression createComplexPropertyExpression(
 		String name, PropertyExpression propertyExpression) {
 
-		return new ComplexPropertyExpressionImpl(name, propertyExpression);
+		return new ComplexPropertyExpression(name, propertyExpression);
 	}
 
 	@Override
@@ -74,14 +62,14 @@ public class ExpressionFactoryImpl implements ExpressionFactory {
 		LambdaFunctionExpression.Type type, String variableName,
 		Expression expression) {
 
-		return new LambdaFunctionExpressionImpl(type, variableName, expression);
+		return new LambdaFunctionExpression(type, variableName, expression);
 	}
 
 	@Override
 	public LambdaVariableExpression createLambdaVariableExpression(
 		String variable) {
 
-		return new LambdaVariableExpressionImpl(variable);
+		return new LambdaVariableExpression(variable);
 	}
 
 	@Override
@@ -89,7 +77,7 @@ public class ExpressionFactoryImpl implements ExpressionFactory {
 		Expression leftOperationExpression, ListExpression.Operation operation,
 		List<Expression> rightOperationExpressions) {
 
-		return new ListExpressionImpl(
+		return new ListExpression(
 			leftOperationExpression, operation, rightOperationExpressions);
 	}
 
@@ -97,40 +85,40 @@ public class ExpressionFactoryImpl implements ExpressionFactory {
 	public LiteralExpression createLiteralExpression(
 		String text, LiteralExpression.Type type) {
 
-		return new LiteralExpressionImpl(text, type);
+		return new LiteralExpression(text, type);
 	}
 
 	@Override
 	public MemberExpression createMemberExpression(Expression expression) {
-		return new MemberExpressionImpl(expression);
+		return new MemberExpression(expression);
 	}
 
 	@Override
 	public MethodExpression createMethodExpression(
 		List<Expression> expressions, MethodExpression.Type type) {
 
-		return new MethodExpressionImpl(expressions, type);
+		return new MethodExpression(expressions, type);
 	}
 
 	@Override
 	public NavigationPropertyExpression createNavigationPropertyExpression(
 		String name, NavigationPropertyExpression.Type type) {
 
-		return new NavigationPropertyExpressionImpl(name, type);
+		return new NavigationPropertyExpression(name, type);
 	}
 
 	@Override
 	public PrimitivePropertyExpression createPrimitivePropertyExpression(
 		String name) {
 
-		return new PrimitivePropertyExpressionImpl(name);
+		return new PrimitivePropertyExpression(name);
 	}
 
 	@Override
 	public UnaryExpression createUnaryExpression(
 		Expression expression, UnaryExpression.Operation operation) {
 
-		return new UnaryExpressionImpl(expression, operation);
+		return new UnaryExpression(expression, operation);
 	}
 
 }

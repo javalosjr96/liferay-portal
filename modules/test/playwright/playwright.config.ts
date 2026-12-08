@@ -48,7 +48,8 @@ import {config as commerceAccountWebConfig} from './tests/commerce/commerce-acco
 import {config as commerceCartContentWebConfig} from './tests/commerce/commerce-cart-content-web/main/config';
 import {config as commerceCatalogWebConfig} from './tests/commerce/commerce-catalog-web/main/config';
 import {config as commerceChannelWebConfig} from './tests/commerce/commerce-channel-web/main/config';
-import {config as commerceCheckoutWebClientExtensionConfig} from './tests/commerce/commerce-checkout-web/client-extension/config';
+import {config as commerceCheckoutWebClientExtensionCheckoutStepConfig} from './tests/commerce/commerce-checkout-web/client-extension-checkout-step/config';
+import {config as commerceCheckoutWebClientExtensionShippingEngineConfig} from './tests/commerce/commerce-checkout-web/client-extension-shipping-engine/config';
 import {config as commerceCheckoutWebConfig} from './tests/commerce/commerce-checkout-web/main/config';
 import {config as commerceCurrencyWebConfig} from './tests/commerce/commerce-currency-web/main/config';
 import {config as commerceDiscountContentWebConfig} from './tests/commerce/commerce-discount-content-web/main/config';
@@ -128,6 +129,7 @@ import {config as frontendTaglibConfig} from './tests/frontend-taglib/main/confi
 import {config as frontendTaglibSpaOffConfig} from './tests/frontend-taglib/spa-off/config';
 import {config as frontendTheme} from './tests/frontend-theme/main/config';
 import {config as headlessBuilderImplConfig} from './tests/headless-builder-impl/main/config';
+import {config as headlessBuilderWebClusterConfig} from './tests/headless-builder-web/cluster/config';
 import {config as headlessBuilderWebConfig} from './tests/headless-builder-web/main/config';
 import {config as headlessDiscoveryWebConfig} from './tests/headless-discovery-web/main/config';
 import {config as iframeWebConfig} from './tests/iframe-web/main/config';
@@ -257,10 +259,12 @@ import {config as pageManagementSiteTeardownConfig} from './tests/setup/page-man
 import {config as siteCmsSiteConfig} from './tests/setup/site-cms-site/main/config';
 import {config as siteCmsSiteTeardownConfig} from './tests/setup/site-cms-site/teardown/config';
 import {config as siteAdminWebConfig} from './tests/site-admin-web/main/config';
+import {config as siteCmsSiteInitializerDefaultValuesConfig} from './tests/site-cms-site-initializer/default-values/config';
 import {config as siteCmsSiteInitializerConfig} from './tests/site-cms-site-initializer/main/config';
 import {config as siteCmsSiteInitializerPermissionsConfig} from './tests/site-cms-site-initializer/permissions/config';
 import {config as siteCmsSiteInitializerStructureBuilderConfig} from './tests/site-cms-site-initializer/structure-builder/config';
 import {config as siteCmsStandaloneSiteInitializerConfig} from './tests/site-cms-standalone-site-initializer/main/config';
+import {config as siteInitializerTeaserShowcaseConfig} from './tests/site-initializer-teaser-showcase/main/config';
 import {config as siteMySitesWebConfig} from './tests/site-my-sites-web/main/config';
 import {config as siteNavigationAdminWebConfig} from './tests/site-navigation-admin-web/main/config';
 import {config as siteNavigationBreadcrumbWebConfig} from './tests/site-navigation-breadcrumb-web/main/config';
@@ -343,7 +347,8 @@ export default defineConfig({
 		commerceCartContentWebConfig,
 		commerceCatalogWebConfig,
 		commerceChannelWebConfig,
-		commerceCheckoutWebClientExtensionConfig,
+		commerceCheckoutWebClientExtensionCheckoutStepConfig,
+		commerceCheckoutWebClientExtensionShippingEngineConfig,
 		commerceCheckoutWebConfig,
 		commerceCurrencyWebConfig,
 		commerceDiscountContentWebConfig,
@@ -424,6 +429,7 @@ export default defineConfig({
 		frontendTaglibSpaOffConfig,
 		frontendTheme,
 		headlessBuilderImplConfig,
+		headlessBuilderWebClusterConfig,
 		headlessBuilderWebConfig,
 		headlessDiscoveryWebConfig,
 		iframeWebConfig,
@@ -552,9 +558,11 @@ export default defineConfig({
 		serverAdminWebDatabaseMigrationConfig,
 		siteAdminWebConfig,
 		siteCmsSiteInitializerConfig,
+		siteCmsSiteInitializerDefaultValuesConfig,
 		siteCmsSiteInitializerPermissionsConfig,
 		siteCmsSiteInitializerStructureBuilderConfig,
 		siteCmsStandaloneSiteInitializerConfig,
+		siteInitializerTeaserShowcaseConfig,
 		siteMySitesWebConfig,
 		siteNavigationAdminWebConfig,
 		siteNavigationBreadcrumbWebConfig,

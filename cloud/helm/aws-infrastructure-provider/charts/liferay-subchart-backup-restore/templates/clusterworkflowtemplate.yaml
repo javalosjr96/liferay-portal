@@ -95,12 +95,13 @@ spec:
                         template: clean-up-s3-bucket
         -   container:
                 args:
-                    -   "s3"
-                    -   "rm"
+                    -   s3
+                    -   rm
                     -   "s3://{{ "{{" }}inputs.parameters.s3-bucket-id}}/"
-                    -   "--only-show-errors"
-                    -   "--recursive"
-                command: ["aws"]
+                    -   --only-show-errors
+                    -   --recursive
+                command:
+                    -   aws
                 env:
                     -   name: HOME
                         value: /tmp
@@ -139,12 +140,13 @@ spec:
                         valueFrom:
                             path: /tmp/s3-bucket-id-inactive.txt
             script:
-                command: [sh]
+                command:
+                    -   sh
                 image: "{{ .Values.images.helmKubectl.repository }}:{{ .Values.images.helmKubectl.tag }}"
                 resources:
                     {{- .Values.resources.default | toYaml | nindent 20 }}
                 source: |-
-                    {{- tpl (.Files.Get "scripts/get-current-infrastructure-state.sh") . | nindent 20 }}
+                    {{- tpl (.Files.Get "scripts/get_current_infrastructure_state.sh") . | nindent 20 }}
         -   inputs:
                 parameters:
                     -   name: backup-vault-name
@@ -158,7 +160,8 @@ spec:
                         valueFrom:
                             path: /tmp/s3-recovery-point-arn.txt
             script:
-                command: [sh]
+                command:
+                    -   sh
                 env:
                     -   name: HOME
                         value: /tmp
@@ -166,14 +169,15 @@ spec:
                 resources:
                     {{- .Values.resources.default | toYaml | nindent 20 }}
                 source: |-
-                    {{- tpl (.Files.Get "scripts/get-peer-recovery-points.sh") . | nindent 20 }}
+                    {{- tpl (.Files.Get "scripts/get_peer_recovery_points.sh") . | nindent 20 }}
         -   container:
                 args:
                     -   rollout
                     -   restart
                     -   statefulset
                     -   "{{ "{{" }}inputs.parameters.liferay-workload-name}}"
-                command: [kubectl]
+                command:
+                    -   kubectl
                 image: "{{ .Values.images.helmKubectl.repository }}:{{ .Values.images.helmKubectl.tag }}"
                 resources:
                     {{- .Values.resources.default | toYaml | nindent 20 }}
@@ -188,7 +192,8 @@ spec:
                     -   statefulset
                     -   "{{ "{{" }}inputs.parameters.liferay-workload-name}}"
                     -   --timeout={{ .Values.liferayWorkload.rolloutTimeout }}
-                command: [kubectl]
+                command:
+                    -   kubectl
                 image: "{{ .Values.images.helmKubectl.repository }}:{{ .Values.images.helmKubectl.tag }}"
                 resources:
                     {{- .Values.resources.default | toYaml | nindent 20 }}
@@ -294,12 +299,13 @@ spec:
             name: main
         -   name: reset-restore-phase
             script:
-                command: [sh]
+                command:
+                    -   sh
                 image: "{{ .Values.images.helmKubectl.repository }}:{{ .Values.images.helmKubectl.tag }}"
                 resources:
                     {{- .Values.resources.default | toYaml | nindent 20 }}
                 source: |-
-                    {{- tpl (.Files.Get "scripts/reset-restore-phase.sh") . | nindent 20 }}
+                    {{- tpl (.Files.Get "scripts/reset_restore_phase.sh") . | nindent 20 }}
         -   inputs:
                 parameters:
                     -   name: backup-service-role-arn
@@ -307,7 +313,8 @@ spec:
                     -   name: s3-recovery-point-arn
             name: restore-s3-bucket
             script:
-                command: [sh]
+                command:
+                    -   sh
                 env:
                     -   name: HOME
                         value: /tmp
@@ -315,7 +322,7 @@ spec:
                 resources:
                     {{- .Values.resources.default | toYaml | nindent 20 }}
                 source: |-
-                    {{- tpl (.Files.Get "scripts/restore-s3-bucket.sh") . | nindent 20 }}
+                    {{- tpl (.Files.Get "scripts/restore_s3_bucket.sh") . | nindent 20 }}
         -   inputs:
                 parameters:
                     -   name: liferay-workload-name
@@ -373,7 +380,8 @@ spec:
                     -   name: data-inactive
             name: sanitize-database
             script:
-                command: [sh]
+                command:
+                    -   sh
                 env:
                     -   name: DATABASE_ENDPOINT
                         valueFrom:
@@ -395,11 +403,11 @@ spec:
                             secretKeyRef:
                                 key: username
                                 name: liferay-database-{{ "{{" }}inputs.parameters.data-inactive}}-credentials
-                image: "{{ .Values.images.postgres.repository }}:{{ .Values.images.postgres.tag }}"
+                image: {{ include "backupRestore.databaseClientImage" . | quote }}
                 resources:
                     {{- .Values.resources.default | toYaml | nindent 20 }}
                 source: |-
-                    {{- tpl (.Files.Get "scripts/sanitize-database.sh") . | nindent 20 }}
+                    {{- tpl (.Files.Get "scripts/sanitize_database.sh") . | nindent 20 }}
                 volumeMounts:
                     -   mountPath: /restore-sanitization
                         name: restore-sanitization
@@ -414,11 +422,12 @@ spec:
                     -   name: expected-generation
             name: wait-for-infrastructure
             script:
-                command: [sh]
+                command:
+                    -   sh
                 image: "{{ .Values.images.helmKubectl.repository }}:{{ .Values.images.helmKubectl.tag }}"
                 resources:
                     {{- .Values.resources.default | toYaml | nindent 20 }}
                 source: |-
-                    {{- tpl (.Files.Get "scripts/wait-for-infrastructure.sh") . | nindent 20 }}
+                    {{- tpl (.Files.Get "scripts/wait_for_infrastructure.sh") . | nindent 20 }}
     ttlStrategy:
         {{- .Values.argo.workflowSpec.ttlStrategy | toYaml | nindent 8 }}

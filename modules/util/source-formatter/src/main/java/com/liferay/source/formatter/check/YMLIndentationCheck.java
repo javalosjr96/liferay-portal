@@ -13,6 +13,8 @@ import com.liferay.source.formatter.check.util.YMLSourceUtil;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * @author Alan Huang
@@ -23,10 +25,80 @@ public class YMLIndentationCheck extends BaseFileCheck {
 	protected String doProcess(
 		String fileName, String absolutePath, String content) {
 
-		return _checkIndentation(content);
+		_checkTemplateDirectiveIndentation(fileName, content);
+
+		return _fixIndentation(content);
 	}
 
-	private String _checkIndentation(String content) {
+	private void _checkTemplateDirectiveIndentation(
+		String fileName, String content) {
+
+		String[] lines = content.split("\n");
+
+		List<String> openTemplateDirectiveLeadingSpacesList = new ArrayList<>();
+
+		for (int i = 0; i < lines.length; i++) {
+			String line = lines[i];
+
+			String trimmedLine = StringUtil.trim(line);
+
+			if (trimmedLine.isEmpty()) {
+				continue;
+			}
+
+			Matcher matcher = _templateDirectivePattern.matcher(trimmedLine);
+
+			if (!matcher.matches()) {
+				continue;
+			}
+
+			String leadingSpaces = SourceUtil.getLeadingSpaces(line);
+
+			if (matcher.group(1) == null) {
+				if (openTemplateDirectiveLeadingSpacesList.isEmpty()) {
+					continue;
+				}
+
+				String openTemplateDirectiveLeadingSpaces =
+					openTemplateDirectiveLeadingSpacesList.get(
+						openTemplateDirectiveLeadingSpacesList.size() - 1);
+
+				if (!leadingSpaces.equals(openTemplateDirectiveLeadingSpaces)) {
+					addMessage(
+						fileName,
+						"Template directive should be aligned with its " +
+							"opening directive",
+						i + 1);
+				}
+
+				if (matcher.group(2) != null) {
+					openTemplateDirectiveLeadingSpacesList.remove(
+						openTemplateDirectiveLeadingSpacesList.size() - 1);
+				}
+
+				continue;
+			}
+
+			openTemplateDirectiveLeadingSpacesList.add(leadingSpaces);
+
+			String nextContentLeadingSpaces = _getNextContentLeadingSpaces(
+				lines, i);
+
+			if ((nextContentLeadingSpaces == null) ||
+				leadingSpaces.equals(nextContentLeadingSpaces)) {
+
+				continue;
+			}
+
+			addMessage(
+				fileName,
+				"Template directive should be aligned with the content it " +
+					"wraps",
+				i + 1);
+		}
+	}
+
+	private String _fixIndentation(String content) {
 		String[] lines = content.split("\n");
 
 		if (lines.length == 1) {
@@ -139,7 +211,7 @@ public class YMLIndentationCheck extends BaseFileCheck {
 
 			String subdefinition = definition.substring(firstLine.length() + 1);
 
-			subdefinition = _checkIndentation(subdefinition);
+			subdefinition = _fixIndentation(subdefinition);
 
 			lines = subdefinition.split("\n");
 
@@ -173,5 +245,57 @@ public class YMLIndentationCheck extends BaseFileCheck {
 
 		return sb1.toString();
 	}
+
+	private String _getNextContentLeadingSpaces(String[] lines, int index) {
+		boolean insideTemplateAction = false;
+		int level = 0;
+
+		for (int i = index + 1; i < lines.length; i++) {
+			String trimmedLine = StringUtil.trim(lines[i]);
+
+			if (trimmedLine.isEmpty()) {
+				continue;
+			}
+
+			if (insideTemplateAction) {
+				if (trimmedLine.contains("}}")) {
+					insideTemplateAction = false;
+				}
+
+				continue;
+			}
+
+			Matcher matcher = _templateDirectivePattern.matcher(trimmedLine);
+
+			if (!matcher.matches()) {
+				if (trimmedLine.startsWith("{{-")) {
+					if (!trimmedLine.contains("}}")) {
+						insideTemplateAction = true;
+					}
+
+					continue;
+				}
+
+				return SourceUtil.getLeadingSpaces(lines[i]);
+			}
+
+			if (matcher.group(1) != null) {
+				level++;
+			}
+			else if (matcher.group(2) != null) {
+				level--;
+
+				if (level < 0) {
+					return null;
+				}
+			}
+		}
+
+		return null;
+	}
+
+	private static final Pattern _templateDirectivePattern = Pattern.compile(
+		"\\{\\{- *(?:(block|define|if|range|with)|else|(end))\\b" +
+			"(?:(?!\\}\\}).)*\\}\\}");
 
 }

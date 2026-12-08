@@ -1,7 +1,6 @@
 import React from 'react';
 import TableData from '../TableData';
 import {render} from '@testing-library/react';
-import {MemoryRouter} from 'react-router';
 
 describe('TableData', () => {
 	it('should render', () => {
@@ -12,9 +11,7 @@ describe('TableData', () => {
 
 	it('should render with Link', () => {
 		const {container, getAllByText} = render(
-			<MemoryRouter>
-				<TableData title='My Title' url='foo/bar' />
-			</MemoryRouter>
+			<TableData title='My Title' url='/foo/bar' />
 		);
 
 		expect(container.querySelector('a')).toHaveAttribute(
@@ -30,7 +27,7 @@ describe('TableData', () => {
 		);
 
 		expect(container.querySelector('.text-secondary')).toBeTruthy();
-		expect(getByText('Empty Message')).toBeTruthy();
+		expect(getByText('Empty Message')).toBeInTheDocument();
 	});
 
 	it('should render when the body lacks the dxp class', () => {

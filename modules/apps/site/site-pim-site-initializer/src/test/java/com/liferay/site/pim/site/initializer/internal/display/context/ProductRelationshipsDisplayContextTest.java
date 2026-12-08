@@ -11,6 +11,7 @@ import com.liferay.frontend.taglib.clay.servlet.taglib.util.CreationMenu;
 import com.liferay.frontend.taglib.clay.servlet.taglib.util.DropdownItem;
 import com.liferay.info.constants.InfoDisplayWebKeys;
 import com.liferay.object.model.ObjectEntry;
+import com.liferay.object.model.ObjectEntryFolder;
 import com.liferay.object.service.ObjectEntryLocalService;
 import com.liferay.object.service.ObjectEntryServiceUtil;
 import com.liferay.petra.string.StringBundler;
@@ -26,6 +27,7 @@ import com.liferay.portal.kernel.test.ReflectionTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.theme.ThemeDisplay;
 import com.liferay.portal.kernel.util.HashMapBuilder;
+import com.liferay.portal.kernel.util.PortalUtil;
 import com.liferay.portal.kernel.util.URLCodec;
 import com.liferay.portal.kernel.util.WebKeys;
 import com.liferay.portal.test.rule.LiferayUnitTestRule;
@@ -130,7 +132,9 @@ public class ProductRelationshipsDisplayContextTest {
 					FeatureFlagManagerUtil.class);
 			MockedStatic<ObjectEntryServiceUtil>
 				objectEntryServiceUtilMockedStatic = Mockito.mockStatic(
-					ObjectEntryServiceUtil.class)) {
+					ObjectEntryServiceUtil.class);
+			MockedStatic<PortalUtil> portalUtilMockedStatic =
+				Mockito.mockStatic(PortalUtil.class)) {
 
 			featureFlagManagerUtilMockedStatic.when(
 				() -> FeatureFlagManagerUtil.isEnabled(
@@ -162,11 +166,16 @@ public class ProductRelationshipsDisplayContextTest {
 			_mockModelResourcePermission(
 				true, objectEntry, objectEntryServiceUtilMockedStatic);
 
+			long objectEntryFolderClassNameId = RandomTestUtil.randomLong();
+
+			portalUtilMockedStatic.when(
+				() -> PortalUtil.getClassNameId(ObjectEntryFolder.class)
+			).thenReturn(
+				objectEntryFolderClassNameId
+			);
+
 			dropdownItems = _getPrimaryDropdownItems(
 				productRelationshipsDisplayContext.getCreationMenu());
-
-			Assert.assertEquals(
-				dropdownItems.toString(), 1, dropdownItems.size());
 
 			DropdownItem dropdownItem = dropdownItems.get(0);
 
@@ -192,14 +201,18 @@ public class ProductRelationshipsDisplayContextTest {
 				searchAPIURL.contains(
 					URLCodec.encodeURL(
 						StringBundler.concat(
-							"cmsSection eq 'products' and groupIds/any(g:g eq ",
-							objectEntry.getGroupId(),
+							"classNameId ne ", objectEntryFolderClassNameId,
+							" and cmsSection eq 'products' and ",
+							"groupIds/any(g:g eq ", objectEntry.getGroupId(),
 							") and not (entryClassPK in (",
 							objectEntry.getObjectEntryId()))));
 			Assert.assertTrue(
 				searchAPIURL, searchAPIURL.contains("{relatedObjectEntryIds}"));
 
 			Assert.assertEquals("Product Title", data.get("title"));
+
+			Assert.assertEquals(
+				dropdownItems.toString(), 1, dropdownItems.size());
 		}
 	}
 
@@ -297,10 +310,6 @@ public class ProductRelationshipsDisplayContextTest {
 			fdsActionDropdownItems =
 				productRelationshipsDisplayContext.getFDSActionDropdownItems();
 
-			Assert.assertEquals(
-				fdsActionDropdownItems.toString(), 4,
-				fdsActionDropdownItems.size());
-
 			FDSActionDropdownItem fdsActionDropdownItem =
 				fdsActionDropdownItems.get(0);
 
@@ -372,6 +381,10 @@ public class ProductRelationshipsDisplayContextTest {
 			Assert.assertEquals("delete", data.get("id"));
 			Assert.assertNull(data.get("method"));
 			Assert.assertEquals("delete", data.get("permissionKey"));
+
+			Assert.assertEquals(
+				fdsActionDropdownItems.toString(), 4,
+				fdsActionDropdownItems.size());
 		}
 	}
 

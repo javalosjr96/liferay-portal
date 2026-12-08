@@ -12,16 +12,15 @@ import com.liferay.object.field.util.ObjectFieldUtil;
 import com.liferay.object.model.ObjectDefinition;
 import com.liferay.object.model.ObjectField;
 import com.liferay.object.model.ObjectRelationship;
-import com.liferay.object.odata.filter.expression.field.predicate.provider.FieldPredicateProvider;
 import com.liferay.object.related.models.ObjectRelatedModelsPredicateProvider;
 import com.liferay.object.related.models.ObjectRelatedModelsPredicateProviderRegistry;
 import com.liferay.object.relationship.util.ObjectRelationshipUtil;
 import com.liferay.object.rest.internal.odata.entity.ReferenceStringEntityField;
+import com.liferay.object.rest.internal.odata.filter.expression.field.predicate.provider.FieldPredicateProvider;
 import com.liferay.object.rest.internal.util.BinaryExpressionConverterUtil;
 import com.liferay.object.rest.odata.entity.v1_0.provider.EntityModelProvider;
 import com.liferay.object.service.ObjectFieldLocalService;
 import com.liferay.object.service.ObjectRelationshipLocalServiceUtil;
-import com.liferay.osgi.service.tracker.collections.map.ServiceTrackerMap;
 import com.liferay.petra.function.UnsafeBiFunction;
 import com.liferay.petra.function.transform.TransformUtil;
 import com.liferay.petra.sql.dsl.Column;
@@ -77,34 +76,34 @@ public class PredicateExpressionVisitorImpl
 
 	public PredicateExpressionVisitorImpl(
 		EntityModel entityModel, EntityModelProvider entityModelProvider,
+		Map<String, FieldPredicateProvider> fieldPredicateProviders,
 		Long[] groupIds, ObjectDefinition objectDefinition,
 		ObjectFieldBusinessTypeRegistry objectFieldBusinessTypeRegistry,
 		ObjectFieldLocalService objectFieldLocalService,
 		ObjectRelatedModelsPredicateProviderRegistry
-			objectRelatedModelsPredicateProviderRegistry,
-		ServiceTrackerMap<String, FieldPredicateProvider> serviceTrackerMap) {
+			objectRelatedModelsPredicateProviderRegistry) {
 
 		this(
-			entityModel, entityModelProvider, groupIds, new HashMap<>(),
-			objectDefinition, objectFieldBusinessTypeRegistry,
+			entityModel, entityModelProvider, fieldPredicateProviders, groupIds,
+			new HashMap<>(), objectDefinition, objectFieldBusinessTypeRegistry,
 			objectFieldLocalService,
-			objectRelatedModelsPredicateProviderRegistry, serviceTrackerMap);
+			objectRelatedModelsPredicateProviderRegistry);
 	}
 
 	public PredicateExpressionVisitorImpl(
 		EntityModel entityModel, EntityModelProvider entityModelProvider,
+		Map<String, FieldPredicateProvider> fieldPredicateProviders,
 		ObjectDefinition objectDefinition,
 		ObjectFieldBusinessTypeRegistry objectFieldBusinessTypeRegistry,
 		ObjectFieldLocalService objectFieldLocalService,
 		ObjectRelatedModelsPredicateProviderRegistry
-			objectRelatedModelsPredicateProviderRegistry,
-		ServiceTrackerMap<String, FieldPredicateProvider> serviceTrackerMap) {
+			objectRelatedModelsPredicateProviderRegistry) {
 
 		this(
-			entityModel, entityModelProvider, null, new HashMap<>(),
-			objectDefinition, objectFieldBusinessTypeRegistry,
+			entityModel, entityModelProvider, fieldPredicateProviders, null,
+			new HashMap<>(), objectDefinition, objectFieldBusinessTypeRegistry,
 			objectFieldLocalService,
-			objectRelatedModelsPredicateProviderRegistry, serviceTrackerMap);
+			objectRelatedModelsPredicateProviderRegistry);
 	}
 
 	@Override
@@ -382,17 +381,18 @@ public class PredicateExpressionVisitorImpl
 
 	private PredicateExpressionVisitorImpl(
 		EntityModel entityModel, EntityModelProvider entityModelProvider,
+		Map<String, FieldPredicateProvider> fieldPredicateProviders,
 		Long[] groupIds, Map<String, String> lambdaVariableExpressionFieldNames,
 		ObjectDefinition objectDefinition,
 		ObjectFieldBusinessTypeRegistry objectFieldBusinessTypeRegistry,
 		ObjectFieldLocalService objectFieldLocalService,
 		ObjectRelatedModelsPredicateProviderRegistry
-			objectRelatedModelsPredicateProviderRegistry,
-		ServiceTrackerMap<String, FieldPredicateProvider> serviceTrackerMap) {
+			objectRelatedModelsPredicateProviderRegistry) {
 
 		_entityModels.put(
 			objectDefinition.getObjectDefinitionId(), entityModel);
 		_entityModelProvider = entityModelProvider;
+		_fieldPredicateProviders = fieldPredicateProviders;
 		_groupIds = groupIds;
 		_lambdaVariableExpressionFieldNames =
 			lambdaVariableExpressionFieldNames;
@@ -401,7 +401,6 @@ public class PredicateExpressionVisitorImpl
 		_objectFieldLocalService = objectFieldLocalService;
 		_objectRelatedModelsPredicateProviderRegistry =
 			objectRelatedModelsPredicateProviderRegistry;
-		_serviceTrackerMap = serviceTrackerMap;
 	}
 
 	private Predicate _contains(Column<?, ?> column, Object value) {
@@ -426,8 +425,7 @@ public class PredicateExpressionVisitorImpl
 			return fieldPredicateProvider.getContainsPredicate(
 				String.valueOf(fieldName),
 				_getValue(fieldName, objectDefinition, fieldValue),
-				name -> _getColumn(name, objectDefinition),
-				objectDefinition.getObjectDefinitionId());
+				objectDefinition, name -> _getColumn(name, objectDefinition));
 		}
 
 		return _contains(
@@ -537,7 +535,7 @@ public class PredicateExpressionVisitorImpl
 		String fieldName, ObjectDefinition objectDefinition) {
 
 		FieldPredicateProvider fieldPredicateProvider =
-			_serviceTrackerMap.getService(fieldName);
+			_fieldPredicateProviders.get(fieldName);
 
 		if (fieldPredicateProvider != null) {
 			return fieldPredicateProvider;
@@ -547,7 +545,7 @@ public class PredicateExpressionVisitorImpl
 			objectDefinition.getObjectDefinitionId(), fieldName);
 
 		if (objectField != null) {
-			return _serviceTrackerMap.getService(objectField.getBusinessType());
+			return _fieldPredicateProviders.get(objectField.getBusinessType());
 		}
 
 		return null;
@@ -562,8 +560,8 @@ public class PredicateExpressionVisitorImpl
 
 		if (fieldPredicateProvider != null) {
 			return fieldPredicateProvider.getInPredicate(
-				left, name -> _getColumn(name, objectDefinition),
-				objectDefinition.getObjectDefinitionId(),
+				left, objectDefinition,
+				name -> _getColumn(name, objectDefinition),
 				TransformUtil.transform(
 					rights, right -> _getValue(left, objectDefinition, right)));
 		}
@@ -721,8 +719,8 @@ public class PredicateExpressionVisitorImpl
 
 			if (fieldPredicateProvider != null) {
 				predicate = fieldPredicateProvider.getBinaryExpressionPredicate(
-					left, name -> _getColumn(name, objectDefinition),
-					objectDefinition.getObjectDefinitionId(), operation,
+					left, objectDefinition,
+					name -> _getColumn(name, objectDefinition), operation,
 					_getValue(left, objectDefinition, right));
 			}
 		}
@@ -862,9 +860,8 @@ public class PredicateExpressionVisitorImpl
 
 		if (fieldPredicateProvider != null) {
 			return fieldPredicateProvider.getStartsWithPredicate(
-				String.valueOf(fieldName), fieldValue,
-				name -> _getColumn(name, objectDefinition),
-				objectDefinition.getObjectDefinitionId());
+				String.valueOf(fieldName), fieldValue, objectDefinition,
+				name -> _getColumn(name, objectDefinition));
 		}
 
 		return _startsWith(
@@ -886,22 +883,20 @@ public class PredicateExpressionVisitorImpl
 					collectionPropertyExpression.getName(), objectDefinition);
 
 			return fieldPredicateProvider.getIsNotEmptyPredicate(
-				collectionPropertyExpression.getName(),
-				name -> _getColumn(name, objectDefinition),
-				objectDefinition.getObjectDefinitionId());
+				collectionPropertyExpression.getName(), objectDefinition,
+				name -> _getColumn(name, objectDefinition));
 		}
 
 		return (Predicate)lambdaFunctionExpression.accept(
 			new PredicateExpressionVisitorImpl(
 				_getObjectDefinitionEntityModel(objectDefinition),
-				_entityModelProvider, _groupIds,
+				_entityModelProvider, _fieldPredicateProviders, _groupIds,
 				Collections.singletonMap(
 					lambdaFunctionExpression.getVariableName(),
 					collectionPropertyExpression.getName()),
 				objectDefinition, _objectFieldBusinessTypeRegistry,
 				_objectFieldLocalService,
-				_objectRelatedModelsPredicateProviderRegistry,
-				_serviceTrackerMap));
+				_objectRelatedModelsPredicateProviderRegistry));
 	}
 
 	private Object _visitPrimitivePropertyExpression(
@@ -923,6 +918,7 @@ public class PredicateExpressionVisitorImpl
 
 	private final EntityModelProvider _entityModelProvider;
 	private final Map<Long, EntityModel> _entityModels = new HashMap<>();
+	private final Map<String, FieldPredicateProvider> _fieldPredicateProviders;
 	private final Long[] _groupIds;
 	private final Map<String, String> _lambdaVariableExpressionFieldNames;
 	private final ObjectDefinition _objectDefinition;
@@ -931,7 +927,5 @@ public class PredicateExpressionVisitorImpl
 	private final ObjectFieldLocalService _objectFieldLocalService;
 	private final ObjectRelatedModelsPredicateProviderRegistry
 		_objectRelatedModelsPredicateProviderRegistry;
-	private final ServiceTrackerMap<String, FieldPredicateProvider>
-		_serviceTrackerMap;
 
 }

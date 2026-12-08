@@ -59,9 +59,7 @@ public class SearchResultPermissionFilterFactoryImpl
 		BundleContext bundleContext, Map<String, Object> properties) {
 
 		_serviceTrackerMap = ServiceTrackerMapFactory.openSingleValueMap(
-			bundleContext,
-			(Class<ModelResourcePermission<? extends ClassedModel>>)
-				(Class<?>)ModelResourcePermission.class,
+			bundleContext, ModelResourcePermission.class,
 			"(permissions.view.dynamic.inheritance.checking=true)",
 			(serviceReference, emitter) -> emitter.emit(
 				(String)serviceReference.getProperty("model.class.name")));
@@ -103,7 +101,7 @@ public class SearchResultPermissionFilterFactoryImpl
 
 	private volatile DefaultSearchResultPermissionFilterConfiguration
 		_defaultSearchResultPermissionFilterConfiguration;
-	private volatile ServiceTrackerMap
+	private ServiceTrackerMap
 		<String, ModelResourcePermission<? extends ClassedModel>>
 			_serviceTrackerMap;
 

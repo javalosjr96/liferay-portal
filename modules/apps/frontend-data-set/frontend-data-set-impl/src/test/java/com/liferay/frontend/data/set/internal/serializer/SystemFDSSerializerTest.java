@@ -22,7 +22,6 @@ import com.liferay.frontend.data.set.internal.filter.FDSFilterRegistryImpl;
 import com.liferay.frontend.data.set.internal.filter.SelectionFDSFilterContextContributor;
 import com.liferay.frontend.data.set.internal.url.FDSAPIURLResolverRegistryImpl;
 import com.liferay.frontend.data.set.internal.view.cards.CardsFDSViewContextContributor;
-import com.liferay.frontend.data.set.internal.view.cards.FDSCardSchemaBuilderImpl;
 import com.liferay.frontend.data.set.internal.view.list.ListFDSViewContextContributor;
 import com.liferay.frontend.data.set.internal.view.table.FDSTableSchemaBuilderImpl;
 import com.liferay.frontend.data.set.internal.view.table.TableFDSViewContextContributor;
@@ -37,7 +36,6 @@ import com.liferay.frontend.data.set.view.FDSView;
 import com.liferay.frontend.data.set.view.FDSViewContextContributor;
 import com.liferay.frontend.data.set.view.cards.BaseCardsFDSView;
 import com.liferay.frontend.data.set.view.cards.FDSCardSchema;
-import com.liferay.frontend.data.set.view.cards.FDSCardSchemaBuilder;
 import com.liferay.frontend.data.set.view.list.BaseListFDSView;
 import com.liferay.frontend.data.set.view.table.BaseTableFDSView;
 import com.liferay.frontend.data.set.view.table.FDSTableSchema;
@@ -1479,10 +1477,8 @@ public class SystemFDSSerializerTest extends BaseFDSSerializerTestCase {
 
 			@Override
 			public FDSCardSchema getFDSCardSchema(Locale locale) {
-				FDSCardSchemaBuilder fdsCardSchemaBuilder =
-					new FDSCardSchemaBuilderImpl();
-
-				return fdsCardSchemaBuilder.add(
+				return new FDSCardSchema.Builder(
+				).add(
 					DISPLAY_TYPE_KEYS[0], DISPLAY_TYPE_VALUES[0]
 				).add(
 					DISPLAY_TYPE_KEYS[1],

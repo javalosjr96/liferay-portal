@@ -5,28 +5,51 @@
 
 package com.liferay.portal.kernel.security.fips;
 
+import com.liferay.petra.function.UnsafeConsumer;
+import com.liferay.petra.function.transform.TransformUtil;
 import com.liferay.petra.lang.SafeCloseable;
+import com.liferay.petra.string.StringBundler;
 import com.liferay.petra.string.StringPool;
+import com.liferay.portal.kernel.encryptor.CompanyKeyResolver;
+import com.liferay.portal.kernel.encryptor.Encryptor;
+import com.liferay.portal.kernel.encryptor.EncryptorUtil;
+import com.liferay.portal.kernel.exception.CompanyKeyException;
+import com.liferay.portal.kernel.module.service.Snapshot;
 import com.liferay.portal.kernel.security.SecureRandomUtil;
+import com.liferay.portal.kernel.security.fips.FIPSModeValidationException.ValidationError;
 import com.liferay.portal.kernel.security.xml.SecureXMLFactoryProvider;
 import com.liferay.portal.kernel.security.xml.SecureXMLFactoryProviderUtil;
+import com.liferay.portal.kernel.service.CompanyLocalService;
+import com.liferay.portal.kernel.service.CompanyLocalServiceUtil;
 import com.liferay.portal.kernel.test.ReflectionTestUtil;
 import com.liferay.portal.kernel.test.util.DependenciesTestUtil;
 import com.liferay.portal.kernel.test.util.FIPSModeTestUtil;
 import com.liferay.portal.kernel.test.util.PropsValuesTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.util.PropsKeys;
-import com.liferay.portal.kernel.util.PropsUtil;
 import com.liferay.portal.kernel.util.SystemProperties;
+import com.liferay.portal.kernel.util.TreeMapBuilder;
+import com.liferay.portal.test.log.LogCapture;
+import com.liferay.portal.test.log.LogEntry;
+import com.liferay.portal.test.log.LoggerTestUtil;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import java.security.Key;
 import java.security.Provider;
 import java.security.Security;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Random;
 import java.util.function.Function;
+
+import javax.crypto.spec.SecretKeySpec;
 
 import javax.xml.parsers.DocumentBuilderFactory;
 
@@ -127,12 +150,11 @@ public class FIPSModeValidatorTest {
 				FIPSModeValidator.class, "_getPlaintextSecretProperties",
 				new Class<?>[] {Properties.class}, properties);
 
+			Assert.assertTrue(
+				plaintextSecretProperties.contains(obfuscatedKey1));
 			Assert.assertEquals(
 				plaintextSecretProperties.toString(), 1,
 				plaintextSecretProperties.size());
-
-			Assert.assertTrue(
-				plaintextSecretProperties.contains(obfuscatedKey1));
 		}
 	}
 
@@ -196,6 +218,40 @@ public class FIPSModeValidatorTest {
 	}
 
 	@Test
+	public void testValidate() {
+		try (SafeCloseable safeCloseable =
+				PropsValuesTestUtil.swapWithSafeCloseable(
+					"PASSWORDS_DEFAULT_POLICY_MIN_LENGTH", 13)) {
+
+			SecurityException securityException = Assert.assertThrows(
+				SecurityException.class, FIPSModeValidator::validate);
+
+			String message = securityException.getMessage();
+
+			Assert.assertTrue(
+				message.startsWith(
+					"The following FIPS boot blockers were found:"));
+			Assert.assertTrue(
+				message.contains(
+					_getValidationErrorMessage(
+						"Passwords",
+						"FIPS mode requires the property \"" +
+							PropsKeys.PASSWORDS_DEFAULT_POLICY_MIN_LENGTH +
+								"\" to be at least 14")));
+
+			Provider[] providers = Security.getProviders();
+
+			Assert.assertTrue(
+				message.contains(
+					_getValidationErrorMessage(
+						"Security Providers",
+						"The first security provider \"" +
+							providers[0].getName() +
+								"\" is not allowed in FIPS mode")));
+		}
+	}
+
+	@Test
 	public void testValidateAlgorithm() {
 		FIPSModeValidator.validateAlgorithm("MD5");
 		FIPSModeValidator.validateAlgorithm(null);
@@ -221,63 +277,62 @@ public class FIPSModeValidatorTest {
 
 	@Test
 	public void testValidateAllowedPropertyValues() {
-		ReflectionTestUtil.invoke(
-			FIPSModeValidator.class, "_validateAllowedPropertyValues",
-			new Class<?>[] {Function.class},
-			(Function<String, String>)key -> "TLSv1.2");
-		ReflectionTestUtil.invoke(
-			FIPSModeValidator.class, "_validateAllowedPropertyValues",
-			new Class<?>[] {Function.class},
-			(Function<String, String>)key -> "TLSv1.2,");
-		ReflectionTestUtil.invoke(
-			FIPSModeValidator.class, "_validateAllowedPropertyValues",
-			new Class<?>[] {Function.class},
-			(Function<String, String>)key -> "TLSv1.2,TLSv1.3");
-		ReflectionTestUtil.invoke(
-			FIPSModeValidator.class, "_validateAllowedPropertyValues",
-			new Class<?>[] {Function.class},
-			(Function<String, String>)key -> "TLSv1.3");
+		Assert.assertEquals(
+			Collections.emptyList(),
+			_getAllowedPropertyValuesValidationErrorMessages("TLSv1.2"));
+		Assert.assertEquals(
+			Collections.emptyList(),
+			_getAllowedPropertyValuesValidationErrorMessages("TLSv1.2,"));
+		Assert.assertEquals(
+			Collections.emptyList(),
+			_getAllowedPropertyValuesValidationErrorMessages(
+				"TLSv1.2,TLSv1.3"));
+		Assert.assertEquals(
+			Collections.emptyList(),
+			_getAllowedPropertyValuesValidationErrorMessages("TLSv1.3"));
 
-		_assertSecurityException(
+		_assertValidationErrorMessage(
 			"FIPS mode requires the property \"jdk.tls.client.protocols\"",
-			"_validateAllowedPropertyValues", new Class<?>[] {Function.class},
-			(Function<String, String>)key -> "");
-		_assertSecurityException(
+			"TLS and Certificate Revocation",
+			_getAllowedPropertyValuesValidationErrorMessages(""));
+		_assertValidationErrorMessage(
 			"FIPS mode requires the property \"jdk.tls.client.protocols\"",
-			"_validateAllowedPropertyValues", new Class<?>[] {Function.class},
-			(Function<String, String>)key -> ",TLSv1.2");
-		_assertSecurityException(
+			"TLS and Certificate Revocation",
+			_getAllowedPropertyValuesValidationErrorMessages(",TLSv1.2"));
+		_assertValidationErrorMessage(
 			"FIPS mode requires the property \"jdk.tls.client.protocols\"",
-			"_validateAllowedPropertyValues", new Class<?>[] {Function.class},
-			(Function<String, String>)key -> "SSLv3,TLSv1.3");
-		_assertSecurityException(
+			"TLS and Certificate Revocation",
+			_getAllowedPropertyValuesValidationErrorMessages("SSLv3,TLSv1.3"));
+		_assertValidationErrorMessage(
 			"FIPS mode requires the property \"jdk.tls.client.protocols\"",
-			"_validateAllowedPropertyValues", new Class<?>[] {Function.class},
-			(Function<String, String>)key -> "TLSv1");
-		_assertSecurityException(
+			"TLS and Certificate Revocation",
+			_getAllowedPropertyValuesValidationErrorMessages("TLSv1"));
+		_assertValidationErrorMessage(
 			"FIPS mode requires the property \"jdk.tls.client.protocols\"",
-			"_validateAllowedPropertyValues", new Class<?>[] {Function.class},
-			(Function<String, String>)key -> "TLSv1.1");
-		_assertSecurityException(
+			"TLS and Certificate Revocation",
+			_getAllowedPropertyValuesValidationErrorMessages("TLSv1.1"));
+		_assertValidationErrorMessage(
 			"FIPS mode requires the property \"jdk.tls.client.protocols\"",
-			"_validateAllowedPropertyValues", new Class<?>[] {Function.class},
-			(Function<String, String>)key -> "TLSv1.1,TLSv1.2");
-		_assertSecurityException(
+			"TLS and Certificate Revocation",
+			_getAllowedPropertyValuesValidationErrorMessages(
+				"TLSv1.1,TLSv1.2"));
+		_assertValidationErrorMessage(
 			"FIPS mode requires the property \"jdk.tls.client.protocols\"",
-			"_validateAllowedPropertyValues", new Class<?>[] {Function.class},
-			(Function<String, String>)key -> "TLSv1.11");
-		_assertSecurityException(
+			"TLS and Certificate Revocation",
+			_getAllowedPropertyValuesValidationErrorMessages("TLSv1.11"));
+		_assertValidationErrorMessage(
 			"FIPS mode requires the property \"jdk.tls.client.protocols\"",
-			"_validateAllowedPropertyValues", new Class<?>[] {Function.class},
-			(Function<String, String>)key -> "TLSv1.2,SSLv2Hello");
-		_assertSecurityException(
+			"TLS and Certificate Revocation",
+			_getAllowedPropertyValuesValidationErrorMessages(
+				"TLSv1.2,SSLv2Hello"));
+		_assertValidationErrorMessage(
 			"FIPS mode requires the property \"jdk.tls.client.protocols\"",
-			"_validateAllowedPropertyValues", new Class<?>[] {Function.class},
-			(Function<String, String>)key -> "tlsv1.2");
-		_assertSecurityException(
+			"TLS and Certificate Revocation",
+			_getAllowedPropertyValuesValidationErrorMessages("tlsv1.2"));
+		_assertValidationErrorMessage(
 			"FIPS mode requires the property \"jdk.tls.client.protocols\"",
-			"_validateAllowedPropertyValues", new Class<?>[] {Function.class},
-			(Function<String, String>)key -> null);
+			"TLS and Certificate Revocation",
+			_getAllowedPropertyValuesValidationErrorMessages(null));
 	}
 
 	@Test
@@ -342,74 +397,68 @@ public class FIPSModeValidatorTest {
 	public void testValidateClusterLinkChannelSymEncryptElement()
 		throws Exception {
 
-		try (SafeCloseable safeCloseable =
-				PropsValuesTestUtil.swapWithSafeCloseable(
-					"FIPS_ENABLED", true)) {
+		ReflectionTestUtil.invoke(
+			FIPSModeValidator.class,
+			"_validateClusterLinkChannelSymEncryptElement",
+			new Class<?>[] {Element.class},
+			_getElement("cluster-link-channel-properties.xml", "SYM_ENCRYPT"));
+		ReflectionTestUtil.invoke(
+			FIPSModeValidator.class,
+			"_validateClusterLinkChannelSymEncryptElement",
+			new Class<?>[] {Element.class},
+			_getElement(
+				"cluster-link-channel-properties-provider-bcfips.xml",
+				"SYM_ENCRYPT"));
 
-			ReflectionTestUtil.invoke(
-				FIPSModeValidator.class,
-				"_validateClusterLinkChannelSymEncryptElement",
-				new Class<?>[] {Element.class},
-				_getElement(
-					"cluster-link-channel-properties.xml", "SYM_ENCRYPT"));
-			ReflectionTestUtil.invoke(
-				FIPSModeValidator.class,
-				"_validateClusterLinkChannelSymEncryptElement",
-				new Class<?>[] {Element.class},
-				_getElement(
-					"cluster-link-channel-properties-provider-bcfips.xml",
-					"SYM_ENCRYPT"));
-
-			_assertSecurityException(
-				"Initialization vector size 0 is not allowed in FIPS mode",
-				"_validateClusterLinkChannelSymEncryptElement",
-				new Class<?>[] {Element.class},
-				_getElement(
-					"cluster-link-channel-properties-sym-iv-length-missing.xml",
-					"SYM_ENCRYPT"));
-			_assertSecurityException(
-				"Initialization vector size 12 is not allowed in FIPS mode",
-				"_validateClusterLinkChannelSymEncryptElement",
-				new Class<?>[] {Element.class},
-				_getElement(
-					"cluster-link-channel-properties-sym-iv-length-12.xml",
-					"SYM_ENCRYPT"));
-			_assertSecurityException(
-				"Key size 64 is not allowed in FIPS mode",
-				"_validateClusterLinkChannelSymEncryptElement",
-				new Class<?>[] {Element.class},
-				_getElement(
-					"cluster-link-channel-properties-sym-keylength-64.xml",
-					"SYM_ENCRYPT"));
-			_assertSecurityException(
-				"Security provider \"SunJCE\" is not allowed in FIPS mode",
-				"_validateClusterLinkChannelSymEncryptElement",
-				new Class<?>[] {Element.class},
-				_getElement(
-					"cluster-link-channel-properties-provider-sun-jce.xml",
-					"SYM_ENCRYPT"));
-			_assertSecurityException(
-				"Transformation \"\" is not allowed",
-				"_validateClusterLinkChannelSymEncryptElement",
-				new Class<?>[] {Element.class},
-				_getElement(
-					"cluster-link-channel-properties-sym-algorithm-missing.xml",
-					"SYM_ENCRYPT"));
-			_assertSecurityException(
-				"Transformation \"AES/ECB/NoPadding\" is not allowed",
-				"_validateClusterLinkChannelSymEncryptElement",
-				new Class<?>[] {Element.class},
-				_getElement(
-					"cluster-link-channel-properties-sym-algorithm-ecb.xml",
-					"SYM_ENCRYPT"));
-		}
+		_assertSecurityException(
+			"Initialization vector size 0 is not allowed in FIPS mode",
+			"_validateClusterLinkChannelSymEncryptElement",
+			new Class<?>[] {Element.class},
+			_getElement(
+				"cluster-link-channel-properties-sym-iv-length-missing.xml",
+				"SYM_ENCRYPT"));
+		_assertSecurityException(
+			"Initialization vector size 12 is not allowed in FIPS mode",
+			"_validateClusterLinkChannelSymEncryptElement",
+			new Class<?>[] {Element.class},
+			_getElement(
+				"cluster-link-channel-properties-sym-iv-length-12.xml",
+				"SYM_ENCRYPT"));
+		_assertSecurityException(
+			"Key size 64 is not allowed in FIPS mode",
+			"_validateClusterLinkChannelSymEncryptElement",
+			new Class<?>[] {Element.class},
+			_getElement(
+				"cluster-link-channel-properties-sym-keylength-64.xml",
+				"SYM_ENCRYPT"));
+		_assertSecurityException(
+			"Security provider \"SunJCE\" is not allowed in FIPS mode",
+			"_validateClusterLinkChannelSymEncryptElement",
+			new Class<?>[] {Element.class},
+			_getElement(
+				"cluster-link-channel-properties-provider-sun-jce.xml",
+				"SYM_ENCRYPT"));
+		_assertSecurityException(
+			"Transformation \"\" is not allowed",
+			"_validateClusterLinkChannelSymEncryptElement",
+			new Class<?>[] {Element.class},
+			_getElement(
+				"cluster-link-channel-properties-sym-algorithm-missing.xml",
+				"SYM_ENCRYPT"));
+		_assertSecurityException(
+			"Transformation \"AES/ECB/NoPadding\" is not allowed",
+			"_validateClusterLinkChannelSymEncryptElement",
+			new Class<?>[] {Element.class},
+			_getElement(
+				"cluster-link-channel-properties-sym-algorithm-ecb.xml",
+				"SYM_ENCRYPT"));
 	}
 
 	@Test
 	public void testValidateClusterLinkConfiguration() throws Exception {
 		try (SafeCloseable safeCloseable1 =
 				PropsValuesTestUtil.swapWithSafeCloseable(
-					"CLUSTER_LINK_AUTH_KEYSTORE_TYPE", "PKCS12", false);
+					"CLUSTER_LINK_AUTH_KEYSTORE_TYPE", "BCFKS", false);
 			SafeCloseable safeCloseable2 =
 				PropsValuesTestUtil.swapWithSafeCloseable(
 					"CLUSTER_LINK_CHANNEL_PROPERTIES_CONTROL",
@@ -428,49 +477,83 @@ public class FIPSModeValidatorTest {
 					false);
 			SafeCloseable safeCloseable4 =
 				PropsValuesTestUtil.swapWithSafeCloseable(
-					"CLUSTER_LINK_ENABLED", true);
-			SafeCloseable safeCloseable5 =
-				PropsValuesTestUtil.swapWithSafeCloseable(
-					"FIPS_ENABLED", true)) {
+					"CLUSTER_LINK_ENABLED", true)) {
 
-			ReflectionTestUtil.invoke(
-				FIPSModeValidator.class, "_validateClusterLinkConfiguration",
-				new Class<?>[0]);
+			Assert.assertEquals(
+				Collections.emptyList(),
+				_getClusterLinkConfigurationValidationErrorMessages());
 
-			_assertClusterLinkConfigurationSecurityException(
+			_assertClusterLinkConfigurationValidationErrorMessage(
 				"Key size 64 is not allowed in FIPS mode",
 				"cluster-link-channel-properties-sym-keylength-64.xml",
-				PropsKeys.CLUSTER_LINK_CHANNEL_PROPERTIES_TRANSPORT);
-			_assertClusterLinkConfigurationSecurityException(
-				"must encrypt intracluster traffic with \"SYM_ENCRYPT\" in " +
-					"FIPS mode",
-				"cluster-link-channel-properties-asym-encrypt.xml",
-				PropsKeys.CLUSTER_LINK_CHANNEL_PROPERTIES_TRANSPORT);
-
-			_assertClusterLinkConfigurationSecurityException(
+				"CLUSTER_LINK_CHANNEL_PROPERTIES_TRANSPORT");
+			_assertClusterLinkConfigurationValidationErrorMessage(
 				"must authenticate cluster members with " +
 					"\"org.jgroups.auth.X509Token\"",
 				"cluster-link-channel-properties-auth-class-md5-token.xml",
-				PropsKeys.CLUSTER_LINK_CHANNEL_PROPERTIES_CONTROL);
+				"CLUSTER_LINK_CHANNEL_PROPERTIES_CONTROL");
+			_assertClusterLinkConfigurationValidationErrorMessage(
+				"must encrypt intracluster traffic with \"SYM_ENCRYPT\" in " +
+					"FIPS mode",
+				"cluster-link-channel-properties-asym-encrypt.xml",
+				"CLUSTER_LINK_CHANNEL_PROPERTIES_TRANSPORT");
 
-			try (SafeCloseable safeCloseable6 =
+			try (SafeCloseable safeCloseable5 =
+					PropsValuesTestUtil.swapWithSafeCloseable(
+						"CLUSTER_LINK_AUTH_KEYSTORE_TYPE", "bcfks", false)) {
+
+				Assert.assertEquals(
+					Collections.emptyList(),
+					_getClusterLinkConfigurationValidationErrorMessages());
+			}
+
+			try (SafeCloseable safeCloseable5 =
+					PropsValuesTestUtil.swapWithSafeCloseable(
+						"CLUSTER_LINK_AUTH_KEYSTORE_TYPE", "PKCS12", false)) {
+
+				_assertValidationErrorMessage(
+					"\"" + PropsKeys.CLUSTER_LINK_AUTH_KEYSTORE_TYPE +
+						"\" to be set to only [BCFKS]",
+					"Cluster Link",
+					_getClusterLinkConfigurationValidationErrorMessages());
+			}
+
+			try (SafeCloseable safeCloseable5 =
 					PropsValuesTestUtil.swapWithSafeCloseable(
 						"CLUSTER_LINK_AUTH_KEYSTORE_TYPE",
 						RandomTestUtil.randomString(), false)) {
 
-				_assertSecurityException(
+				_assertValidationErrorMessage(
 					"\"" + PropsKeys.CLUSTER_LINK_AUTH_KEYSTORE_TYPE +
-						"\" to be set to only",
-					"_validateClusterLinkConfiguration", new Class<?>[0]);
+						"\" to be set to only [BCFKS]",
+					"Cluster Link",
+					_getClusterLinkConfigurationValidationErrorMessages());
 			}
 		}
 	}
 
 	@Test
+	public void testValidateDefaultAdminPassword() {
+		ReflectionTestUtil.invoke(
+			FIPSModeValidator.class, "_validateDefaultAdminPassword",
+			new Class<?>[] {String.class}, RandomTestUtil.randomString(14));
+		ReflectionTestUtil.invoke(
+			FIPSModeValidator.class, "_validateDefaultAdminPassword",
+			new Class<?>[] {String.class}, StringPool.BLANK);
+
+		_assertSecurityException(
+			"FIPS mode requires the property \"" +
+				PropsKeys.DEFAULT_ADMIN_PASSWORD + "\" to be at least",
+			"_validateDefaultAdminPassword", new Class<?>[] {String.class},
+			RandomTestUtil.randomString(13));
+	}
+
+	@Test
 	public void testValidateFIPSProvider() {
 		_assertSecurityException(
-			"FIPS provider integrity failed:", "_validateFIPSProvider",
-			new Class<?>[] {Provider[].class},
+			"The first security provider \"AmazonCorrettoCryptoProvider\" is " +
+				"not allowed in FIPS mode",
+			"_validateFIPSProvider", new Class<?>[] {Provider[].class},
 			(Object)new Provider[] {
 				_createProvider("AmazonCorrettoCryptoProvider")
 			});
@@ -480,18 +563,18 @@ public class FIPSModeValidatorTest {
 			new Class<?>[] {Provider[].class},
 			(Object)new Provider[] {_createProvider("BCFIPS")});
 		_assertSecurityException(
-			"The first security provider must be an allowed FIPS provider",
-			"_validateFIPSProvider", new Class<?>[] {Provider[].class},
-			(Object)new Provider[] {
-				_createProvider(RandomTestUtil.randomString())
-			});
-		_assertSecurityException(
-			"The first security provider must be an allowed FIPS provider",
+			"The first security provider \"null\" is not allowed in FIPS mode",
 			"_validateFIPSProvider", new Class<?>[] {Provider[].class},
 			(Object)new Provider[] {_createProvider(null)});
 		_assertSecurityException(
 			"There are no security providers", "_validateFIPSProvider",
 			new Class<?>[] {Provider[].class}, (Object)new Provider[0]);
+		_assertSecurityException(
+			"is not allowed in FIPS mode", "_validateFIPSProvider",
+			new Class<?>[] {Provider[].class},
+			(Object)new Provider[] {
+				_createProvider(RandomTestUtil.randomString())
+			});
 	}
 
 	@Test
@@ -501,7 +584,9 @@ public class FIPSModeValidatorTest {
 					"FIPS_ENABLED", false)) {
 
 			FIPSModeValidator.validateJWSAlgorithm("HS256");
+			FIPSModeValidator.validateJWSAlgorithm("HS256", new byte[1]);
 			FIPSModeValidator.validateJWSAlgorithm(null);
+			FIPSModeValidator.validateJWSAlgorithm(null, null);
 		}
 
 		try (SafeCloseable safeCloseable =
@@ -512,6 +597,9 @@ public class FIPSModeValidatorTest {
 			FIPSModeValidator.validateJWSAlgorithm("ES384");
 			FIPSModeValidator.validateJWSAlgorithm("ES512");
 			FIPSModeValidator.validateJWSAlgorithm("EdDSA");
+			FIPSModeValidator.validateJWSAlgorithm("HS256", new byte[32]);
+			FIPSModeValidator.validateJWSAlgorithm("HS384", new byte[48]);
+			FIPSModeValidator.validateJWSAlgorithm("HS512", new byte[64]);
 			FIPSModeValidator.validateJWSAlgorithm("PS256");
 			FIPSModeValidator.validateJWSAlgorithm("PS384");
 			FIPSModeValidator.validateJWSAlgorithm("PS512");
@@ -519,18 +607,24 @@ public class FIPSModeValidatorTest {
 			FIPSModeValidator.validateJWSAlgorithm("RS384");
 			FIPSModeValidator.validateJWSAlgorithm("RS512");
 
-			_assertJWSAlgorithmNotAllowed(StringPool.BLANK);
 			_assertJWSAlgorithmNotAllowed("ES256K");
 			_assertJWSAlgorithmNotAllowed("HS1");
 			_assertJWSAlgorithmNotAllowed("HS256");
+			_assertJWSAlgorithmNotAllowed("HS256", new byte[31]);
+			_assertJWSAlgorithmNotAllowed("HS256", null);
 			_assertJWSAlgorithmNotAllowed("HS384");
+			_assertJWSAlgorithmNotAllowed("HS384", new byte[47]);
 			_assertJWSAlgorithmNotAllowed("HS512");
+			_assertJWSAlgorithmNotAllowed("HS512", new byte[63]);
 			_assertJWSAlgorithmNotAllowed("RS1");
+			_assertJWSAlgorithmNotAllowed("RS256", new byte[64]);
 			_assertJWSAlgorithmNotAllowed("RSA1_5");
 			_assertJWSAlgorithmNotAllowed("garbage");
 			_assertJWSAlgorithmNotAllowed("none");
 			_assertJWSAlgorithmNotAllowed("rs256");
+			_assertJWSAlgorithmNotAllowed(StringPool.BLANK);
 			_assertJWSAlgorithmNotAllowed(null);
+			_assertJWSAlgorithmNotAllowed(null, new byte[64]);
 		}
 	}
 
@@ -557,6 +651,14 @@ public class FIPSModeValidatorTest {
 	}
 
 	@Test
+	public void testValidateKeyEncryptionKeys() throws Exception {
+		_testValidateKeyEncryptionKeys();
+		_testValidateKeyEncryptionKeysWithMultipleCompanies();
+		_testValidateKeyEncryptionKeysWithoutCompanyKeyResolver();
+		_testValidateKeyEncryptionKeysWithoutKEK();
+	}
+
+	@Test
 	public void testValidatePassword() {
 		String password = RandomTestUtil.randomString(13);
 
@@ -572,6 +674,20 @@ public class FIPSModeValidatorTest {
 				"Password must be at least 14 bytes in FIPS mode",
 				() -> FIPSModeValidator.validatePassword(password));
 		}
+	}
+
+	@Test
+	public void testValidatePasswordsDefaultPolicyMinLength() {
+		ReflectionTestUtil.invoke(
+			FIPSModeValidator.class, "_validatePasswordsDefaultPolicyMinLength",
+			new Class<?>[] {int.class}, 14);
+
+		_assertSecurityException(
+			"FIPS mode requires the property \"" +
+				PropsKeys.PASSWORDS_DEFAULT_POLICY_MIN_LENGTH +
+					"\" to be at least",
+			"_validatePasswordsDefaultPolicyMinLength",
+			new Class<?>[] {int.class}, 13);
 	}
 
 	@Test
@@ -597,50 +713,62 @@ public class FIPSModeValidatorTest {
 	}
 
 	@Test
-	public void testValidatePasswordsMinLength() {
-		try (SafeCloseable safeCloseable1 =
+	public void testValidatePortalConfiguration() throws Exception {
+		CompanyKeyResolver companyKeyResolver = Mockito.mock(
+			CompanyKeyResolver.class);
+
+		long companyId = RandomTestUtil.randomLong();
+
+		Mockito.when(
+			companyKeyResolver.isEnabled(companyId)
+		).thenReturn(
+			true
+		);
+
+		Key key = new SecretKeySpec(
+			RandomTestUtil.randomBytes(), RandomTestUtil.randomString());
+
+		CompanyKeyException companyKeyException = new CompanyKeyException(
+			RandomTestUtil.randomString());
+
+		Mockito.when(
+			companyKeyResolver.wrapKey(companyId, key)
+		).thenThrow(
+			companyKeyException
+		);
+
+		try (AutoCloseable autoCloseable1 = _setCompanyKeyResolver(
+				companyKeyResolver);
+			AutoCloseable autoCloseable2 = _setCompanyLocalService(companyId);
+			AutoCloseable autoCloseable3 = _setEncryptor(key);
+			SafeCloseable safeCloseable =
 				PropsValuesTestUtil.swapWithSafeCloseable(
-					"DEFAULT_ADMIN_PASSWORD", RandomTestUtil.randomString(14));
-			SafeCloseable safeCloseable2 =
-				PropsValuesTestUtil.swapWithSafeCloseable("FIPS_ENABLED", true);
-			SafeCloseable safeCloseable3 =
-				PropsValuesTestUtil.swapWithSafeCloseable(
-					"PASSWORDS_DEFAULT_POLICY_MIN_LENGTH", 14)) {
+					"PASSWORDS_DEFAULT_POLICY_MIN_LENGTH", 13)) {
 
-			ReflectionTestUtil.invoke(
-				FIPSModeValidator.class, "_validatePasswordsMinLength",
-				new Class<?>[0]);
+			SecurityException securityException = Assert.assertThrows(
+				SecurityException.class,
+				FIPSModeValidator::validatePortalConfiguration);
 
-			try (SafeCloseable safeCloseable4 =
-					PropsValuesTestUtil.swapWithSafeCloseable(
-						"DEFAULT_ADMIN_PASSWORD", StringPool.BLANK)) {
+			String message = securityException.getMessage();
 
-				ReflectionTestUtil.invoke(
-					FIPSModeValidator.class, "_validatePasswordsMinLength",
-					new Class<?>[0]);
-			}
-
-			try (SafeCloseable safeCloseable4 =
-					PropsValuesTestUtil.swapWithSafeCloseable(
-						"DEFAULT_ADMIN_PASSWORD",
-						RandomTestUtil.randomString(13))) {
-
-				_assertSecurityException(
-					"FIPS mode requires the property \"" +
-						PropsKeys.DEFAULT_ADMIN_PASSWORD + "\" to be at least",
-					"_validatePasswordsMinLength", new Class<?>[0]);
-			}
-
-			try (SafeCloseable safeCloseable4 =
-					PropsValuesTestUtil.swapWithSafeCloseable(
-						"PASSWORDS_DEFAULT_POLICY_MIN_LENGTH", 13)) {
-
-				_assertSecurityException(
-					"FIPS mode requires the property \"" +
-						PropsKeys.PASSWORDS_DEFAULT_POLICY_MIN_LENGTH +
-							"\" to be at least",
-					"_validatePasswordsMinLength", new Class<?>[0]);
-			}
+			Assert.assertTrue(
+				message.startsWith(
+					"The following FIPS boot blockers were found:"));
+			Assert.assertTrue(
+				message.contains(
+					_getValidationErrorMessage(
+						"Key Encryption Key",
+						StringBundler.concat(
+							"Unable to reach the key encryption key for ",
+							"company ", companyId, ": ",
+							companyKeyException.getMessage()))));
+			Assert.assertTrue(
+				message.contains(
+					_getValidationErrorMessage(
+						"Passwords",
+						"FIPS mode requires the property \"" +
+							PropsKeys.PASSWORDS_DEFAULT_POLICY_MIN_LENGTH +
+								"\" to be at least 14")));
 		}
 	}
 
@@ -653,25 +781,56 @@ public class FIPSModeValidatorTest {
 				PropsValuesTestUtil.swapWithSafeCloseable(
 					"DEFAULT_ADMIN_PASSWORD", RandomTestUtil.randomString(14));
 			SafeCloseable safeCloseable3 =
-				PropsValuesTestUtil.swapWithSafeCloseable("FIPS_ENABLED", true);
-			SafeCloseable safeCloseable4 =
 				PropsValuesTestUtil.swapWithSafeCloseable(
 					"PASSWORDS_DEFAULT_POLICY_MIN_LENGTH", 14);
-			SafeCloseable safeCloseable5 =
+			SafeCloseable safeCloseable4 =
 				PropsValuesTestUtil.swapWithSafeCloseable(
 					"PASSWORDS_ENCRYPTION_ALGORITHM",
 					"PBKDF2WithHmacSHA256/256/1300000", false);
+			SafeCloseable safeCloseable5 =
+				PropsValuesTestUtil.swapWithSafeCloseable(
+					"TUNNEL_UTIL_VERIFY_SSL_HOSTNAME", "true", false);
 			SafeCloseable safeCloseable6 =
 				PropsValuesTestUtil.swapWithSafeCloseable(
 					"TUNNELING_SERVLET_ENCRYPTION_ALGORITHM", "AES")) {
 
+			Assert.assertEquals(
+				Collections.emptyList(),
+				_getPortalPropertiesValidationErrorMessages());
+
 			try (SafeCloseable safeCloseable7 =
 					PropsValuesTestUtil.swapWithSafeCloseable(
-						"TUNNEL_UTIL_VERIFY_SSL_HOSTNAME", "true", false)) {
+						"COMPANY_ENCRYPTION_ALGORITHM", "DES", false);
+				SafeCloseable safeCloseable8 =
+					PropsValuesTestUtil.swapWithSafeCloseable(
+						"PASSWORDS_DEFAULT_POLICY_MIN_LENGTH", 13)) {
 
-				ReflectionTestUtil.invoke(
-					FIPSModeValidator.class, "_validatePortalProperties",
-					new Class<?>[0]);
+				Assert.assertEquals(
+					Arrays.asList(
+						_getValidationErrorMessage(
+							"Encryption Algorithms",
+							"Algorithm \"DES\" is not allowed in FIPS mode"),
+						_getValidationErrorMessage(
+							"Passwords",
+							"FIPS mode requires the property \"" +
+								PropsKeys.PASSWORDS_DEFAULT_POLICY_MIN_LENGTH +
+									"\" to be at least 14")),
+					_getPortalPropertiesValidationErrorMessages());
+			}
+
+			try (SafeCloseable safeCloseable7 =
+					PropsValuesTestUtil.swapWithSafeCloseable(
+						"DEFAULT_ADMIN_PASSWORD",
+						RandomTestUtil.randomString(13))) {
+
+				Assert.assertEquals(
+					Collections.singletonList(
+						_getValidationErrorMessage(
+							"Passwords",
+							"FIPS mode requires the property \"" +
+								PropsKeys.DEFAULT_ADMIN_PASSWORD +
+									"\" to be at least 14 bytes")),
+					_getPortalPropertiesValidationErrorMessages());
 			}
 
 			try (SafeCloseable safeCloseable7 =
@@ -679,20 +838,28 @@ public class FIPSModeValidatorTest {
 						"TUNNEL_UTIL_VERIFY_SSL_HOSTNAME", StringPool.BLANK,
 						false)) {
 
-				_assertSecurityException(
-					"FIPS mode requires the property \"" +
-						PropsKeys.TUNNEL_UTIL_VERIFY_SSL_HOSTNAME + "\"",
-					"_validatePortalProperties", new Class<?>[0]);
+				Assert.assertEquals(
+					Collections.singletonList(
+						_getValidationErrorMessage(
+							"TLS and Certificate Revocation",
+							"FIPS mode requires the property \"" +
+								PropsKeys.TUNNEL_UTIL_VERIFY_SSL_HOSTNAME +
+									"\" to be enabled")),
+					_getPortalPropertiesValidationErrorMessages());
 			}
 
 			try (SafeCloseable safeCloseable7 =
 					PropsValuesTestUtil.swapWithSafeCloseable(
 						"TUNNEL_UTIL_VERIFY_SSL_HOSTNAME", "false", false)) {
 
-				_assertSecurityException(
-					"FIPS mode requires the property \"" +
-						PropsKeys.TUNNEL_UTIL_VERIFY_SSL_HOSTNAME + "\"",
-					"_validatePortalProperties", new Class<?>[0]);
+				Assert.assertEquals(
+					Collections.singletonList(
+						_getValidationErrorMessage(
+							"TLS and Certificate Revocation",
+							"FIPS mode requires the property \"" +
+								PropsKeys.TUNNEL_UTIL_VERIFY_SSL_HOSTNAME +
+									"\" to be enabled")),
+					_getPortalPropertiesValidationErrorMessages());
 			}
 		}
 	}
@@ -712,80 +879,100 @@ public class FIPSModeValidatorTest {
 					_createProvider(RandomTestUtil.randomString())
 				});
 		}
+
+		ReflectionTestUtil.invoke(
+			FIPSModeValidator.class, "_validateProviders",
+			new Class<?>[] {Provider[].class}, (Object)new Provider[0]);
+		ReflectionTestUtil.invoke(
+			FIPSModeValidator.class, "_validateProviders",
+			new Class<?>[] {Provider[].class},
+			(Object)new Provider[] {
+				_createProvider(RandomTestUtil.randomString()),
+				_createProvider(RandomTestUtil.randomString())
+			});
 	}
 
 	@Test
 	public void testValidateRequiredPropertyValues() {
 		String key = RandomTestUtil.randomString();
 
-		ReflectionTestUtil.invoke(
-			FIPSModeValidator.class, "_validateRequiredPropertyValues",
-			new Class<?>[] {Function.class, Map.class},
-			(Function<String, String>)curKey -> "PKIX",
-			Map.of(key, new String[] {"PKIX"}));
-		ReflectionTestUtil.invoke(
-			FIPSModeValidator.class, "_validateRequiredPropertyValues",
-			new Class<?>[] {Function.class, Map.class},
-			(Function<String, String>)curKey -> "SSLv3, TLSv1",
-			Map.of(key, new String[] {"TLSv1"}));
-		ReflectionTestUtil.invoke(
-			FIPSModeValidator.class, "_validateRequiredPropertyValues",
-			new Class<?>[] {Function.class, Map.class},
-			(Function<String, String>)curKey -> "TLSv1.2,TLSv1.3",
-			Map.of(key, new String[] {"TLSv1.2"}));
-		ReflectionTestUtil.invoke(
-			FIPSModeValidator.class, "_validateRequiredPropertyValues",
-			new Class<?>[] {Function.class, Map.class},
-			(Function<String, String>)curKey -> "TRUE",
-			Map.of(key, new String[] {"true"}));
+		Assert.assertEquals(
+			Collections.emptyList(),
+			_getRequiredPropertyValuesValidationErrorMessages(
+				curKey -> "PKIX", Map.of(key, new String[] {"PKIX"})));
+		Assert.assertEquals(
+			Collections.emptyList(),
+			_getRequiredPropertyValuesValidationErrorMessages(
+				curKey -> "SSLv3, TLSv1", Map.of(key, new String[] {"TLSv1"})));
+		Assert.assertEquals(
+			Collections.emptyList(),
+			_getRequiredPropertyValuesValidationErrorMessages(
+				curKey -> "TLSv1.2,TLSv1.3",
+				Map.of(key, new String[] {"TLSv1.2"})));
+		Assert.assertEquals(
+			Collections.emptyList(),
+			_getRequiredPropertyValuesValidationErrorMessages(
+				curKey -> "TRUE", Map.of(key, new String[] {"true"})));
 
-		_assertSecurityException(
-			"FIPS mode requires the property \"" + key + "\"",
-			"_validateRequiredPropertyValues",
-			new Class<?>[] {Function.class, Map.class},
-			(Function<String, String>)curKey -> "SunPKIXFoo",
-			Map.of(key, new String[] {"PKIX"}));
-		_assertSecurityException(
-			"FIPS mode requires the property \"" + key + "\"",
-			"_validateRequiredPropertyValues",
-			new Class<?>[] {Function.class, Map.class},
-			(Function<String, String>)curKey -> "TLSv1.1",
-			Map.of(key, new String[] {"TLSv1"}));
-		_assertSecurityException(
-			"FIPS mode requires the property \"" + key + "\"",
-			"_validateRequiredPropertyValues",
-			new Class<?>[] {Function.class, Map.class},
-			(Function<String, String>)curKey -> "untrue",
-			Map.of(key, new String[] {"true"}));
-		_assertSecurityException(
-			"FIPS mode requires the property \"" + key + "\"",
-			"_validateRequiredPropertyValues",
-			new Class<?>[] {Function.class, Map.class},
-			(Function<String, String>)curKey -> null,
-			Map.of(key, new String[] {"true"}));
-		_assertSecurityException(
+		_assertValidationErrorMessage(
 			"FIPS mode requires the property \"" + key +
 				"\" to include \"TLSv1.3\"",
-			"_validateRequiredPropertyValues",
-			new Class<?>[] {Function.class, Map.class},
-			(Function<String, String>)curKey -> "TLSv1.2",
-			Map.of(key, new String[] {"TLSv1.2", "TLSv1.3"}));
+			"TLS and Certificate Revocation",
+			_getRequiredPropertyValuesValidationErrorMessages(
+				curKey -> "TLSv1.2",
+				Map.of(key, new String[] {"TLSv1.2", "TLSv1.3"})));
+		_assertValidationErrorMessage(
+			"FIPS mode requires the property \"" + key + "\"",
+			"TLS and Certificate Revocation",
+			_getRequiredPropertyValuesValidationErrorMessages(
+				curKey -> "SunPKIXFoo", Map.of(key, new String[] {"PKIX"})));
+		_assertValidationErrorMessage(
+			"FIPS mode requires the property \"" + key + "\"",
+			"TLS and Certificate Revocation",
+			_getRequiredPropertyValuesValidationErrorMessages(
+				curKey -> "TLSv1.1", Map.of(key, new String[] {"TLSv1"})));
+		_assertValidationErrorMessage(
+			"FIPS mode requires the property \"" + key + "\"",
+			"TLS and Certificate Revocation",
+			_getRequiredPropertyValuesValidationErrorMessages(
+				curKey -> "untrue", Map.of(key, new String[] {"true"})));
+		_assertValidationErrorMessage(
+			"FIPS mode requires the property \"" + key + "\"",
+			"TLS and Certificate Revocation",
+			_getRequiredPropertyValuesValidationErrorMessages(
+				curKey -> null, Map.of(key, new String[] {"true"})));
+
+		Assert.assertEquals(
+			Arrays.asList(
+				_getValidationErrorMessage(
+					"TLS and Certificate Revocation",
+					"FIPS mode requires the property \"" + key +
+						"1\" to include \"true\""),
+				_getValidationErrorMessage(
+					"TLS and Certificate Revocation",
+					"FIPS mode requires the property \"" + key +
+						"2\" to include \"true\"")),
+			_getRequiredPropertyValuesValidationErrorMessages(
+				curKey -> null,
+				TreeMapBuilder.put(
+					key + "1", new String[] {"true"}
+				).put(
+					key + "2", new String[] {"true"}
+				).build()));
 
 		System.setProperty(key, "true");
 
 		try {
-			ReflectionTestUtil.invoke(
-				FIPSModeValidator.class, "_validateRequiredPropertyValues",
-				new Class<?>[] {Function.class, Map.class},
-				(Function<String, String>)System::getProperty,
-				Map.of(key, new String[] {"true"}));
+			Assert.assertEquals(
+				Collections.emptyList(),
+				_getRequiredPropertyValuesValidationErrorMessages(
+					System::getProperty, Map.of(key, new String[] {"true"})));
 
-			_assertSecurityException(
+			_assertValidationErrorMessage(
 				"FIPS mode requires the property \"" + key + "\"",
-				"_validateRequiredPropertyValues",
-				new Class<?>[] {Function.class, Map.class},
-				(Function<String, String>)Security::getProperty,
-				Map.of(key, new String[] {"true"}));
+				"TLS and Certificate Revocation",
+				_getRequiredPropertyValuesValidationErrorMessages(
+					Security::getProperty, Map.of(key, new String[] {"true"})));
 		}
 		finally {
 			System.clearProperty(key);
@@ -868,25 +1055,75 @@ public class FIPSModeValidatorTest {
 		}
 	}
 
-	private void _assertClusterLinkConfigurationSecurityException(
-			String expectedMessage, String fileName, String key)
+	@Test
+	public void testWarnPlaintextSecrets() throws Exception {
+		String obfuscatedKey = RandomTestUtil.randomString();
+		Path path = Files.createTempFile(null, ".properties");
+
+		try (SafeCloseable safeCloseable =
+				PropsValuesTestUtil.swapWithSafeCloseable(
+					"ADMIN_OBFUSCATED_PROPERTIES",
+					new String[] {obfuscatedKey});
+			LogCapture logCapture = LoggerTestUtil.configureLog4JLogger(
+				FIPSModeValidator.class.getName(), LoggerTestUtil.WARN)) {
+
+			Files.write(
+				path,
+				Collections.singletonList(
+					StringBundler.concat(
+						obfuscatedKey, StringPool.EQUAL,
+						RandomTestUtil.randomString())));
+
+			ReflectionTestUtil.invoke(
+				FIPSModeValidator.class, "_warnPlaintextSecrets",
+				new Class<?>[] {List.class},
+				Collections.singletonList(String.valueOf(path.toUri())));
+
+			List<LogEntry> logEntries = logCapture.getLogEntries();
+
+			LogEntry logEntry = logEntries.get(0);
+
+			Assert.assertEquals(
+				StringBundler.concat(
+					"A value for property \"", obfuscatedKey, "\" in \"",
+					path.getFileName(), "\" is stored in plaintext"),
+				logEntry.getMessage());
+
+			Assert.assertEquals(logEntries.toString(), 1, logEntries.size());
+		}
+		finally {
+			Files.delete(path);
+		}
+	}
+
+	private void _assertClusterLinkConfigurationValidationErrorMessage(
+			String expectedMessage, String fileName, String propsKeysFieldName)
 		throws Exception {
 
-		PropsUtil.set(
-			key,
-			String.valueOf(
-				DependenciesTestUtil.getDependencyAsFile(
-					FIPSModeValidatorTest.class, fileName)));
+		try (SafeCloseable safeCloseable =
+				PropsValuesTestUtil.swapWithSafeCloseable(
+					propsKeysFieldName,
+					String.valueOf(
+						DependenciesTestUtil.getDependencyAsFile(
+							FIPSModeValidatorTest.class, fileName)),
+					false)) {
 
-		_assertSecurityException(
-			expectedMessage, "_validateClusterLinkConfiguration",
-			new Class<?>[0]);
+			_assertValidationErrorMessage(
+				expectedMessage, "Cluster Link",
+				_getClusterLinkConfigurationValidationErrorMessages());
+		}
 	}
 
 	private void _assertJWSAlgorithmNotAllowed(String algorithm) {
 		FIPSModeTestUtil.assertSecurityException(
 			"is not allowed in FIPS mode",
 			() -> FIPSModeValidator.validateJWSAlgorithm(algorithm));
+	}
+
+	private void _assertJWSAlgorithmNotAllowed(String algorithm, byte[] key) {
+		FIPSModeTestUtil.assertSecurityException(
+			"is not allowed in FIPS mode",
+			() -> FIPSModeValidator.validateJWSAlgorithm(algorithm, key));
 	}
 
 	private void _assertSecurityException(
@@ -898,6 +1135,20 @@ public class FIPSModeValidatorTest {
 			() -> ReflectionTestUtil.invoke(
 				FIPSModeValidator.class, methodName, parameterTypes,
 				parameterValues));
+	}
+
+	private void _assertValidationErrorMessage(
+		String expectedMessage, String label,
+		List<String> validationErrorMessages) {
+
+		String validationErrorMessage = validationErrorMessages.get(0);
+
+		Assert.assertTrue(validationErrorMessage.contains(expectedMessage));
+		Assert.assertTrue(validationErrorMessage.startsWith(label));
+
+		Assert.assertEquals(
+			validationErrorMessages.toString(), 1,
+			validationErrorMessages.size());
 	}
 
 	private Provider _createProvider(String name) {
@@ -919,6 +1170,29 @@ public class FIPSModeValidatorTest {
 		};
 	}
 
+	private List<String> _getAllowedPropertyValuesValidationErrorMessages(
+		String value) {
+
+		List<ValidationError> validationErrors = new ArrayList<>();
+
+		ReflectionTestUtil.invoke(
+			FIPSModeValidator.class, "_validateAllowedPropertyValues",
+			new Class<?>[] {Function.class, List.class},
+			(Function<String, String>)key -> value, validationErrors);
+
+		return _getValidationErrorMessages(validationErrors);
+	}
+
+	private List<String> _getClusterLinkConfigurationValidationErrorMessages() {
+		List<ValidationError> validationErrors = new ArrayList<>();
+
+		ReflectionTestUtil.invoke(
+			FIPSModeValidator.class, "_validateClusterLinkConfiguration",
+			new Class<?>[] {List.class}, validationErrors);
+
+		return _getValidationErrorMessages(validationErrors);
+	}
+
 	private Element _getElement(String fileName, String tagName)
 		throws Exception {
 
@@ -932,6 +1206,301 @@ public class FIPSModeValidatorTest {
 		NodeList nodeList = document.getElementsByTagName(tagName);
 
 		return (Element)nodeList.item(0);
+	}
+
+	private List<String> _getKeyEncryptionKeysValidationErrorMessages() {
+		List<ValidationError> validationErrors = new ArrayList<>();
+
+		ReflectionTestUtil.invoke(
+			FIPSModeValidator.class, "_validateKeyEncryptionKeys",
+			new Class<?>[] {List.class}, validationErrors);
+
+		return _getValidationErrorMessages(validationErrors);
+	}
+
+	private List<String> _getPortalPropertiesValidationErrorMessages() {
+		List<ValidationError> validationErrors = new ArrayList<>();
+
+		ReflectionTestUtil.invoke(
+			FIPSModeValidator.class, "_validatePortalProperties",
+			new Class<?>[] {List.class}, validationErrors);
+
+		return _getValidationErrorMessages(validationErrors);
+	}
+
+	private List<String> _getRequiredPropertyValuesValidationErrorMessages(
+		Function<String, String> function,
+		Map<String, String[]> propertiesMap) {
+
+		List<ValidationError> validationErrors = new ArrayList<>();
+
+		ReflectionTestUtil.invoke(
+			FIPSModeValidator.class, "_validateRequiredPropertyValues",
+			new Class<?>[] {Function.class, Map.class, List.class}, function,
+			propertiesMap, validationErrors);
+
+		return _getValidationErrorMessages(validationErrors);
+	}
+
+	private String _getValidationErrorMessage(String label, String message) {
+		return label + ": " + message;
+	}
+
+	private List<String> _getValidationErrorMessages(
+		List<ValidationError> validationErrors) {
+
+		return TransformUtil.transform(
+			validationErrors,
+			validationError -> _getValidationErrorMessage(
+				validationError.getLabel(), validationError.getErrorMessage()));
+	}
+
+	private AutoCloseable _setCompanyKeyResolver(
+		CompanyKeyResolver companyKeyResolver) {
+
+		Snapshot<CompanyKeyResolver> snapshot = Mockito.mock(Snapshot.class);
+
+		Mockito.when(
+			snapshot.get()
+		).thenReturn(
+			companyKeyResolver
+		);
+
+		return ReflectionTestUtil.setFieldValueWithAutoCloseable(
+			FIPSModeValidator.class, "_companyKeyResolverSnapshot", snapshot);
+	}
+
+	private AutoCloseable _setCompanyLocalService(long... companyIds) {
+		CompanyLocalService companyLocalService = Mockito.mock(
+			CompanyLocalService.class);
+
+		Mockito.doAnswer(
+			invocation -> {
+				UnsafeConsumer<Long, Exception> unsafeConsumer =
+					invocation.getArgument(0);
+
+				for (long curCompanyId : companyIds) {
+					unsafeConsumer.accept(curCompanyId);
+				}
+
+				return null;
+			}
+		).when(
+			companyLocalService
+		).forEachCompanyId(
+			Mockito.any()
+		);
+
+		return ReflectionTestUtil.setFieldValueWithAutoCloseable(
+			CompanyLocalServiceUtil.class, "_service", companyLocalService);
+	}
+
+	private AutoCloseable _setEncryptor(Key key) throws Exception {
+		Snapshot<Encryptor> snapshot = Mockito.mock(Snapshot.class);
+
+		Encryptor encryptor = Mockito.mock(Encryptor.class);
+
+		Mockito.when(
+			encryptor.generateKey()
+		).thenReturn(
+			key
+		);
+
+		Mockito.when(
+			snapshot.get()
+		).thenReturn(
+			encryptor
+		);
+
+		return ReflectionTestUtil.setFieldValueWithAutoCloseable(
+			EncryptorUtil.class, "_encryptorSnapshot", snapshot);
+	}
+
+	private void _testValidateKeyEncryptionKeys() throws Exception {
+		CompanyKeyResolver companyKeyResolver = Mockito.mock(
+			CompanyKeyResolver.class);
+
+		long companyId = RandomTestUtil.randomLong();
+
+		Mockito.when(
+			companyKeyResolver.isEnabled(companyId)
+		).thenReturn(
+			true
+		);
+
+		Key key = new SecretKeySpec(
+			RandomTestUtil.randomBytes(), RandomTestUtil.randomString());
+
+		CompanyKeyException companyKeyException = new CompanyKeyException(
+			RandomTestUtil.randomString());
+
+		Mockito.when(
+			companyKeyResolver.wrapKey(companyId, key)
+		).thenThrow(
+			companyKeyException
+		);
+
+		try (AutoCloseable autoCloseable1 = _setCompanyKeyResolver(
+				companyKeyResolver);
+			AutoCloseable autoCloseable2 = _setCompanyLocalService(companyId);
+			AutoCloseable autoCloseable3 = _setEncryptor(key)) {
+
+			SecurityException securityException = Assert.assertThrows(
+				SecurityException.class,
+				FIPSModeValidator::validateKeyEncryptionKeys);
+
+			String validationErrorMessage = _getValidationErrorMessage(
+				"Key Encryption Key",
+				StringBundler.concat(
+					"Unable to reach the key encryption key for company ",
+					companyId, ": ", companyKeyException.getMessage()));
+
+			Assert.assertEquals(
+				"The following FIPS boot blockers were found:\n\t" +
+					validationErrorMessage,
+				securityException.getMessage());
+
+			Throwable[] suppressedThrowables =
+				securityException.getSuppressed();
+
+			Throwable suppressedThrowable = suppressedThrowables[0];
+
+			Assert.assertSame(
+				companyKeyException, suppressedThrowable.getCause());
+
+			Assert.assertEquals(
+				Arrays.toString(suppressedThrowables), 1,
+				suppressedThrowables.length);
+		}
+	}
+
+	private void _testValidateKeyEncryptionKeysWithMultipleCompanies()
+		throws Exception {
+
+		CompanyKeyResolver companyKeyResolver = Mockito.mock(
+			CompanyKeyResolver.class);
+
+		Mockito.when(
+			companyKeyResolver.isEnabled(Mockito.anyLong())
+		).thenReturn(
+			true
+		);
+
+		long companyId1 = RandomTestUtil.randomLong();
+		Key key = new SecretKeySpec(
+			RandomTestUtil.randomBytes(), RandomTestUtil.randomString());
+		String keyString1 = RandomTestUtil.randomString();
+
+		Mockito.when(
+			companyKeyResolver.wrapKey(companyId1, key)
+		).thenReturn(
+			keyString1
+		);
+
+		Mockito.when(
+			companyKeyResolver.unwrapKey(companyId1, keyString1)
+		).thenReturn(
+			key
+		);
+
+		long companyId2 = RandomTestUtil.randomLong();
+		String keyString2 = RandomTestUtil.randomString();
+
+		Mockito.when(
+			companyKeyResolver.wrapKey(companyId2, key)
+		).thenReturn(
+			keyString2
+		);
+
+		Mockito.when(
+			companyKeyResolver.unwrapKey(companyId2, keyString2)
+		).thenReturn(
+			key
+		);
+
+		try (AutoCloseable autoCloseable1 = _setCompanyKeyResolver(
+				companyKeyResolver);
+			AutoCloseable autoCloseable2 = _setCompanyLocalService(
+				companyId1, companyId2);
+			AutoCloseable autoCloseable3 = _setEncryptor(key)) {
+
+			Assert.assertEquals(
+				Collections.emptyList(),
+				_getKeyEncryptionKeysValidationErrorMessages());
+		}
+
+		Mockito.when(
+			companyKeyResolver.unwrapKey(companyId1, keyString1)
+		).thenReturn(
+			new SecretKeySpec(
+				RandomTestUtil.randomBytes(), RandomTestUtil.randomString())
+		);
+
+		String message = RandomTestUtil.randomString();
+
+		Mockito.when(
+			companyKeyResolver.wrapKey(companyId2, key)
+		).thenThrow(
+			new CompanyKeyException(message)
+		);
+
+		try (AutoCloseable autoCloseable1 = _setCompanyKeyResolver(
+				companyKeyResolver);
+			AutoCloseable autoCloseable2 = _setCompanyLocalService(
+				companyId1, companyId2);
+			AutoCloseable autoCloseable3 = _setEncryptor(key)) {
+
+			Assert.assertEquals(
+				Arrays.asList(
+					_getValidationErrorMessage(
+						"Key Encryption Key",
+						"The key encryption key for company " + companyId1 +
+							" did not return the key it wrapped"),
+					_getValidationErrorMessage(
+						"Key Encryption Key",
+						StringBundler.concat(
+							"Unable to reach the key encryption key for ",
+							"company ", companyId2, ": ", message))),
+				_getKeyEncryptionKeysValidationErrorMessages());
+		}
+	}
+
+	private void _testValidateKeyEncryptionKeysWithoutCompanyKeyResolver()
+		throws Exception {
+
+		try (AutoCloseable autoCloseable = _setCompanyKeyResolver(null);
+			LogCapture logCapture = LoggerTestUtil.configureLog4JLogger(
+				FIPSModeValidator.class.getName(), LoggerTestUtil.WARN)) {
+
+			Assert.assertEquals(
+				Collections.emptyList(),
+				_getKeyEncryptionKeysValidationErrorMessages());
+
+			List<LogEntry> logEntries = logCapture.getLogEntries();
+
+			LogEntry logEntry = logEntries.get(0);
+
+			Assert.assertEquals(
+				"Unable to check the key encryption keys because no company " +
+					"key resolver is available",
+				logEntry.getMessage());
+
+			Assert.assertEquals(logEntries.toString(), 1, logEntries.size());
+		}
+	}
+
+	private void _testValidateKeyEncryptionKeysWithoutKEK() throws Exception {
+		try (AutoCloseable autoCloseable1 = _setCompanyKeyResolver(
+				Mockito.mock(CompanyKeyResolver.class));
+			AutoCloseable autoCloseable2 = _setCompanyLocalService(
+				RandomTestUtil.randomLong())) {
+
+			Assert.assertEquals(
+				Collections.emptyList(),
+				_getKeyEncryptionKeysValidationErrorMessages());
+
+			FIPSModeValidator.validateKeyEncryptionKeys();
+		}
 	}
 
 }

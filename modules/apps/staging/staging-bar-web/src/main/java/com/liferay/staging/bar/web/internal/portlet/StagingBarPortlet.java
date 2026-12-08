@@ -13,7 +13,6 @@ import com.liferay.exportimport.kernel.staging.LayoutStagingUtil;
 import com.liferay.exportimport.kernel.staging.Staging;
 import com.liferay.exportimport.kernel.staging.StagingURLHelper;
 import com.liferay.petra.string.StringPool;
-import com.liferay.portal.kernel.bean.BeanProperties;
 import com.liferay.portal.kernel.dao.orm.DynamicQuery;
 import com.liferay.portal.kernel.dao.orm.RestrictionsFactoryUtil;
 import com.liferay.portal.kernel.exception.LayoutBranchNameException;
@@ -484,12 +483,10 @@ public class StagingBarPortlet extends MVCPortlet {
 			return;
 		}
 
-		long layoutRevisionIconImageId = _beanProperties.getLong(
-			layoutRevision, "iconImageId");
+		long layoutRevisionIconImageId = layoutRevision.getIconImageId();
 
 		if (layoutRevisionIconImageId == GetterUtil.DEFAULT_LONG) {
-			layoutRevisionIconImageId = _beanProperties.getLong(
-				layout, "iconImageId");
+			layoutRevisionIconImageId = layout.getIconImageId();
 		}
 
 		DynamicQuery layoutRevisionDynamicQuery =
@@ -516,7 +513,9 @@ public class StagingBarPortlet extends MVCPortlet {
 		if ((layoutRevisionIconImageId > 0) && (sameImageCount < 1)) {
 			layout.setIconImageId(layoutRevisionIconImageId);
 
-			_portal.updateImageId(layout, false, null, "iconImageId", 0, 0, 0);
+			_portal.updateImageId(
+				layout.getCompanyId(), layout.getIconImageId(),
+				layout::setIconImageId, false, null, 0, 0, 0);
 		}
 	}
 
@@ -604,9 +603,6 @@ public class StagingBarPortlet extends MVCPortlet {
 
 	@Reference
 	private AssetEntryLocalService _assetEntryLocalService;
-
-	@Reference
-	private BeanProperties _beanProperties;
 
 	@Reference
 	private LayoutLocalService _layoutLocalService;

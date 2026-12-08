@@ -198,7 +198,9 @@ public class BasePortalControllerBuildRunnerTest
 			basePortalControllerBuildRunner
 		).getPreviousBuildJSONObjects();
 
-		try (MockedStatic<JenkinsResultsParserUtil>
+		try (MockedStatic<JenkinsAPIUtil> jenkinsAPIUtilMockedStatic =
+				Mockito.mockStatic(JenkinsAPIUtil.class);
+			MockedStatic<JenkinsResultsParserUtil>
 				jenkinsResultsParserUtilMockedStatic = Mockito.mockStatic(
 					JenkinsResultsParserUtil.class,
 					invocation -> {
@@ -254,6 +256,12 @@ public class BasePortalControllerBuildRunnerTest
 						return invocation.callRealMethod();
 					})) {
 
+			jenkinsAPIUtilMockedStatic.when(
+				() -> JenkinsAPIUtil.isBuildAvailable(invocationBuildURL)
+			).thenReturn(
+				true
+			);
+
 			Assert.assertFalse(
 				basePortalControllerBuildRunner.
 					previousBuildHasRunningInvocation());
@@ -276,6 +284,67 @@ public class BasePortalControllerBuildRunnerTest
 					"</li><li>", portalGitHubCompareURLItem, "</li><li>",
 					portalBaseBranchSHAItem, "</li></ul>"),
 				argumentCaptor.getValue());
+		}
+	}
+
+	@Test
+	public void testPreviousBuildHasRunningInvocationDiscardedBuild() {
+		BasePortalControllerBuildRunner<?> basePortalControllerBuildRunner =
+			Mockito.mock(BasePortalControllerBuildRunner.class);
+
+		Mockito.doCallRealMethod(
+		).when(
+			basePortalControllerBuildRunner
+		).previousBuildHasRunningInvocation();
+
+		String invocationBuildURL =
+			"https://test-1-41.liferay.com/job/test-portal-testsuite-" +
+				"upstream(master-private)/34";
+
+		Mockito.doReturn(
+			Arrays.asList(
+				new JSONObject(
+				).put(
+					"description",
+					JenkinsResultsParserUtil.combine(
+						"<strong>IN PROGRESS</strong> - <a href=\"",
+						invocationBuildURL, "\">Build URL</a>")
+				).put(
+					"url",
+					"https://test-1-0-aws.liferay.com/job/test-portal-" +
+						"testsuite-upstream-controller(master-private_" +
+							"stable)/12"
+				))
+		).when(
+			basePortalControllerBuildRunner
+		).getPreviousBuildJSONObjects();
+
+		try (MockedStatic<JenkinsAPIUtil> jenkinsAPIUtilMockedStatic =
+				Mockito.mockStatic(JenkinsAPIUtil.class);
+			MockedStatic<JenkinsResultsParserUtil>
+				jenkinsResultsParserUtilMockedStatic = Mockito.mockStatic(
+					JenkinsResultsParserUtil.class,
+					Mockito.CALLS_REAL_METHODS)) {
+
+			jenkinsAPIUtilMockedStatic.when(
+				() -> JenkinsAPIUtil.isBuildAvailable(invocationBuildURL)
+			).thenReturn(
+				false
+			);
+
+			Assert.assertFalse(
+				basePortalControllerBuildRunner.
+					previousBuildHasRunningInvocation());
+
+			jenkinsResultsParserUtilMockedStatic.verify(
+				() -> JenkinsResultsParserUtil.toJSONObject(
+					Mockito.anyString()),
+				Mockito.never());
+			jenkinsResultsParserUtilMockedStatic.verify(
+				() -> JenkinsResultsParserUtil.updateBuildDescription(
+					Mockito.anyString(), Mockito.anyInt(), Mockito.anyString(),
+					Mockito.anyString()),
+				Mockito.never());
 		}
 	}
 

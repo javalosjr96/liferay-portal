@@ -3,6 +3,11 @@
  * SPDX-License-Identifier: LGPL-2.1-or-later OR LicenseRef-Liferay-DXP-EULA-2.0.0-2023-06
  */
 
+import '@testing-library/jest-dom';
+import {render, screen} from '@testing-library/react';
+import React from 'react';
+
+import {TableCellContentType} from '../../../src/main/resources/META-INF/resources/js/constants';
 import DesignLibraryAssetsFDSPropsTransformer from '../../../src/main/resources/META-INF/resources/js/props_transformer/DesignLibraryAssetsFDSPropsTransformer';
 
 const mockOpenModal = jest.fn();
@@ -40,6 +45,35 @@ const DELETABLE_ITEM = {
 	embedded: {externalReferenceCode: 'style-book-erc', name: 'Style Book'},
 };
 
+const DISPLAY_PAGE_TEMPLATE_RESOURCE_TYPE = {
+	color: 'blue',
+	defaultActionId: 'edit',
+	entryClassName:
+		'com.liferay.layout.page.template.model.LayoutPageTemplateEntry',
+	key: 'display-page-template',
+	label: 'Display Page Template',
+	symbol: 'page',
+};
+
+const FRAGMENT_RESOURCE_TYPE = {
+	color: 'pink',
+	defaultActionId: 'view',
+	entryClassName: 'com.liferay.fragment.model.FragmentCollection',
+	key: 'fragment',
+	label: 'Fragment Set',
+	symbol: 'cards2',
+};
+
+const MASTER_PAGE_RESOURCE_TYPE = {
+	color: 'blue',
+	defaultActionId: 'edit',
+	entryClassName:
+		'com.liferay.layout.page.template.model.LayoutPageTemplateEntry',
+	key: 'master-page',
+	label: 'Master Page',
+	symbol: 'page',
+};
+
 const READ_ONLY_ITEM = {
 	actions: {},
 	embedded: {externalReferenceCode: 'read-only-erc', name: 'Read Only'},
@@ -52,15 +86,6 @@ const STYLE_BOOK_RESOURCE_TYPE = {
 	key: 'style-book',
 	label: 'Style Book',
 	symbol: 'book',
-};
-
-const FRAGMENT_RESOURCE_TYPE = {
-	color: 'pink',
-	defaultActionId: 'view',
-	entryClassName: 'com.liferay.fragment.model.FragmentCollection',
-	key: 'fragment',
-	label: 'Fragment Set',
-	symbol: 'cards2',
 };
 
 function creationItem(id: string, label: string) {
@@ -77,6 +102,24 @@ function getBulkAction(id: string) {
 
 	return (bulkActions as Array<any>).find(
 		(bulkAction) => bulkAction.data.id === id
+	);
+}
+
+function renderTitleCell(itemData: any) {
+	const {customRenderers} =
+		DesignLibraryAssetsFDSPropsTransformer(BASE_PROPS);
+
+	const TitleCell = (customRenderers?.tableCell as Array<any>).find(
+		(tableCell) =>
+			tableCell.name === TableCellContentType.DESIGN_LIBRARY_LINK
+	).component;
+
+	return render(
+		<TitleCell
+			actions={[]}
+			itemData={itemData}
+			value={itemData.embedded.name}
+		/>
 	);
 }
 
@@ -100,9 +143,11 @@ describe('DesignLibraryAssetsFDSPropsTransformer', () => {
 			},
 		});
 
-		expect(creationMenu?.primaryItems.map((item) => item.label)).toEqual([
-			'new-style-book',
-		]);
+		expect(
+			creationMenu?.primaryItems.map((item) =>
+				item.items?.map((nestedItem) => nestedItem.label)
+			)
+		).toEqual([['new-style-book']]);
 	});
 
 	it('orders the creation menu by contributor', () => {
@@ -133,10 +178,120 @@ describe('DesignLibraryAssetsFDSPropsTransformer', () => {
 			},
 		});
 
-		expect(creationMenu?.primaryItems.map((item) => item.label)).toEqual([
-			'new-style-book',
-			'new-basic-fragment',
-			'new-fragment-set',
+		expect(
+			creationMenu?.primaryItems.map((item) =>
+				item.items?.map((nestedItem) => nestedItem.label)
+			)
+		).toEqual([
+			['new-style-book'],
+			['new-basic-fragment', 'new-fragment-set'],
+		]);
+	});
+
+	it('groups the creation items in sections and in a submenu per type', () => {
+		const {creationMenu} = DesignLibraryAssetsFDSPropsTransformer({
+			...BASE_PROPS,
+			additionalProps: {
+				resourceTypes: [
+					{
+						...STYLE_BOOK_RESOURCE_TYPE,
+						creationItems: [
+							creationItem('add-style-book', 'new-style-book'),
+						],
+						creationItemsCategoryKey: 'style-book',
+						creationItemsSubmenuLabel: 'Style Books',
+					},
+					{
+						...MASTER_PAGE_RESOURCE_TYPE,
+						creationItems: [
+							creationItem('add-master-page', 'new-master-page'),
+						],
+						creationItemsCategoryKey: 'pages',
+						creationItemsSubmenuLabel: 'Master Pages',
+					},
+					{
+						...FRAGMENT_RESOURCE_TYPE,
+						creationItems: [
+							creationItem(
+								'add-basic-fragment',
+								'new-basic-fragment'
+							),
+							creationItem(
+								'add-fragment-set',
+								'new-fragment-set'
+							),
+						],
+						creationItemsCategoryKey: 'fragment',
+						creationItemsSubmenuLabel: 'Fragments',
+					},
+					{
+						...DISPLAY_PAGE_TEMPLATE_RESOURCE_TYPE,
+						creationItems: [
+							creationItem(
+								'add-display-page-template',
+								'new-display-page-template'
+							),
+						],
+						creationItemsCategoryKey: 'pages',
+						creationItemsSubmenuLabel: 'Display Page Templates',
+					},
+				],
+			},
+		});
+
+		expect(
+			creationMenu?.primaryItems.map((section) => ({
+				items: section.items?.map((item) => ({
+					items: item.items?.map((nestedItem) => nestedItem.label),
+					label: item.label,
+					type: item.type,
+				})),
+				label: section.label,
+				separator: section.separator,
+				type: section.type,
+			}))
+		).toEqual([
+			{
+				items: [
+					{
+						items: undefined,
+						label: 'new-style-book',
+						type: undefined,
+					},
+				],
+				label: '',
+				separator: true,
+				type: 'group',
+			},
+			{
+				items: [
+					{
+						items: undefined,
+						label: 'new-master-page',
+						type: undefined,
+					},
+					{
+						items: undefined,
+						label: 'new-display-page-template',
+						type: undefined,
+					},
+				],
+				label: '',
+				separator: true,
+				type: 'group',
+			},
+			{
+				items: [
+					{
+						items: ['new-basic-fragment', 'new-fragment-set'],
+						label: 'Fragments',
+						type: 'contextual',
+					},
+				],
+				label: '',
+				separator: true,
+				type: 'group',
+			},
 		]);
 	});
 
@@ -163,6 +318,58 @@ describe('DesignLibraryAssetsFDSPropsTransformer', () => {
 				(view) => view.name
 			)
 		).toEqual(['table']);
+	});
+
+	it('shows the default icon in the title of a design asset marked as default', () => {
+		renderTitleCell({
+			...DELETABLE_ITEM,
+			embedded: {...DELETABLE_ITEM.embedded, markedAsDefault: true},
+		});
+
+		expect(screen.getByText('default')).toBeInTheDocument();
+	});
+
+	it('does not show the default icon in the title of the other design assets', () => {
+		renderTitleCell(DELETABLE_ITEM);
+
+		expect(screen.getByText('Style Book')).toBeInTheDocument();
+		expect(screen.queryByText('default')).not.toBeInTheDocument();
+	});
+
+	it('shows the Draft label in the title of a draft design asset', () => {
+		renderTitleCell({
+			...DELETABLE_ITEM,
+			embedded: {...DELETABLE_ITEM.embedded, status: 'Draft'},
+		});
+
+		expect(screen.getByText('draft')).toBeInTheDocument();
+	});
+
+	it.each([['Approved'], [undefined]])(
+		'does not show the Draft label in the title when the status is %s',
+		(status) => {
+			renderTitleCell({
+				...DELETABLE_ITEM,
+				embedded: {...DELETABLE_ITEM.embedded, status},
+			});
+
+			expect(screen.getByText('Style Book')).toBeInTheDocument();
+			expect(screen.queryByText('draft')).not.toBeInTheDocument();
+		}
+	);
+
+	it('shows the default icon and the Draft label in the title of a default design asset with unpublished changes', () => {
+		renderTitleCell({
+			...DELETABLE_ITEM,
+			embedded: {
+				...DELETABLE_ITEM.embedded,
+				markedAsDefault: true,
+				status: 'Draft',
+			},
+		});
+
+		expect(screen.getByText('default')).toBeInTheDocument();
+		expect(screen.getByText('draft')).toBeInTheDocument();
 	});
 
 	it('enables the delete bulk action when every selected asset can be deleted', () => {

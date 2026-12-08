@@ -14,13 +14,11 @@ import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.kernel.json.JSONUtil;
 import com.liferay.portal.kernel.service.GroupLocalService;
-import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.util.UnicodeProperties;
 import com.liferay.portal.test.log.LogCapture;
 import com.liferay.portal.test.log.LoggerTestUtil;
 import com.liferay.portal.test.rule.Inject;
-import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
 import com.liferay.portal.test.rule.PermissionCheckerMethodTestRule;
 
 import java.net.HttpURLConnection;
@@ -44,10 +42,9 @@ public class AssetHistogramMetricResourceTest
 
 	@ClassRule
 	@Rule
-	public static final AggregateTestRule aggregateTestRule =
-		new AggregateTestRule(
-			new LiferayIntegrationTestRule(),
-			PermissionCheckerMethodTestRule.INSTANCE);
+	public static final PermissionCheckerMethodTestRule
+		permissionCheckerMethodTestRule =
+			PermissionCheckerMethodTestRule.INSTANCE;
 
 	@Before
 	@Override
@@ -117,9 +114,6 @@ public class AssetHistogramMetricResourceTest
 
 			Histogram[] histograms = assetHistogramMetric.getHistograms();
 
-			Assert.assertEquals(
-				Arrays.toString(histograms), 1, histograms.length);
-
 			Histogram histogram = histograms[0];
 
 			Assert.assertEquals("viewsMetric", histogram.getMetricName());
@@ -127,12 +121,15 @@ public class AssetHistogramMetricResourceTest
 
 			Metric[] metrics = histogram.getMetrics();
 
-			Assert.assertEquals(Arrays.toString(metrics), 1, metrics.length);
-
 			Metric metric = metrics[0];
 
 			Assert.assertEquals("VIEWS", metric.getMetricType());
 			Assert.assertEquals(3, metric.getValue(), 0);
+
+			Assert.assertEquals(Arrays.toString(metrics), 1, metrics.length);
+
+			Assert.assertEquals(
+				Arrays.toString(histograms), 1, histograms.length);
 		}
 	}
 

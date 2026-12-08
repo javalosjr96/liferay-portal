@@ -12,7 +12,6 @@ import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.search.opensearch2.internal.BaseOpenSearchTestCase;
 import com.liferay.portal.search.opensearch2.internal.OpenSearchSearchEngine;
 import com.liferay.portal.search.opensearch2.internal.OpenSearchTestRule;
-import com.liferay.portal.search.opensearch2.internal.index.util.IndexFactoryCompanyIdRegistryUtil;
 import com.liferay.portal.test.rule.LiferayUnitTestRule;
 
 import java.io.IOException;
@@ -68,12 +67,6 @@ public class OpenSearchSearchEngineBackupTest extends BaseOpenSearchTestCase {
 	@AfterClass
 	public static void tearDownClass() throws Exception {
 		_openSearchSearchEngineFixture.tearDown();
-
-		for (long companyId :
-				IndexFactoryCompanyIdRegistryUtil.getCompanyIds()) {
-
-			IndexFactoryCompanyIdRegistryUtil.unregisterCompanyId(companyId);
-		}
 	}
 
 	@Test
@@ -98,6 +91,24 @@ public class OpenSearchSearchEngineBackupTest extends BaseOpenSearchTestCase {
 		Assert.assertTrue(snapshotInfos.size() == 1);
 
 		_deleteSnapshot(_BACKUP_REPOSITORY_NAME, snapshotName);
+	}
+
+	@Test
+	public void testBackupWithInvalidFileNameCharacter() {
+		try {
+			OpenSearchSearchEngine openSearchSearchEngine =
+				_openSearchSearchEngineFixture.getOpenSearchSearchEngine();
+
+			openSearchSearchEngine.backup(
+				RandomTestUtil.randomLong(), "*backup");
+
+			Assert.fail();
+		}
+		catch (SearchException searchException) {
+			Assert.assertEquals(
+				"Backup name must not contain invalid file name characters",
+				searchException.getMessage());
+		}
 	}
 
 	@Test

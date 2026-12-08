@@ -34,6 +34,7 @@ import com.liferay.commerce.term.service.CommerceTermEntryLocalService;
 import com.liferay.commerce.util.CommerceShippingEngineRegistry;
 import com.liferay.expando.kernel.model.ExpandoBridge;
 import com.liferay.friendly.url.provider.FriendlyURLSeparatorProvider;
+import com.liferay.headless.commerce.core.util.CommerceAddressUtil;
 import com.liferay.headless.commerce.delivery.cart.dto.v1_0.Address;
 import com.liferay.headless.commerce.delivery.cart.dto.v1_0.Attachment;
 import com.liferay.headless.commerce.delivery.cart.dto.v1_0.Cart;
@@ -813,18 +814,16 @@ public class CartDTOConverter implements DTOConverter<CommerceOrder, Cart> {
 				setCity(commerceAddress::getCity);
 				setCountry(
 					() -> {
-						Country commerceAddressCountry =
-							commerceAddress.getCountry();
+						Country country = commerceAddress.fetchCountry();
 
-						return commerceAddressCountry.getName(locale);
+						if (country == null) {
+							return null;
+						}
+
+						return country.getName(locale);
 					});
 				setCountryISOCode(
-					() -> {
-						Country commerceAddressCountry =
-							commerceAddress.getCountry();
-
-						return commerceAddressCountry.getA2();
-					});
+					() -> CommerceAddressUtil.getCountryA2(commerceAddress));
 				setDescription(commerceAddress::getDescription);
 				setExternalReferenceCode(
 					commerceAddress::getExternalReferenceCode);
@@ -835,27 +834,16 @@ public class CartDTOConverter implements DTOConverter<CommerceOrder, Cart> {
 				setPhoneNumber(commerceAddress::getPhoneNumber);
 				setRegion(
 					() -> {
-						Region commerceAddressRegion =
-							commerceAddress.getRegion();
+						Region region = commerceAddress.fetchRegion();
 
-						if (commerceAddressRegion == null) {
+						if (region == null) {
 							return null;
 						}
 
-						return commerceAddressRegion.getTitle(
-							_language.getLanguageId(locale));
+						return region.getTitle(_language.getLanguageId(locale));
 					});
 				setRegionISOCode(
-					() -> {
-						Region commerceAddressRegion =
-							commerceAddress.getRegion();
-
-						if (commerceAddressRegion == null) {
-							return null;
-						}
-
-						return commerceAddressRegion.getRegionCode();
-					});
+					() -> CommerceAddressUtil.getRegionCode(commerceAddress));
 				setStreet1(commerceAddress::getStreet1);
 				setStreet2(commerceAddress::getStreet2);
 				setStreet3(commerceAddress::getStreet3);

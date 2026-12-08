@@ -8,9 +8,7 @@ package com.liferay.headless.commerce.admin.account.internal.dto.v1_0.converter;
 import com.liferay.commerce.model.CommerceAddress;
 import com.liferay.commerce.service.CommerceAddressService;
 import com.liferay.headless.commerce.admin.account.dto.v1_0.AccountAddress;
-import com.liferay.petra.string.StringPool;
-import com.liferay.portal.kernel.model.Country;
-import com.liferay.portal.kernel.model.Region;
+import com.liferay.headless.commerce.core.util.CommerceAddressUtil;
 import com.liferay.portal.vulcan.dto.converter.DTOConverter;
 import com.liferay.portal.vulcan.dto.converter.DTOConverterContext;
 
@@ -47,11 +45,7 @@ public class AccountAddressDTOConverter
 			{
 				setCity(commerceAddress::getCity);
 				setCountryISOCode(
-					() -> {
-						Country country = commerceAddress.getCountry();
-
-						return country.getA2();
-					});
+					() -> CommerceAddressUtil.getCountryA2(commerceAddress));
 				setDefaultBilling(commerceAddress::isDefaultBilling);
 				setDefaultShipping(commerceAddress::isDefaultShipping);
 				setDescription(commerceAddress::getDescription);
@@ -62,7 +56,8 @@ public class AccountAddressDTOConverter
 				setLongitude(commerceAddress::getLongitude);
 				setName(commerceAddress::getName);
 				setPhoneNumber(commerceAddress::getPhoneNumber);
-				setRegionISOCode(() -> _getRegionISOCode(commerceAddress));
+				setRegionISOCode(
+					() -> CommerceAddressUtil.getRegionCode(commerceAddress));
 				setStreet1(commerceAddress::getStreet1);
 				setStreet2(commerceAddress::getStreet2);
 				setStreet3(commerceAddress::getStreet3);
@@ -70,18 +65,6 @@ public class AccountAddressDTOConverter
 				setZip(commerceAddress::getZip);
 			}
 		};
-	}
-
-	private String _getRegionISOCode(CommerceAddress commerceAddress)
-		throws Exception {
-
-		Region region = commerceAddress.getRegion();
-
-		if (region == null) {
-			return StringPool.BLANK;
-		}
-
-		return region.getRegionCode();
 	}
 
 	@Reference

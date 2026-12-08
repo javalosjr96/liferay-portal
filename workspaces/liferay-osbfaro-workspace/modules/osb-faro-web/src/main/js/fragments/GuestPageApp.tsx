@@ -4,22 +4,35 @@ import React, {useState} from 'react';
 import {PageConfigProvider} from 'shared/context/pageConfig';
 import {buildConfig} from 'shared/util/config';
 
-export interface IGuestPageAppProps<
-	Params extends {[name: string]: string | undefined} = {
-		[name: string]: string | undefined;
-	},
-> {
+export interface IGuestPageAppProps {
+	currentUser: {[key: string]: unknown};
 	friendlyURL: string;
+	ldpEnabled?: boolean;
 	pageURLs: {[friendlyURL: string]: string};
-	params?: Params | null;
+	params?: {[name: string]: string | undefined} | null;
 	signOutURL: string;
 }
 
 const GuestPageApp: React.FC<
 	IGuestPageAppProps & {children: React.ReactNode}
-> = ({children, friendlyURL, pageURLs, params, signOutURL}) => {
+> = ({
+	children,
+	currentUser,
+	friendlyURL,
+	ldpEnabled,
+	pageURLs,
+	params,
+	signOutURL,
+}) => {
 	const [config] = useState(() =>
-		buildConfig({friendlyURL, pageURLs, params, signOutURL})
+		buildConfig({
+			currentUser,
+			friendlyURL,
+			ldpEnabled,
+			pageURLs,
+			params,
+			signOutURL,
+		})
 	);
 
 	return (

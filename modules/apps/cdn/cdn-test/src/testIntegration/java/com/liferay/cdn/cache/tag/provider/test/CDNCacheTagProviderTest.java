@@ -1,0 +1,102 @@
+/**
+ * SPDX-FileCopyrightText: (c) 2026 Liferay, Inc. https://liferay.com
+ * SPDX-License-Identifier: LGPL-2.1-or-later OR LicenseRef-Liferay-DXP-EULA-2.0.0-2023-06
+ */
+
+package com.liferay.cdn.cache.tag.provider.test;
+
+import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
+import com.liferay.blogs.model.BlogsEntry;
+import com.liferay.cdn.cache.tag.provider.CDNCacheTagProvider;
+import com.liferay.cdn.configuration.CDNConfiguration;
+import com.liferay.document.library.kernel.model.DLFileEntry;
+import com.liferay.journal.model.JournalArticle;
+import com.liferay.object.model.ObjectDefinition;
+import com.liferay.object.test.util.ObjectDefinitionTestUtil;
+import com.liferay.portal.configuration.test.util.ConfigurationTemporarySwapper;
+import com.liferay.portal.kernel.model.Company;
+import com.liferay.portal.kernel.model.Group;
+import com.liferay.portal.kernel.model.Layout;
+import com.liferay.portal.kernel.model.User;
+import com.liferay.portal.kernel.repository.model.FileEntry;
+import com.liferay.portal.kernel.test.TestInfo;
+import com.liferay.portal.kernel.test.rule.AggregateTestRule;
+import com.liferay.portal.kernel.test.util.RandomTestUtil;
+import com.liferay.portal.kernel.test.util.TestPropsValues;
+import com.liferay.portal.kernel.util.HashMapDictionaryBuilder;
+import com.liferay.portal.test.rule.Inject;
+import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
+
+import org.junit.After;
+import org.junit.Assert;
+import org.junit.Before;
+import org.junit.ClassRule;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+/**
+ * @author Lourdes Fernández Besada
+ */
+@RunWith(Arquillian.class)
+public class CDNCacheTagProviderTest {
+
+	@ClassRule
+	@Rule
+	public static final AggregateTestRule aggregateTestRule =
+		new LiferayIntegrationTestRule();
+
+	@Before
+	public void setUp() throws Exception {
+		_companyId = TestPropsValues.getCompanyId();
+
+		_configurationTemporarySwapper = new ConfigurationTemporarySwapper(
+			CDNConfiguration.class.getName(),
+			HashMapDictionaryBuilder.<String, Object>put(
+				"namespace", _NAMESPACE
+			).build());
+	}
+
+	@After
+	public void tearDown() throws Exception {
+		_configurationTemporarySwapper.close();
+	}
+
+	@Test
+	@TestInfo("LPD-118828")
+	public void testGet() throws Exception {
+		_testGet(BlogsEntry.class.getName(), "blogs-entry");
+		_testGet(Company.class.getName(), "company");
+		_testGet(DLFileEntry.class.getName(), "file-entry");
+		_testGet(FileEntry.class.getName(), "file-entry");
+		_testGet(Group.class.getName(), "group");
+		_testGet(JournalArticle.class.getName(), "journal-article");
+		_testGet(Layout.class.getName(), "layout");
+
+		ObjectDefinition objectDefinition =
+			ObjectDefinitionTestUtil.publishObjectDefinition();
+
+		_testGet(objectDefinition.getClassName(), "object-entry");
+
+		Assert.assertNull(
+			_cdnCacheTagProvider.get(
+				User.class.getName(), RandomTestUtil.randomLong(), _companyId));
+	}
+
+	private void _testGet(String className, String expectedPrefix) {
+		long classPK = RandomTestUtil.randomLong();
+
+		Assert.assertEquals(
+			_NAMESPACE + expectedPrefix + classPK,
+			_cdnCacheTagProvider.get(className, classPK, _companyId));
+	}
+
+	private static final String _NAMESPACE = RandomTestUtil.randomString();
+
+	@Inject
+	private CDNCacheTagProvider _cdnCacheTagProvider;
+
+	private long _companyId;
+	private ConfigurationTemporarySwapper _configurationTemporarySwapper;
+
+}

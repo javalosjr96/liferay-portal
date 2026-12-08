@@ -53,6 +53,7 @@ import java.util.Properties;
 import java.util.ResourceBundle;
 import java.util.Set;
 import java.util.TimeZone;
+import java.util.function.LongConsumer;
 
 import org.osgi.annotation.versioning.ProviderType;
 
@@ -1139,8 +1140,9 @@ public interface Portal {
 	public String transformSQL(String sql);
 
 	public void updateImageId(
-			BaseModel<?> baseModel, boolean image, byte[] bytes,
-			String fieldName, long maxSize, int maxHeight, int maxWidth)
+			long companyId, long imageId, LongConsumer imageIdConsumer,
+			boolean hasImage, byte[] bytes, long maxSize, int maxHeight,
+			int maxWidth)
 		throws PortalException;
 
 	public PortletMode updatePortletMode(

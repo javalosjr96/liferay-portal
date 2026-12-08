@@ -5,12 +5,14 @@
 
 package com.liferay.portal.search.opensearch2.internal;
 
+import com.liferay.osgi.service.tracker.collections.ActivationScope;
 import com.liferay.petra.lang.SafeCloseable;
 import com.liferay.petra.lang.ThreadContextClassLoaderUtil;
 import com.liferay.petra.string.StringBundler;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.events.StartupHelperUtil;
 import com.liferay.portal.kernel.exception.SystemException;
+import com.liferay.portal.kernel.json.JSONFactory;
 import com.liferay.portal.kernel.log.Log;
 import com.liferay.portal.kernel.log.LogFactoryUtil;
 import com.liferay.portal.kernel.model.CompanyConstants;
@@ -20,11 +22,8 @@ import com.liferay.portal.kernel.search.IndexWriter;
 import com.liferay.portal.kernel.search.SearchEngine;
 import com.liferay.portal.kernel.search.SearchException;
 import com.liferay.portal.kernel.service.CompanyLocalService;
-import com.liferay.portal.kernel.util.ArrayUtil;
 import com.liferay.portal.kernel.util.GetterUtil;
-import com.liferay.portal.kernel.util.PortalRunMode;
 import com.liferay.portal.kernel.util.StringUtil;
-import com.liferay.portal.kernel.util.Time;
 import com.liferay.portal.kernel.util.Validator;
 import com.liferay.portal.kernel.version.Version;
 import com.liferay.portal.search.ccr.CrossClusterReplicationHelper;
@@ -46,10 +45,12 @@ import com.liferay.portal.search.engine.adapter.snapshot.DeleteSnapshotRequest;
 import com.liferay.portal.search.engine.adapter.snapshot.RestoreSnapshotRequest;
 import com.liferay.portal.search.engine.adapter.snapshot.SnapshotDetails;
 import com.liferay.portal.search.engine.adapter.snapshot.SnapshotState;
+import com.liferay.portal.search.index.ConcurrentReindexManager;
 import com.liferay.portal.search.index.IndexNameBuilder;
 import com.liferay.portal.search.opensearch2.internal.configuration.OpenSearchConfigurationObserver;
 import com.liferay.portal.search.opensearch2.internal.configuration.OpenSearchConfigurationWrapper;
 import com.liferay.portal.search.opensearch2.internal.connection.OpenSearchConnectionManager;
+import com.liferay.portal.search.opensearch2.internal.index.CompanyConcurrentReindexManager;
 import com.liferay.portal.search.opensearch2.internal.index.CompanyIndexHelper;
 import com.liferay.portal.search.opensearch2.internal.index.IndexFactory;
 
@@ -58,7 +59,8 @@ import jakarta.json.JsonValue;
 
 import java.io.IOException;
 
-import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -75,6 +77,7 @@ import org.opensearch.client.opensearch.ingest.OpenSearchIngestClient;
 import org.opensearch.client.opensearch.ingest.Processor;
 import org.opensearch.client.opensearch.ingest.PutPipelineRequest;
 
+import org.osgi.framework.BundleContext;
 import org.osgi.service.component.annotations.Activate;
 import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Deactivate;
@@ -171,7 +174,7 @@ public class OpenSearchSearchEngine
 		boolean created = _indexFactory.initializeIndex(
 			companyId, openSearchClient.indices());
 
-		_indexFactory.registerCompanyId(companyId);
+		_companyIndexHelper.registerCompanyId(companyId);
 
 		if (created) {
 			_waitForYellowStatus();
@@ -233,7 +236,7 @@ public class OpenSearchSearchEngine
 
 			_indexFactory.deleteIndex(companyId, openSearchClient.indices());
 
-			_indexFactory.unregisterCompanyId(companyId);
+			_companyIndexHelper.unregisterCompanyId(companyId);
 		}
 		catch (Exception exception) {
 			if (_log.isWarnEnabled()) {
@@ -305,7 +308,6 @@ public class OpenSearchSearchEngine
 				sb.append("Unable to update cluster auto create index ");
 				sb.append("setting due to lack of permissions. This can lead ");
 				sb.append("to incorrectly created index mappings: ");
-
 				sb.append(ioException.getMessage());
 
 				_log.error(sb.toString());
@@ -321,11 +323,16 @@ public class OpenSearchSearchEngine
 	}
 
 	@Activate
-	protected void activate() {
-		_indexFactory = new IndexFactory(
-			_companyIndexHelper, _companyLocalService,
-			_openSearchConfigurationWrapper, _openSearchConnectionManager);
-		_checkNodeVersions();
+	protected void activate(BundleContext bundleContext) {
+		_companyIndexHelper = new CompanyIndexHelper(
+			_activationScope, bundleContext, _companyLocalService,
+			_indexNameBuilder, _jsonFactory, _openSearchConfigurationWrapper,
+			_openSearchConnectionManager, _searchEngineInformation);
+
+		_indexFactory = _activationScope.add(
+			new IndexFactory(
+				_companyIndexHelper, _openSearchConfigurationWrapper,
+				_openSearchConnectionManager));
 
 		_openSearchConfigurationWrapper.register(this);
 
@@ -346,11 +353,19 @@ public class OpenSearchSearchEngine
 
 			initialize(CompanyConstants.SYSTEM);
 		}
+
+		_activationScope.add(
+			bundleContext.registerService(
+				ConcurrentReindexManager.class,
+				new CompanyConcurrentReindexManager(
+					_companyIndexHelper, _companyLocalService,
+					_indexNameBuilder, _openSearchConnectionManager),
+				null));
 	}
 
 	@Deactivate
 	protected void deactivate() {
-		_indexFactory.close();
+		_activationScope.close();
 	}
 
 	private void _checkNodeVersions() {
@@ -479,8 +494,8 @@ public class OpenSearchSearchEngine
 		return jsonObject.getString("auto_create_index");
 	}
 
-	private long[] _getIndexedCompanyIds() {
-		List<Long> companyIds = new ArrayList<>();
+	private Collection<Long> _getIndexedCompanyIds() {
+		Collection<Long> companyIds = new HashSet<>();
 
 		String firstIndexName = _indexNameBuilder.getIndexName(
 			CompanyConstants.SYSTEM);
@@ -494,7 +509,8 @@ public class OpenSearchSearchEngine
 
 		for (String indexName : getIndexIndexResponse.getIndexNames()) {
 			long companyId = GetterUtil.getLong(
-				StringUtil.removeSubstring(indexName, prefix));
+				StringUtil.extractLeadingDigits(
+					StringUtil.removeSubstring(indexName, prefix)));
 
 			if (companyId == 0) {
 				continue;
@@ -503,7 +519,7 @@ public class OpenSearchSearchEngine
 			companyIds.add(companyId);
 		}
 
-		return ArrayUtil.toLongArray(companyIds);
+		return companyIds;
 	}
 
 	private boolean _hasBackupRepository() {
@@ -591,22 +607,17 @@ public class OpenSearchSearchEngine
 			throw new SearchException("Backup name must not contain tabs");
 		}
 
-		if (StringUtil.indexOfAny(backupName, _INVALID_CHARS) > 0) {
+		if (StringUtil.indexOfAny(backupName, _INVALID_CHARS) != -1) {
 			throw new SearchException(
 				"Backup name must not contain invalid file name characters");
 		}
 	}
 
 	private void _waitForYellowStatus() {
-		long timeout = 30 * Time.SECOND;
-
-		if (PortalRunMode.isTestMode()) {
-			timeout = Time.HOUR;
-		}
-
 		HealthClusterRequest healthClusterRequest = new HealthClusterRequest();
 
-		healthClusterRequest.setTimeout(timeout);
+		healthClusterRequest.setTimeout(
+			_openSearchConfigurationWrapper.clusterHealthTimeout());
 		healthClusterRequest.setWaitForClusterHealthStatus(
 			ClusterHealthStatus.YELLOW);
 
@@ -636,7 +647,7 @@ public class OpenSearchSearchEngine
 			OpenSearchSearchEngine.class, CrossClusterReplicationHelper.class,
 			null, true);
 
-	@Reference
+	private final ActivationScope _activationScope = new ActivationScope();
 	private CompanyIndexHelper _companyIndexHelper;
 
 	@Reference
@@ -652,6 +663,9 @@ public class OpenSearchSearchEngine
 
 	@Reference(target = "(search.engine.impl=OpenSearch)")
 	private IndexWriter _indexWriter;
+
+	@Reference
+	private JSONFactory _jsonFactory;
 
 	@Reference
 	private OpenSearchConfigurationWrapper _openSearchConfigurationWrapper;

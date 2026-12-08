@@ -1,17 +1,23 @@
 import React from 'react';
 import WizardPage, {Step} from 'settings/components/base-page/WizardPage';
+import {addAlert} from 'shared/util/alerts';
 import {Alert} from 'shared/types';
 import {AssignIndividualsDataToPropertiesStep} from 'settings/components/salesforce/steps/AssignIndividualsDataToChannelsStep';
 import {ConnectLiferayDXPStep} from 'settings/components/liferay/steps/ConnectLiferayDXPStep';
 import {ReviewSyncedDataStep} from 'settings/components/liferay/steps/ReviewSyncedDataStep';
 import {updateLiferay} from 'shared/api/data-source';
+import {usePageConfig} from 'shared/context/pageConfig';
 
-const steps: Step[] = [
+const getSteps = (ldpEnabled: boolean): Step[] => [
 	{
 		content: (props: any) => <ConnectLiferayDXPStep {...props} />,
-		description: Liferay.Language.get(
-			'connect-your-dxp-instance-to-analytics-cloud-to-start-tracking-users-visits-and-interactions-within-your-sites'
-		),
+		description: ldpEnabled
+			? Liferay.Language.get(
+					'connect-your-dxp-instance-to-liferay-data-platform-to-start-tracking-users-visits-and-interactions-within-your-sites'
+				)
+			: Liferay.Language.get(
+					'connect-your-dxp-instance-to-analytics-cloud-to-start-tracking-users-visits-and-interactions-within-your-sites'
+				),
 		title: Liferay.Language.get('connect-your-dxp-analytics'),
 	},
 	{
@@ -30,7 +36,7 @@ const steps: Step[] = [
 						dataSource?.sitesSelected ||
 						dataSource?.contactsSelected
 					) {
-						props.addAlert({
+						addAlert({
 							alertType: Alert.Types.Success,
 							message: Liferay.Language.get(
 								'the-data-source-setup-is-now-complete,-and-you-will-begin-to-see-data-as-activities-occur-on-your-sites'
@@ -38,7 +44,7 @@ const steps: Step[] = [
 						});
 					}
 					else {
-						props.addAlert({
+						addAlert({
 							alertType: Alert.Types.Success,
 							message: Liferay.Language.get(
 								'the-data-source-setup-has-finished'
@@ -60,6 +66,10 @@ const steps: Step[] = [
 	},
 ];
 
-const ConnectSalesforce = () => <WizardPage steps={steps} />;
+const ConnectSalesforce = () => {
+	const {ldpEnabled} = usePageConfig();
+
+	return <WizardPage steps={getSteps(ldpEnabled)} />;
+};
 
 export default ConnectSalesforce;

@@ -40,7 +40,6 @@ import com.liferay.saml.opensaml.integration.field.expression.resolver.registry.
 import com.liferay.saml.opensaml.integration.internal.BaseSamlTestCase;
 import com.liferay.saml.opensaml.integration.internal.field.expression.handler.DefaultUserFieldExpressionHandler;
 import com.liferay.saml.opensaml.integration.internal.field.expression.handler.MembershipsUserFieldExpressionHandler;
-import com.liferay.saml.opensaml.integration.internal.processor.factory.UserProcessorFactoryImpl;
 import com.liferay.saml.opensaml.integration.internal.util.OpenSamlUtil;
 import com.liferay.saml.opensaml.integration.internal.util.SamlProvisioningUtil;
 import com.liferay.saml.opensaml.integration.resolver.UserResolver;
@@ -150,9 +149,6 @@ public class DefaultUserResolverTest extends BaseSamlTestCase {
 				_testUserFieldExpressionResolver));
 		ReflectionTestUtil.setFieldValue(
 			_defaultUserResolver, "_userLocalService", _userLocalService);
-		ReflectionTestUtil.setFieldValue(
-			_defaultUserResolver, "_userProcessorFactory",
-			new UserProcessorFactoryImpl());
 	}
 
 	@After
@@ -485,8 +481,6 @@ public class DefaultUserResolverTest extends BaseSamlTestCase {
 		List<UserGroup> userGroups = _userGroupLocalService.getUserUserGroups(
 			user.getUserId());
 
-		Assert.assertEquals(userGroups.toString(), 2, userGroups.size());
-
 		UserGroup userGroup = userGroups.get(0);
 
 		Assert.assertEquals(_USER_GROUP_NAME_EXISTING, userGroup.getName());
@@ -494,6 +488,8 @@ public class DefaultUserResolverTest extends BaseSamlTestCase {
 		userGroup = userGroups.get(1);
 
 		Assert.assertEquals(_USER_GROUP_NAME_NEW, userGroup.getName());
+
+		Assert.assertEquals(userGroups.toString(), 2, userGroups.size());
 	}
 
 	private User _createBlankUser() {

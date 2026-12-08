@@ -10,7 +10,6 @@ import com.liferay.asset.kernel.service.AssetEntryLocalService;
 import com.liferay.bulk.selection.BaseMultipleEntryBulkSelection;
 import com.liferay.bulk.selection.BulkSelection;
 import com.liferay.bulk.selection.BulkSelectionFactory;
-import com.liferay.document.library.helper.DLAssetHelper;
 import com.liferay.document.library.kernel.service.DLAppService;
 import com.liferay.petra.reflect.ReflectionUtil;
 import com.liferay.portal.kernel.exception.PortalException;
@@ -25,16 +24,14 @@ public class MultipleFileEntryBulkSelection
 	extends BaseMultipleEntryBulkSelection<FileEntry> {
 
 	public MultipleFileEntryBulkSelection(
-		long[] fileEntryIds, Map<String, String[]> parameterMap,
-		DLAppService dlAppService,
 		AssetEntryLocalService assetEntryLocalService,
-		DLAssetHelper dlAssetHelper) {
+		DLAppService dlAppService, long[] fileEntryIds,
+		Map<String, String[]> parameterMap) {
 
 		super(fileEntryIds, parameterMap);
 
-		_dlAppService = dlAppService;
 		_assetEntryLocalService = assetEntryLocalService;
-		_dlAssetHelper = dlAssetHelper;
+		_dlAppService = dlAppService;
 	}
 
 	@Override
@@ -47,7 +44,7 @@ public class MultipleFileEntryBulkSelection
 	@Override
 	public BulkSelection<AssetEntry> toAssetEntryBulkSelection() {
 		return new FileEntryAssetEntryBulkSelection(
-			this, _assetEntryLocalService, _dlAssetHelper);
+			_assetEntryLocalService, this);
 	}
 
 	@Override
@@ -62,6 +59,5 @@ public class MultipleFileEntryBulkSelection
 
 	private final AssetEntryLocalService _assetEntryLocalService;
 	private final DLAppService _dlAppService;
-	private final DLAssetHelper _dlAssetHelper;
 
 }

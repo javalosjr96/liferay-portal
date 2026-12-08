@@ -16,6 +16,7 @@ export {default as ChatFloatingContainer} from './ai-assistant-chat/containers/C
 export {default as ChatSidebarContainer} from './ai-assistant-chat/containers/ChatSidebarContainer';
 
 export {default as CodeMirrorKeyboardMessage} from './code_mirror_keyboard_message/CodeMirrorKeyboardMessage';
+export {default as ColorSchemeButton} from './color_scheme_button/ColorSchemeButton';
 export {default as FeatureIndicator} from './feature_indicator/FeatureIndicator';
 
 export {default as FieldBase} from './forms/common/FieldBase';
@@ -69,6 +70,14 @@ export {
 	type UploadRequestCallback,
 } from './multiple_file_uploader/types';
 
+export {default as Highlight} from './orderable_table/Highlight';
+export {default as OrderableTable} from './orderable_table/OrderableTable';
+export type {
+	IOrderableTableAction,
+	IOrderableTableField,
+	IOrderableTableProps,
+} from './orderable_table/OrderableTable';
+
 export {default as CollaboratorService} from './share_modal_content/CollaboratorService';
 export type {
 	CollaboratorItem,
@@ -120,23 +129,26 @@ export type {
 	HeaderMessages as UnifiedSidebarHeaderMessages,
 	UnifiedSidebarProps,
 } from './unified_sidebar/UnifiedSidebar';
-export {default as UnifiedSidebarColorSchemeButton} from './unified_sidebar/UnifiedSidebarColorSchemeButton';
 export {default as UnifiedSidebarItemContent} from './unified_sidebar/UnifiedSidebarItemContent';
+export {default as UnifiedSidebarNavigation} from './unified_sidebar/UnifiedSidebarNavigation';
 export {default as UnifiedSidebarResultsSkeleton} from './unified_sidebar/UnifiedSidebarResultsSkeleton';
 export {default as UnifiedSidebarSearchInput} from './unified_sidebar/UnifiedSidebarSearchInput';
-export {default as UnifiedSidebarSiteSelector} from './unified_sidebar/UnifiedSidebarSiteSelector';
 export {default as UnifiedSidebarToggler} from './unified_sidebar/UnifiedSidebarToggler';
 export {countUnifiedSidebarItems} from './unified_sidebar/countUnifiedSidebarItems';
 export type {
 	UnifiedSidebarItem,
 	UnifiedSidebarItemsMap,
 } from './unified_sidebar/types';
+export {useUnifiedSidebarAnnouncement} from './unified_sidebar/useUnifiedSidebarAnnouncement';
 export {useUnifiedSidebarExpandedKeys} from './unified_sidebar/useUnifiedSidebarExpandedKeys';
 export type {UnifiedSidebarFilter} from './unified_sidebar/useUnifiedSidebarFilter';
 export {
 	filterUnifiedSidebarItems,
 	useUnifiedSidebarFilter,
 } from './unified_sidebar/useUnifiedSidebarFilter';
+export {useUnifiedSidebarFocusReturn} from './unified_sidebar/useUnifiedSidebarFocusReturn';
 export {useUnifiedSidebarItems} from './unified_sidebar/useUnifiedSidebarItems';
+export {useUnifiedSidebarPageVisibility} from './unified_sidebar/useUnifiedSidebarPageVisibility';
+export {useUnifiedSidebarShortcut} from './unified_sidebar/useUnifiedSidebarShortcut';
 export {useUnifiedSidebarStuck} from './unified_sidebar/useUnifiedSidebarStuck';
 export {useUnifiedSidebarVisibility} from './unified_sidebar/useUnifiedSidebarVisibility';

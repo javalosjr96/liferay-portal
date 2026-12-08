@@ -38,7 +38,7 @@ import com.liferay.dynamic.data.mapping.model.DDMStructure;
 import com.liferay.dynamic.data.mapping.service.DDMStructureLocalService;
 import com.liferay.dynamic.data.mapping.test.util.DDMFormTestUtil;
 import com.liferay.dynamic.data.mapping.test.util.DDMStructureTestUtil;
-import com.liferay.dynamic.data.mapping.util.DDMBeanTranslator;
+import com.liferay.dynamic.data.mapping.util.DDMBeanTranslatorUtil;
 import com.liferay.exportimport.kernel.lar.DataLevel;
 import com.liferay.exportimport.kernel.lar.ExportImportDateUtil;
 import com.liferay.exportimport.kernel.lar.ManifestSummary;
@@ -359,12 +359,12 @@ public class DLPortletDataHandlerTest extends BasePortletDataHandlerTestCase {
 
 			List<LogEntry> logEntries = logCapture.getLogEntries();
 
-			Assert.assertEquals(logEntries.toString(), 1, logEntries.size());
-
 			LogEntry logEntry = logEntries.get(0);
 
 			Assert.assertEquals(
 				"Unable to find file entry", logEntry.getMessage());
+
+			Assert.assertEquals(logEntries.toString(), 1, logEntries.size());
 		}
 
 		ManifestSummary manifestSummary =
@@ -502,16 +502,16 @@ public class DLPortletDataHandlerTest extends BasePortletDataHandlerTestCase {
 						DLFolder.class.getName(),
 						importedDLFolder.getFolderId());
 
-			Assert.assertEquals(
-				workflowDefinitionLinks.toString(), 1,
-				workflowDefinitionLinks.size());
-
 			WorkflowDefinitionLink workflowDefinitionLink =
 				workflowDefinitionLinks.get(0);
 
 			Assert.assertEquals(
 				"Single Approver",
 				workflowDefinitionLink.getWorkflowDefinitionName());
+
+			Assert.assertEquals(
+				workflowDefinitionLinks.toString(), 1,
+				workflowDefinitionLinks.size());
 		}
 	}
 
@@ -914,7 +914,7 @@ public class DLPortletDataHandlerTest extends BasePortletDataHandlerTestCase {
 		DDMStructure ddmStructure, FileEntry fileEntry) {
 
 		DDMFormValues ddmFormValues = new DDMFormValues(
-			_ddmBeanTranslator.translate(ddmStructure.getDDMForm()));
+			DDMBeanTranslatorUtil.translate(ddmStructure.getDDMForm()));
 
 		ddmFormValues.addAvailableLocale(LocaleUtil.US);
 		ddmFormValues.setDefaultLocale(LocaleUtil.US);
@@ -961,9 +961,6 @@ public class DLPortletDataHandlerTest extends BasePortletDataHandlerTestCase {
 
 	@Inject
 	private DataDefinitionResource.Factory _dataDefinitionResourceFactory;
-
-	@Inject
-	private DDMBeanTranslator _ddmBeanTranslator;
 
 	@Inject
 	private DDMStructureLocalService _ddmStructureLocalService;

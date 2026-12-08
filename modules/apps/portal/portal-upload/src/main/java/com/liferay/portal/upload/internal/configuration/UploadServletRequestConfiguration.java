@@ -7,6 +7,7 @@ package com.liferay.portal.upload.internal.configuration;
 
 import aQute.bnd.annotation.metatype.Meta;
 
+import com.liferay.portal.configuration.metatype.annotations.ExtendedAttributeDefinition;
 import com.liferay.portal.configuration.metatype.annotations.ExtendedObjectClassDefinition;
 
 /**
@@ -20,12 +21,21 @@ import com.liferay.portal.configuration.metatype.annotations.ExtendedObjectClass
 )
 public interface UploadServletRequestConfiguration {
 
+	@ExtendedAttributeDefinition(descriptionArguments = {"-1", "1000"})
+	@Meta.AD(
+		deflt = "1000", description = "max-files-count-help",
+		name = "overall-maximum-upload-request-files-count", required = false
+	)
+	public long maxFilesCount();
+
+	@ExtendedAttributeDefinition(descriptionArguments = "1024 * 1024 * 100")
 	@Meta.AD(
 		deflt = "104857600", description = "max-size-help",
 		name = "overall-maximum-upload-request-size", required = false
 	)
 	public long maxSize();
 
+	@ExtendedAttributeDefinition(descriptionArguments = "50")
 	@Meta.AD(
 		deflt = "50", description = "max-tries-help",
 		name = "overall-maximum-unique-file-name-tries", required = false

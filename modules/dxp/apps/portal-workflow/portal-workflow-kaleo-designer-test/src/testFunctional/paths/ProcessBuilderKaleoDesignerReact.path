@@ -225,7 +225,7 @@
 
 <tr>
 	<td>BUTTON_CLOSE_MODAL</td>
-	<td>//button[contains (@class,'close')]</td>
+	<td>//div[contains(@class,'modal-content')]//button[contains(@class,'close')]</td>
 	<td></td>
 </tr>
 <tr>
@@ -431,7 +431,7 @@
 </tr>
 <tr>
 	<td>DEFAULT_TRANSITION_STYLE</td>
-	<td>//*[name()='path'][contains(@style,'stroke: rgb(128, 172, 255); stroke-dasharray: ${key_transitionStyle}; stroke-width: 2;')]/..//*[normalize-space(text())='${key_connectorLabel}']</td>
+	<td>//*[name()='g'][contains(@class,'react-flow__connection') and contains(@class,'selected')]/*[name()='path'][contains(@style,'stroke-dasharray: ${key_transitionStyle}; stroke-width: 2;')]/..//*[normalize-space(text())='${key_connectorLabel}']</td>
 	<td></td>
 </tr>
 <tr>
@@ -561,7 +561,7 @@
 </tr>
 <tr>
 	<td>SINGLE_SIDEBAR_HEADER</td>
-	<td>//div[contains(@class,'sidebar-header')]//span[contains(@class,'title')]</td>
+	<td>//div[@class='sidebar-header']//span[contains(@class,'title')]</td>
 	<td></td>
 </tr>
 <tr>

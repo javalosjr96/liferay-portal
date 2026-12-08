@@ -29,6 +29,8 @@ import java.net.URI;
 import java.net.URL;
 import java.net.URLClassLoader;
 
+import java.nio.charset.StandardCharsets;
+
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -66,7 +68,7 @@ public class LocalProcessLauncher {
 			ProcessContext._setProcessOutputStream(outProcessOutputStream);
 
 			PrintStream newOutPrintStream = new PrintStream(
-				outProcessOutputStream, true, StringPool.UTF8);
+				outProcessOutputStream, true, StandardCharsets.UTF_8);
 
 			System.setOut(newOutPrintStream);
 		}
@@ -75,7 +77,7 @@ public class LocalProcessLauncher {
 			objectOutputStream, true);
 
 		PrintStream errPrintStream = new PrintStream(
-			errProcessOutputStream, true, StringPool.UTF8);
+			errProcessOutputStream, true, StandardCharsets.UTF_8);
 
 		System.setErr(errPrintStream);
 
@@ -96,7 +98,7 @@ public class LocalProcessLauncher {
 				StringPool.CLOSE_BRACKET
 			);
 
-			byte[] logPrefix = logPrefixString.getBytes(StringPool.UTF8);
+			byte[] logPrefix = logPrefixString.getBytes(StandardCharsets.UTF_8);
 
 			outProcessOutputStream._setLogPrefix(logPrefix);
 			errProcessOutputStream._setLogPrefix(logPrefix);
@@ -458,7 +460,8 @@ public class LocalProcessLauncher {
 					System.arraycopy(
 						bytes, 0, logData, _logPrefix.length, bytes.length);
 
-					String message = new String(logData, StringPool.UTF8);
+					String message = new String(
+						logData, StandardCharsets.UTF_8);
 
 					_objectOutputStream.writeObject(
 						new LoggingProcessCallable(message, _error));

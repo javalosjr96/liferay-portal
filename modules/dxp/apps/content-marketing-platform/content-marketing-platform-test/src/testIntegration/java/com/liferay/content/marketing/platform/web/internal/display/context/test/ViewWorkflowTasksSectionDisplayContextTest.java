@@ -54,7 +54,9 @@ public class ViewWorkflowTasksSectionDisplayContextTest
 		Assert.assertEquals(
 			StringBundler.concat(
 				"/o/search/v1.0/search?emptySearch=true&entryClassNames=",
-				CLASS_NAME_KALEO_TASK_INSTANCE_TOKEN, "&nestedFields=embedded"),
+				CLASS_NAME_KALEO_TASK_INSTANCE_TOKEN,
+				"&filter=(cmpProjectTask eq true or cmsTask eq true)",
+				"&nestedFields=embedded"),
 			getAPIURL(null));
 	}
 
@@ -63,10 +65,6 @@ public class ViewWorkflowTasksSectionDisplayContextTest
 	public void testGetBulkActionDropdownItems() throws Exception {
 		List<DropdownItem> bulkActionDropdownItems = getBulkActionDropdownItems(
 			null);
-
-		Assert.assertEquals(
-			bulkActionDropdownItems.toString(), 3,
-			bulkActionDropdownItems.size());
 
 		FDSActionDropdownItem updateDueDateFDSActionDropdownItem =
 			(FDSActionDropdownItem)bulkActionDropdownItems.get(0);
@@ -100,6 +98,10 @@ public class ViewWorkflowTasksSectionDisplayContextTest
 		Assert.assertEquals(
 			"changeTransition",
 			getValue(updateStateFDSActionDropdownItem, "permissionKey"));
+
+		Assert.assertEquals(
+			bulkActionDropdownItems.toString(), 3,
+			bulkActionDropdownItems.size());
 	}
 
 	@Override
@@ -125,10 +127,6 @@ public class ViewWorkflowTasksSectionDisplayContextTest
 		List<FDSActionDropdownItem> groupFDSActionDropdownItems =
 			getFDSActionDropdownItems(null);
 
-		Assert.assertEquals(
-			groupFDSActionDropdownItems.toString(), 2,
-			groupFDSActionDropdownItems.size());
-
 		FDSActionDropdownItem groupFDSActionDropdownItem =
 			groupFDSActionDropdownItems.get(0);
 
@@ -136,23 +134,19 @@ public class ViewWorkflowTasksSectionDisplayContextTest
 			(List<FDSActionDropdownItem>)groupFDSActionDropdownItem.get(
 				"items");
 
-		Assert.assertEquals(
-			fdsActionDropdownItems.toString(), 1,
-			fdsActionDropdownItems.size());
-
 		FrontendDataSetTestUtil.assertFDSActionDropdownItem(
 			null, "workflow-transition", null, null,
 			fdsActionDropdownItems.get(0));
+
+		Assert.assertEquals(
+			fdsActionDropdownItems.toString(), 1,
+			fdsActionDropdownItems.size());
 
 		groupFDSActionDropdownItem = groupFDSActionDropdownItems.get(1);
 
 		fdsActionDropdownItems =
 			(List<FDSActionDropdownItem>)groupFDSActionDropdownItem.get(
 				"items");
-
-		Assert.assertEquals(
-			fdsActionDropdownItems.toString(), 4,
-			fdsActionDropdownItems.size());
 
 		FrontendDataSetTestUtil.assertFDSActionDropdownItem(
 			"view", "actionLinkWorkflowTask", "View", null,
@@ -185,6 +179,14 @@ public class ViewWorkflowTasksSectionDisplayContextTest
 				"entryClassName", CLASS_NAME_KALEO_TASK_INSTANCE_TOKEN
 			).build(),
 			fdsActionDropdownItems.get(3));
+
+		Assert.assertEquals(
+			fdsActionDropdownItems.toString(), 4,
+			fdsActionDropdownItems.size());
+
+		Assert.assertEquals(
+			groupFDSActionDropdownItems.toString(), 2,
+			groupFDSActionDropdownItems.size());
 	}
 
 	@Override
@@ -192,17 +194,23 @@ public class ViewWorkflowTasksSectionDisplayContextTest
 	public void testGetFDSFilters() throws Exception {
 		List<FDSFilter> fdsFilters = getFDSFilters(null);
 
-		Assert.assertEquals(fdsFilters.toString(), 3, fdsFilters.size());
-
 		assertFDSFilter(
 			FDSEntityFieldTypes.STRING, "cmpAssignTo", "assignee",
 			fdsFilters.get(0));
 		assertFDSFilter(
-			FDSEntityFieldTypes.DATE_TIME, "dueDate", "due-date",
+			FDSEntityFieldTypes.INTEGER, "scopeGroupId", "space",
 			fdsFilters.get(1));
 		assertFDSFilter(
-			FDSEntityFieldTypes.BOOLEAN, "completed", "status",
+			FDSEntityFieldTypes.DATE_TIME, "dueDate", "due-date",
 			fdsFilters.get(2));
+		assertFDSFilter(
+			FDSEntityFieldTypes.BOOLEAN, "completed", "status",
+			fdsFilters.get(3));
+		assertFDSFilter(
+			FDSEntityFieldTypes.BOOLEAN, "slaBreached", "sla-status",
+			fdsFilters.get(4));
+
+		Assert.assertEquals(fdsFilters.toString(), 5, fdsFilters.size());
 	}
 
 	@Override

@@ -6,10 +6,12 @@
 package com.liferay.site.cms.site.initializer.internal.upgrade.registry;
 
 import com.liferay.fragment.service.FragmentEntryLinkLocalService;
+import com.liferay.fragment.service.FragmentEntryLocalService;
 import com.liferay.layout.page.template.service.LayoutPageTemplateEntryLocalService;
 import com.liferay.layout.page.template.service.LayoutPageTemplateStructureLocalService;
 import com.liferay.object.constants.ObjectDefinitionConstants;
 import com.liferay.object.rest.filter.factory.FilterFactory;
+import com.liferay.object.service.ObjectActionLocalService;
 import com.liferay.object.service.ObjectDefinitionLocalService;
 import com.liferay.object.service.ObjectEntryFolderLocalService;
 import com.liferay.object.service.ObjectEntryLocalService;
@@ -17,6 +19,8 @@ import com.liferay.object.service.ObjectFieldLocalService;
 import com.liferay.object.service.ObjectFolderLocalService;
 import com.liferay.object.service.ObjectRelationshipLocalService;
 import com.liferay.petra.sql.dsl.expression.Predicate;
+import com.liferay.portal.kernel.json.JSONFactory;
+import com.liferay.portal.kernel.security.permission.ResourceActions;
 import com.liferay.portal.kernel.service.ClassNameLocalService;
 import com.liferay.portal.kernel.service.CompanyLocalService;
 import com.liferay.portal.kernel.service.GroupLocalService;
@@ -31,12 +35,16 @@ import com.liferay.site.cms.site.initializer.internal.upgrade.v1_0_0.CMSDefaultP
 import com.liferay.site.cms.site.initializer.internal.upgrade.v1_0_0.CMSObjectRelationshipEdgeUpgradeProcess;
 import com.liferay.site.cms.site.initializer.internal.upgrade.v2_0_0.CMSBulkActionTaskTaskResultUpgradeProcess;
 import com.liferay.site.cms.site.initializer.internal.upgrade.v3_0_1.CMSObjectFolderPermissionsUpgradeProcess;
+import com.liferay.site.cms.site.initializer.internal.upgrade.v3_0_10.CMSObjectEntrySubscriptionUpgradeProcess;
+import com.liferay.site.cms.site.initializer.internal.upgrade.v3_0_11.CMSObjectEntrySubscribePermissionUpgradeProcess;
 import com.liferay.site.cms.site.initializer.internal.upgrade.v3_0_2.CMSAdministratorRoleUpgradeProcess;
 import com.liferay.site.cms.site.initializer.internal.upgrade.v3_0_3.CMSFileTypeDisplayPageUpgradeProcess;
 import com.liferay.site.cms.site.initializer.internal.upgrade.v3_0_4.CMSFileTypeFriendlyURLUpgradeProcess;
 import com.liferay.site.cms.site.initializer.internal.upgrade.v3_0_5.CMSSpaceAdministratorRoleUpgradeProcess;
 import com.liferay.site.cms.site.initializer.internal.upgrade.v3_0_6.CMSPlanningAndTasksPagesUpgradeProcess;
 import com.liferay.site.cms.site.initializer.internal.upgrade.v3_0_7.CMSCommentRatingsUpgradeProcess;
+import com.liferay.site.cms.site.initializer.internal.upgrade.v3_0_8.CMSPermissionsPageUpgradeProcess;
+import com.liferay.site.cms.site.initializer.internal.upgrade.v3_0_9.CMSPageBarBackURLUpgradeProcess;
 import com.liferay.site.navigation.service.SiteNavigationMenuItemLocalService;
 import com.liferay.site.navigation.service.SiteNavigationMenuLocalService;
 
@@ -125,6 +133,36 @@ public class SiteCMSSiteInitializerUpgradeStepRegistrator
 			new CMSCommentRatingsUpgradeProcess(
 				_classNameLocalService, _companyLocalService,
 				_objectDefinitionLocalService, _objectFolderLocalService));
+
+		registry.register(
+			"3.0.7", "3.0.8",
+			new CMSPermissionsPageUpgradeProcess(
+				_companyLocalService, _fragmentEntryLinkLocalService,
+				_groupLocalService, _layoutLocalService,
+				_layoutPageTemplateEntryLocalService,
+				_layoutPageTemplateStructureLocalService,
+				_resourcePermissionLocalService, _roleLocalService,
+				_segmentsExperienceLocalService, _userLocalService));
+
+		registry.register(
+			"3.0.8", "3.0.9",
+			new CMSPageBarBackURLUpgradeProcess(
+				_companyLocalService, _fragmentEntryLinkLocalService,
+				_fragmentEntryLocalService, _groupLocalService));
+
+		registry.register(
+			"3.0.9", "3.0.10",
+			new CMSObjectEntrySubscriptionUpgradeProcess(
+				_companyLocalService, _objectActionLocalService,
+				_objectDefinitionLocalService, _objectFolderLocalService,
+				_resourceActions));
+
+		registry.register(
+			"3.0.10", "3.0.11",
+			new CMSObjectEntrySubscribePermissionUpgradeProcess(
+				_companyLocalService, _jsonFactory,
+				_objectDefinitionLocalService, _objectEntryLocalService,
+				_objectFolderLocalService, _resourceActionLocalService));
 	}
 
 	@Reference
@@ -142,7 +180,13 @@ public class SiteCMSSiteInitializerUpgradeStepRegistrator
 	private FragmentEntryLinkLocalService _fragmentEntryLinkLocalService;
 
 	@Reference
+	private FragmentEntryLocalService _fragmentEntryLocalService;
+
+	@Reference
 	private GroupLocalService _groupLocalService;
+
+	@Reference
+	private JSONFactory _jsonFactory;
 
 	@Reference
 	private LayoutLocalService _layoutLocalService;
@@ -154,6 +198,9 @@ public class SiteCMSSiteInitializerUpgradeStepRegistrator
 	@Reference
 	private LayoutPageTemplateStructureLocalService
 		_layoutPageTemplateStructureLocalService;
+
+	@Reference
+	private ObjectActionLocalService _objectActionLocalService;
 
 	@Reference
 	private ObjectDefinitionLocalService _objectDefinitionLocalService;
@@ -175,6 +222,9 @@ public class SiteCMSSiteInitializerUpgradeStepRegistrator
 
 	@Reference
 	private ResourceActionLocalService _resourceActionLocalService;
+
+	@Reference
+	private ResourceActions _resourceActions;
 
 	@Reference
 	private ResourcePermissionLocalService _resourcePermissionLocalService;

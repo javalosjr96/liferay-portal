@@ -133,6 +133,12 @@ public interface SearchResponseResource {
 			return this;
 		}
 
+		public Builder timeout(int timeout) {
+			_timeout = timeout;
+
+			return this;
+		}
+
 		private Builder() {
 		}
 
@@ -145,6 +151,7 @@ public interface SearchResponseResource {
 		private Map<String, String> _parameters = new LinkedHashMap<>();
 		private int _port = 8080;
 		private String _scheme = "http";
+		private int _timeout;
 
 	}
 
@@ -236,13 +243,15 @@ public interface SearchResponseResource {
 				httpInvoker.header(entry.getKey(), entry.getValue());
 			}
 
+			httpInvoker.httpMethod(HttpInvoker.HttpMethod.POST);
+
 			for (Map.Entry<String, String> entry :
 					_builder._parameters.entrySet()) {
 
 				httpInvoker.parameter(entry.getKey(), entry.getValue());
 			}
 
-			httpInvoker.httpMethod(HttpInvoker.HttpMethod.POST);
+			httpInvoker.timeout(_builder._timeout);
 
 			if (query != null) {
 				httpInvoker.parameter("query", String.valueOf(query));
@@ -280,4 +289,4 @@ public interface SearchResponseResource {
 	}
 
 }
-// LIFERAY-REST-BUILDER-HASH:570276632
+// LIFERAY-REST-BUILDER-HASH:-1781686674

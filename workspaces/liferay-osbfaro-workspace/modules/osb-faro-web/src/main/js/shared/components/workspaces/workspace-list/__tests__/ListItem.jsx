@@ -4,7 +4,6 @@ import React from 'react';
 import WorkspaceListItem from '../ListItem';
 import {cleanup, fireEvent, render} from '@testing-library/react';
 import {ProjectStates} from 'shared/util/constants';
-import {MemoryRouter} from 'react-router-dom';
 import {waitForLoadingToBeRemoved} from 'test/helpers';
 
 describe('WorkspaceListItem', () => {
@@ -12,12 +11,10 @@ describe('WorkspaceListItem', () => {
 
 	it('should render', () => {
 		const {container} = render(
-			<MemoryRouter>
-				<WorkspaceListItem
-					accountName=''
-					projectState={ProjectStates.Ready}
-				/>
-			</MemoryRouter>
+			<WorkspaceListItem
+				accountName=''
+				projectState={ProjectStates.Ready}
+			/>
 		);
 
 		expect(container).toMatchSnapshot();
@@ -28,15 +25,13 @@ describe('WorkspaceListItem', () => {
 			Promise.resolve(data.mockProject('23'))
 		);
 
-		const {container, queryByText} = render(
-			<MemoryRouter>
-				<WorkspaceListItem projectState={ProjectStates.Unavailable} />
-			</MemoryRouter>
+		const {container, getByText, queryByText} = render(
+			<WorkspaceListItem projectState={ProjectStates.Unavailable} />
 		);
 
-		const button = queryByText(/^workspace unavailable; click to reload\.$/i);
+		const button = getByText(/^workspace unavailable; click to reload\.$/i);
 
-		expect(button).toBeTruthy();
+		expect(button).toBeInTheDocument();
 
 		fireEvent.click(button);
 
@@ -50,61 +45,53 @@ describe('WorkspaceListItem', () => {
 	});
 
 	it('should render a workspace with projects you can join', () => {
-		const {queryByText} = render(
-			<MemoryRouter>
-				<WorkspaceListItem
-					isJoinableProjects
-					projectState={ProjectStates.Ready}
-				/>
-			</MemoryRouter>
+		const {getByText} = render(
+			<WorkspaceListItem
+				isJoinableProjects
+				projectState={ProjectStates.Ready}
+			/>
 		);
 
-		expect(queryByText(/^request access$/i)).toBeTruthy();
+		expect(getByText(/^request access$/i)).toBeInTheDocument();
 	});
 
 	it('should render a workspace with a deactivated project', () => {
-		const {queryByText} = render(
-			<MemoryRouter>
-				<WorkspaceListItem projectState={ProjectStates.Deactivated} />
-			</MemoryRouter>
+		const {getByText} = render(
+			<WorkspaceListItem projectState={ProjectStates.Deactivated} />
 		);
-		expect(queryByText(/^activate$/i)).toBeTruthy();
+		expect(getByText(/^activate$/i)).toBeInTheDocument();
 	});
 
 	it('should render contact sales and the Analytics Cloud limit message when hasLimitReached and ldpEnabled is false', () => {
 		const {getByText} = render(
-			<MemoryRouter>
-				<WorkspaceListItem
-					hasLimitReached
-					projectState={ProjectStates.Ready}
-				/>
-			</MemoryRouter>
+			<WorkspaceListItem
+				hasLimitReached
+				projectState={ProjectStates.Ready}
+			/>
 		);
 
 		expect(
 			getByText(
 				/^access to analytics cloud has been restricted because your workspace has reached the known individuals or page view limit\. please contact sales to proceed\.$/i
 			)
-		).toBeTruthy();
+		).toBeInTheDocument();
 
-		expect(getByText(/^contact sales$/i)).toBeTruthy();
+		expect(getByText(/^contact sales$/i)).toBeInTheDocument();
 	});
 
 	it('should render the Liferay Data Platform limit message when hasLimitReached and ldpEnabled is true', () => {
 		const {getByText} = render(
-			<MemoryRouter>
-				<WorkspaceListItem
-					hasLimitReached
-					ldpEnabled
-					projectState={ProjectStates.Ready}
-				/>
-			</MemoryRouter>
+			<WorkspaceListItem
+				hasLimitReached
+				ldpEnabled
+				projectState={ProjectStates.Ready}
+			/>
 		);
 
 		expect(
 			getByText(
 				/^access to liferay data platform has been restricted because your workspace has reached the known individuals or page view limit\. please contact sales to proceed\.$/i
 			)
-		).toBeTruthy();
+		).toBeInTheDocument();
 	});
 });

@@ -46,7 +46,6 @@ import com.liferay.site.pim.site.initializer.connector.PIMConnectorChannelField;
 import com.liferay.site.pim.site.initializer.constants.PIMObjectDefinitionConstants;
 import com.liferay.site.pim.site.initializer.exception.PIMConnectorException;
 import com.liferay.site.pim.site.initializer.internal.link.VariantPIMLinkType;
-import com.liferay.site.pim.site.initializer.internal.util.PIMConnectorFieldMappingsUtil;
 
 import java.io.Serializable;
 
@@ -361,7 +360,7 @@ public class BasePIMConnectorTest {
 						return null;
 					}
 
-					return PIMConnectorFieldMappingsUtil.TYPE_FIXED_VALUE;
+					return "fixedValue";
 				}
 			).put(
 				"value", value
@@ -590,15 +589,15 @@ public class BasePIMConnectorTest {
 			_searchRequest
 		);
 
-		Assert.assertEquals(
-			pimProductObjectEntriesMap.toString(), 2,
-			pimProductObjectEntriesMap.size());
-
 		List<ObjectEntry> objectEntries = pimProductObjectEntriesMap.get(
 			"SKU-1");
 
 		Assert.assertEquals(
 			objectEntries.toString(), _SEARCH_SIZE - 1, objectEntries.size());
+
+		Assert.assertEquals(
+			pimProductObjectEntriesMap.toString(), 2,
+			pimProductObjectEntriesMap.size());
 
 		_assertPIMProductObjectEntriesMap(
 			"SKU-2", pimProductObjectEntriesMap, "SKU-2");

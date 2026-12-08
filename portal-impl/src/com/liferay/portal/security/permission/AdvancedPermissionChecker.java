@@ -144,7 +144,7 @@ public class AdvancedPermissionChecker extends BasePermissionChecker {
 		long companyId, String name, String primKey, long ownerId,
 		String actionId) {
 
-		if (ownerId != getUserId()) {
+		if ((companyId != user.getCompanyId()) || (ownerId != getUserId())) {
 			return false;
 		}
 
@@ -742,6 +742,10 @@ public class AdvancedPermissionChecker extends BasePermissionChecker {
 			return true;
 		}
 
+		if (companyId != user.getCompanyId()) {
+			return false;
+		}
+
 		Boolean value = PermissionCacheUtil.getUserPrimaryKeyRole(
 			getUserId(), companyId, RoleConstants.ADMINISTRATOR);
 
@@ -754,29 +758,6 @@ public class AdvancedPermissionChecker extends BasePermissionChecker {
 		}
 
 		return value;
-	}
-
-	protected boolean isContentReviewerImpl(long groupId)
-		throws PortalException {
-
-		if (isCompanyAdmin() || isGroupAdmin(groupId)) {
-			return true;
-		}
-
-		Group group = GroupLocalServiceUtil.getGroup(groupId);
-
-		if (RoleLocalServiceUtil.hasUserRole(
-				getUserId(), group.getCompanyId(),
-				RoleConstants.PORTAL_CONTENT_REVIEWER, true) ||
-			(group.isSite() &&
-			 UserGroupRoleLocalServiceUtil.hasUserGroupRole(
-				 getUserId(), groupId, RoleConstants.SITE_CONTENT_REVIEWER,
-				 true))) {
-
-			return true;
-		}
-
-		return false;
 	}
 
 	protected boolean isContentReviewerImpl(long companyId, long groupId)
@@ -802,7 +783,16 @@ public class AdvancedPermissionChecker extends BasePermissionChecker {
 			getUserId(), groupId, RoleConstants.SITE_CONTENT_REVIEWER);
 
 		if (value == null) {
-			value = isContentReviewerImpl(groupId);
+			Group group = GroupLocalServiceUtil.getGroup(groupId);
+
+			value =
+				RoleLocalServiceUtil.hasUserRole(
+					getUserId(), group.getCompanyId(),
+					RoleConstants.PORTAL_CONTENT_REVIEWER, true) ||
+				(group.isSite() &&
+				 UserGroupRoleLocalServiceUtil.hasUserGroupRole(
+					 getUserId(), groupId, RoleConstants.SITE_CONTENT_REVIEWER,
+					 true));
 
 			PermissionCacheUtil.putUserPrimaryKeyRole(
 				getUserId(), groupId, RoleConstants.SITE_CONTENT_REVIEWER,

@@ -129,8 +129,6 @@ definition {
 
 		CalendarNavigator.closeModal(modalTitle = "View Event Details");
 
-		Click(locator1 = "Button#CLOSE_IFRAME");
-
 		UserBar.gotoDropdownItem(dropdownItem = "My Workflow Tasks");
 
 		Workflow.assignToMeTaskByActions(
@@ -162,8 +160,6 @@ definition {
 		CalendarEvent.viewStatusViaDetails(status = "PENDING");
 
 		CalendarNavigator.closeModal(modalTitle = "View Event Details");
-
-		Click(locator1 = "UserBar#USER_AVATAR_ICON");
 
 		UserBar.gotoDropdownItem(dropdownItem = "My Workflow Tasks");
 
@@ -337,9 +333,7 @@ definition {
 
 		SelectFrame(locator1 = "IFrame#MODAL_BODY");
 
-		AssertTextEquals(
-			locator1 = "WorkflowCalendar#CALENDAR_EVENT_DETAILS_WORKFLOW_STATUS",
-			value1 = "PENDING");
+		CalendarEvent.viewStatusViaDetails(status = "Pending");
 	}
 
 	@description = "Verify that a Unpublish warning message appears when the user edit a approved event"

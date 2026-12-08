@@ -1,13 +1,14 @@
 import React from 'react';
 import RouteNotFound from 'shared/components/RouteNotFound';
 import WizardPage, {Step} from 'settings/components/base-page/WizardPage';
+import {addAlert} from 'shared/util/alerts';
 import {Alert} from 'shared/types';
 import {AssignIndividualsDataToPropertiesStep} from 'settings/components/salesforce/steps/AssignIndividualsDataToChannelsStep';
 import {ConnectorAuthStep} from 'settings/components/3rd-party-connector/steps/ConnectorAuthStep';
 import {ConnectorConfig} from 'settings/components/3rd-party-connector/types';
 import {getConnectorConfig} from 'settings/components/3rd-party-connector/registry';
 import {updateConnector} from 'shared/api/connector';
-import {useParams} from 'react-router-dom';
+import {usePageConfig} from 'shared/context/pageConfig';
 
 const buildSteps = (config: ConnectorConfig): Step[] => [
 	{
@@ -22,7 +23,7 @@ const buildSteps = (config: ConnectorConfig): Step[] => [
 			<AssignIndividualsDataToPropertiesStep
 				{...props}
 				onSubmit={() => {
-					props.addAlert({
+					addAlert({
 						alertType: Alert.Types.Success,
 						message: Liferay.Language.get(
 							'the-data-source-setup-has-finished'
@@ -45,7 +46,9 @@ const buildSteps = (config: ConnectorConfig): Step[] => [
 ];
 
 const ConnectConnector = () => {
-	const {id = ''} = useParams<{id: string}>();
+	const {
+		params: {id = ''},
+	} = usePageConfig();
 
 	const config = getConnectorConfig(id);
 

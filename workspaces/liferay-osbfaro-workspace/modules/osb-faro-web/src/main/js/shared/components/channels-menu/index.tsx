@@ -3,10 +3,11 @@ import getCN from 'classnames';
 import PickerTriggerButton from '../PickerTriggerButton';
 import React from 'react';
 import {connect} from 'react-redux';
+import {noop} from 'lodash';
 import {Option, Picker} from '@clayui/core';
-import {Routes, toRoute} from 'shared/util/router';
 import {updateDefaultChannelId} from 'shared/actions/preferences';
-import {useHistoryAdapter} from 'shared/hooks/useHistoryAdapter';
+import {usePageConfig} from 'shared/context/pageConfig';
+import {setUriQueryValues} from 'shared/util/url';
 
 export type Channel = {
 	createTime: number;
@@ -27,7 +28,7 @@ interface IChannelsMenuProps extends React.HTMLAttributes<HTMLElement> {
 	}: {
 		defaultChannelId: string;
 		groupId: string;
-	}) => void;
+	}) => unknown;
 }
 
 export const getDefaultChannel = (
@@ -61,7 +62,7 @@ export const ChannelsMenu: React.FC<IChannelsMenuProps> = ({
 	groupId,
 	updateDefaultChannelId,
 }) => {
-	const history = useHistoryAdapter();
+	const {sitesURL} = usePageConfig();
 
 	const channel = getDefaultChannel(defaultChannelId, channels);
 
@@ -92,17 +93,21 @@ export const ChannelsMenu: React.FC<IChannelsMenuProps> = ({
 						return;
 					}
 
-					updateDefaultChannelId({
-						defaultChannelId: selected.id,
-						groupId,
-					});
-
-					history.push(
-						toRoute(Routes.SITES, {
-							channelId: selected.id,
+					Promise.resolve(
+						updateDefaultChannelId({
+							defaultChannelId: selected.id,
 							groupId,
 						})
-					);
+					)
+						.catch(noop)
+						.then(() =>
+							Liferay.Util.navigate(
+								setUriQueryValues(
+									{channelId: selected.id},
+									sitesURL
+								)
+							)
+						);
 				}}
 				searchable
 				selectedKey={channel ? channel.id : undefined}

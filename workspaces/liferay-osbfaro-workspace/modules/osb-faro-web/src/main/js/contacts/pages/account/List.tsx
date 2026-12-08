@@ -9,20 +9,18 @@ import NoResultsDisplay from 'shared/components/NoResultsDisplay';
 import React, {useEffect} from 'react';
 import TotalAccounts from 'contacts/components/account/TotalAccounts';
 import URLConstants from 'shared/util/url-constants';
-import {addAlert} from 'shared/actions/alerts';
+import {addAlert} from 'shared/util/alerts';
 import {Alert} from 'shared/types';
 import {CATALOG_FIELDS_MAX_PAGE_SIZE} from 'shared/api/catalog';
 import {isNil} from 'lodash/fp';
 import {RangeKeyTimeRanges, Sizes} from 'shared/util/constants';
 import {setUriQueryValues} from 'shared/util/url';
-import {Routes, toRoute} from 'shared/util/router';
 import {SectionHeader} from 'shared/components/SectionHeader';
 import {useCampaignFilter} from 'shared/hooks/useCampaignFilter';
 import {useChannelContext} from 'shared/context/channel';
-import {useCurrentUser} from 'shared/hooks/useCurrentUser';
-import {useDispatch} from 'react-redux';
 import {useLifecycleDetails} from 'lifecycle/hooks/useLifecycleDetails';
 import {useRequest} from 'shared/hooks/useRequest';
+import {usePageConfig} from 'shared/context/pageConfig';
 
 interface IListProps {
 	channelId: string;
@@ -30,11 +28,12 @@ interface IListProps {
 }
 
 const List: React.FC<IListProps> = ({channelId, groupId}) => {
-	const currentUser = useCurrentUser();
+	const config = usePageConfig();
+
+	const {currentUser, dataSourcesURL} = config;
 
 	const {campaignId, campaignName, setCampaign} = useCampaignFilter();
 
-	const dispatch = useDispatch();
 	const {selectedChannel} = useChannelContext();
 
 	const {data: dataSourceData, loading: dataSourceLoading} = useRequest({
@@ -65,16 +64,12 @@ const List: React.FC<IListProps> = ({channelId, groupId}) => {
 
 	useEffect(() => {
 		if (fieldCatalogError) {
-			dispatch(
-				addAlert({
-					alertType: Alert.Types.Error,
-					message: Liferay.Language.get(
-						'an-unexpected-error-occurred'
-					),
-				})
-			);
+			addAlert({
+				alertType: Alert.Types.Error,
+				message: Liferay.Language.get('an-unexpected-error-occurred'),
+			});
 		}
-	}, [dispatch, fieldCatalogError]);
+	}, [fieldCatalogError]);
 
 	const authorized = currentUser.isAdmin();
 
@@ -107,12 +102,7 @@ const List: React.FC<IListProps> = ({channelId, groupId}) => {
 								button
 								className="button-root"
 								displayType="primary"
-								href={toRoute(
-									Routes.SETTINGS_DATA_SOURCE_LIST,
-									{
-										groupId,
-									}
-								)}
+								href={dataSourcesURL}
 							>
 								{Liferay.Language.get('connect-data-source')}
 							</Link>
@@ -141,11 +131,14 @@ const List: React.FC<IListProps> = ({channelId, groupId}) => {
 		<BasePage documentTitle={Liferay.Language.get('accounts')}>
 			<BasePage.Header
 				breadcrumbs={[
-					breadcrumbs.getHome({
-						channelId,
-						groupId,
-						label: selectedChannel && selectedChannel.name,
-					}),
+					breadcrumbs.getHome(
+						{
+							channelId,
+							groupId,
+							label: selectedChannel && selectedChannel.name,
+						},
+						config
+					),
 				]}
 				groupId={groupId}
 			>

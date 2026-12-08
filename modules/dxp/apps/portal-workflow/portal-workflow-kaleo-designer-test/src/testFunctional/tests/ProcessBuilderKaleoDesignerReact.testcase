@@ -1148,6 +1148,8 @@ definition {
 
 		Button.clickPublish();
 
+		Button.viewPresent(button = "Update");
+
 		Workflow.openWorkflowProcessBuilderConfiguration();
 
 		Workflow.configureWorkflow(
@@ -2680,6 +2682,8 @@ definition {
 			ProcessBuilderKaleoDesignerReact.diagramSourceSwitchView();
 
 			Button.clickPublish();
+
+			Button.viewPresent(button = "Update");
 		}
 
 		task ("And given that the multi task process process workflow is assigned to the Blogs Entry") {
@@ -5025,6 +5029,8 @@ definition {
 		property test.liferay.virtual.instance = "false";
 		property test.run.type = "single";
 
+		KaleoFormsAdmin.enableKaleoFormsConfiguration(toggleValue = "Disabled");
+
 		Navigator.openURL();
 
 		ProductMenu.gotoPortlet(
@@ -5067,6 +5073,12 @@ definition {
 		KaleoFormsAdmin.viewPublishedWorkflowDefinitions();
 
 		KaleoFormsAdmin.viewNoUnpublishedWorkflowDefinitions();
+
+		KaleoFormsAdmin.tearDownProcess();
+
+		JSONDDMstructure.tearDown();
+
+		KaleoFormsAdmin.enableKaleoFormsConfiguration(toggleValue = "Enabled");
 	}
 
 	@description = "Verify that a message warning is displayed when the user adds another transition and selects it as default"

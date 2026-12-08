@@ -58,7 +58,6 @@ import com.liferay.portal.kernel.service.PortletPreferencesLocalService;
 import com.liferay.portal.kernel.service.ServiceContext;
 import com.liferay.portal.kernel.service.UserLocalService;
 import com.liferay.portal.kernel.test.TestInfo;
-import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.rule.DeleteAfterTestRun;
 import com.liferay.portal.kernel.test.util.GroupTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
@@ -78,7 +77,6 @@ import com.liferay.portal.test.log.LogCapture;
 import com.liferay.portal.test.log.LoggerTestUtil;
 import com.liferay.portal.test.rule.FeatureFlag;
 import com.liferay.portal.test.rule.Inject;
-import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
 import com.liferay.portal.test.rule.PermissionCheckerMethodTestRule;
 
 import java.io.Serializable;
@@ -106,10 +104,9 @@ public class ExportPreviewResourceTest
 
 	@ClassRule
 	@Rule
-	public static final AggregateTestRule aggregateTestRule =
-		new AggregateTestRule(
-			new LiferayIntegrationTestRule(),
-			PermissionCheckerMethodTestRule.INSTANCE);
+	public static final PermissionCheckerMethodTestRule
+		permissionCheckerMethodTestRule =
+			PermissionCheckerMethodTestRule.INSTANCE;
 
 	@Before
 	@Override
@@ -532,9 +529,9 @@ public class ExportPreviewResourceTest
 				groupId, objectDefinition.getObjectDefinitionId(),
 				QueryUtil.ALL_POS, QueryUtil.ALL_POS);
 
-		Assert.assertEquals(objectEntries.toString(), 2, objectEntries.size());
-
 		_objectEntryLocalService.deleteObjectEntry(objectEntries.get(0));
+
+		Assert.assertEquals(objectEntries.toString(), 2, objectEntries.size());
 
 		PortletDataHandler portletDataHandler = _getPortletDataHandler(
 			unsafeSupplier.get(),
@@ -633,23 +630,25 @@ public class ExportPreviewResourceTest
 			exportPreview, ExportImportConstants.SECTION_KEY_CONTENT);
 
 		Assert.assertEquals(
+			"PORTLET_DATA_" + portletId, portletDataHandlers[0].getName());
+
+		Assert.assertEquals(
 			Arrays.toString(portletDataHandlers), 1,
 			portletDataHandlers.length);
-		Assert.assertEquals(
-			"PORTLET_DATA_" + portletId, portletDataHandlers[0].getName());
 
 		portletDataHandlers = _getPortletDataHandlers(
 			exportPreview, ExportImportConstants.SECTION_KEY_CONFIGURATION);
 
-		Assert.assertEquals(
-			Arrays.toString(portletDataHandlers), 1,
-			portletDataHandlers.length);
 		Assert.assertEquals(
 			"PORTLET_CONFIGURATION_" + portletId,
 			portletDataHandlers[0].getName());
 		Assert.assertTrue(
 			ArrayUtil.isNotEmpty(
 				portletDataHandlers[0].getPortletDataHandlerControls()));
+
+		Assert.assertEquals(
+			Arrays.toString(portletDataHandlers), 1,
+			portletDataHandlers.length);
 	}
 
 	@TestInfo("LPD-105790")

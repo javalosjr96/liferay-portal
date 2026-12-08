@@ -5,6 +5,7 @@
 
 package com.liferay.portal.lpkg.deployer.internal;
 
+import com.liferay.osgi.service.tracker.collections.ActivationScope;
 import com.liferay.osgi.util.bundle.BundleStartLevelUtil;
 import com.liferay.petra.concurrent.DefaultNoticeableFuture;
 import com.liferay.petra.io.StreamUtil;
@@ -258,24 +259,25 @@ public class DefaultLPKGDeployer implements LPKGDeployer {
 
 	@Deactivate
 	protected void deactivate() {
-		_lpkgBundleTracker.close();
-
-		_wabBundleTracker.close();
+		_activationScope.close();
 	}
 
 	private void _activate(BundleContext bundleContext) throws Exception {
-		bundleContext.registerService(
-			URLStreamHandlerService.class.getName(),
-			new LPKGURLStreamHandlerService(_urls),
-			HashMapDictionaryBuilder.<String, Object>put(
-				URLConstants.URL_HANDLER_PROTOCOL, new String[] {"lpkg"}
-			).build());
+		_activationScope.add(
+			bundleContext.registerService(
+				URLStreamHandlerService.class.getName(),
+				new LPKGURLStreamHandlerService(_urls),
+				HashMapDictionaryBuilder.<String, Object>put(
+					URLConstants.URL_HANDLER_PROTOCOL, new String[] {"lpkg"}
+				).build()));
 
-		_wabBundleTracker = new BundleTracker<>(
-			bundleContext, ~Bundle.UNINSTALLED,
-			new WABWrapperBundleTrackerCustomizer(bundleContext));
+		BundleTracker<Bundle> wabBundleTracker = _activationScope.add(
+			new BundleTracker<>(
+				bundleContext, ~Bundle.UNINSTALLED,
+				new WABWrapperBundleTrackerCustomizer(bundleContext)),
+			BundleTracker::close);
 
-		_wabBundleTracker.open();
+		wabBundleTracker.open();
 
 		Set<Bundle> removalPendingBundles = new HashSet<>();
 
@@ -317,8 +319,11 @@ public class DefaultLPKGDeployer implements LPKGDeployer {
 			new LPKGBundleTrackerCustomizer(
 				bundleContext, _urls, _toFileNames(jarFiles, warFiles));
 
-		_lpkgBundleTracker = new BundleTracker<>(
-			bundleContext, ~Bundle.UNINSTALLED, lpkgBundleTrackerCustomizer);
+		_lpkgBundleTracker = _activationScope.add(
+			new BundleTracker<>(
+				bundleContext, ~Bundle.UNINSTALLED,
+				lpkgBundleTrackerCustomizer),
+			BundleTracker::close);
 
 		_lpkgBundleTracker.open();
 
@@ -766,6 +771,7 @@ public class DefaultLPKGDeployer implements LPKGDeployer {
 	private static final Log _log = LogFactoryUtil.getLog(
 		DefaultLPKGDeployer.class);
 
+	private final ActivationScope _activationScope = new ActivationScope();
 	private Path _deploymentDirPath;
 	private BundleTracker<List<Bundle>> _lpkgBundleTracker;
 
@@ -776,6 +782,5 @@ public class DefaultLPKGDeployer implements LPKGDeployer {
 	private ThrowableCollector _throwableCollector;
 
 	private final Map<String, URL> _urls = new ConcurrentHashMap<>();
-	private BundleTracker<Bundle> _wabBundleTracker;
 
 }

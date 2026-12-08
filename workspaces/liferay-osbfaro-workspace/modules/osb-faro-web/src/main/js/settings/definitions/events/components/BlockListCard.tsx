@@ -18,7 +18,7 @@ import HideEventsModal from 'shared/components/modals/HideEventsModal';
 import React, {useState} from 'react';
 import RowActions from 'shared/components/RowActions';
 import URLConstants from 'shared/util/url-constants';
-import {addAlert, removeAlert} from 'shared/actions/alerts';
+import {removeAlert} from 'shared/util/alerts';
 import {Alert} from 'shared/types';
 import {
 	BlockCustomEventDefinitionsData,
@@ -39,10 +39,8 @@ import {LIMIT_REACHED_ALERT_ID} from './constants';
 import {OrderedMap} from 'immutable';
 import {RootState} from 'shared/store';
 import {setUriQueryValues} from 'shared/util/url';
-import {Routes, toRoute} from 'shared/util/router';
 import {Sizes} from 'shared/util/constants';
 import {sub} from 'shared/util/lang';
-import {useCurrentUser} from 'shared/hooks/useCurrentUser';
 import {useModal} from '@clayui/modal';
 import {useMutation, useQuery} from '@apollo/client';
 import {useQueryPagination} from 'shared/hooks/useQueryPagination';
@@ -50,6 +48,8 @@ import {
 	useSelectionContext,
 	withSelectionProvider,
 } from 'shared/context/selection';
+import {usePageConfig} from 'shared/context/pageConfig';
+import {addAlert} from 'shared/util/alerts';
 
 const EVENT_LIMIT_REACHED =
 	/Processing request will exceed custom event definition limit/;
@@ -64,24 +64,19 @@ const connector = connect(
 			'timeZoneId',
 		]),
 	}),
-	{addAlert, removeAlert}
+	{removeAlert}
 );
 
 type PropsFromRedux = ConnectedProps<typeof connector>;
 
 interface IBlockListCardProps extends PropsFromRedux {
 	groupId: string;
-	history: {push: (url: string) => void};
 	timeZoneId: string;
 }
 
-const BlockListCard: React.FC<IBlockListCardProps> = ({
-	addAlert,
-	groupId,
-	history,
-	removeAlert,
-	timeZoneId,
-}) => {
+const BlockListCard: React.FC<IBlockListCardProps> = ({timeZoneId}) => {
+	const {currentUser, eventDefinitionsURL} = usePageConfig();
+
 	const {selectedItems, selectionDispatch} = useSelectionContext();
 
 	const {delta, orderIOMap, page, query} = useQueryPagination({
@@ -147,8 +142,6 @@ const BlockListCard: React.FC<IBlockListCardProps> = ({
 			}
 		},
 	});
-
-	const currentUser = useCurrentUser();
 
 	const hideModal = useModal();
 
@@ -220,18 +213,18 @@ const BlockListCard: React.FC<IBlockListCardProps> = ({
 
 					const {field, sortOrder} = orderParams;
 
-					history.push(
+					Liferay.Util.navigate(
 						setUriQueryValues(
 							{
 								field,
 								page: updatedPage,
 								sortOrder,
 							},
-							toRoute(
-								Routes.SETTINGS_DEFINITIONS_EVENTS_BLOCK_LIST,
+							setUriQueryValues(
 								{
-									groupId,
-								}
+									tab: 'block-list',
+								},
+								eventDefinitionsURL
 							)
 						)
 					);
@@ -261,34 +254,33 @@ const BlockListCard: React.FC<IBlockListCardProps> = ({
 				removeAlert(LIMIT_REACHED_ALERT_ID);
 			})
 			.catch((err) => {
-				let message: React.ReactNode = Liferay.Language.get(
-					'there-was-an-error-processing-your-request.-please-try-again'
+				let messageHTML = Liferay.Util.escapeHTML(
+					Liferay.Language.get(
+						'there-was-an-error-processing-your-request.-please-try-again'
+					)
 				);
 
 				if (EVENT_LIMIT_REACHED.test(err.message)) {
-					message = sub(
-						Liferay.Language.get(
-							'your-workspace-is-over-the-event-limit.-please-remove-some-events-from-the-allow-list-to-continue.-visit-our-x-to-learn-more'
+					messageHTML = sub(
+						Liferay.Util.escapeHTML(
+							Liferay.Language.get(
+								'your-workspace-is-over-the-event-limit.-please-remove-some-events-from-the-allow-list-to-continue.-visit-our-x-to-learn-more'
+							)
 						),
 						[
-							<ClayLink
-								href={URLConstants.DocumentationLink}
-								key="DOCUMENTATION_LINK"
-								target="_blank"
-							>
-								{Liferay.Language.get(
+							`<a class="link-primary" href="${URLConstants.DocumentationLink}" target="_blank">${Liferay.Util.escapeHTML(
+								Liferay.Language.get(
 									'documentation'
-								).toLowerCase()}
-							</ClayLink>,
-						],
-						false
-					);
+								).toLowerCase()
+							)}</a>`,
+						]
+					) as string;
 				}
 
 				addAlert({
 					alertType: Alert.Types.Error,
 					id: LIMIT_REACHED_ALERT_ID,
-					message,
+					messageHTML,
 					timeout: false,
 				});
 			});
@@ -470,7 +462,6 @@ const BlockListCard: React.FC<IBlockListCardProps> = ({
 
 			{hideModal.open && (
 				<HideEventsModal
-					addAlert={addAlert}
 					eventName={({name}) => name}
 					events={eventsToHide}
 					hideEvents={(eventDefinitionIds) =>

@@ -29,6 +29,8 @@ import com.liferay.portal.webserver.WebServerServlet;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletResponse;
 
+import java.nio.charset.StandardCharsets;
+
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
@@ -92,9 +94,6 @@ public class RangeWebServerTest extends BaseWebServerTestCase {
 
 		String[] responseBodies = StringUtil.split(responseBody, boundary);
 
-		Assert.assertEquals(
-			Arrays.toString(responseBodies), ranges.length + 2,
-			responseBodies.length);
 		Assert.assertEquals(StringPool.DOUBLE_DASH, responseBodies[0]);
 		Assert.assertEquals(
 			StringPool.DOUBLE_DASH, responseBodies[ranges.length + 1]);
@@ -116,10 +115,15 @@ public class RangeWebServerTest extends BaseWebServerTestCase {
 			byte[] bytes = ArrayUtil.subset(
 				_SAMPLE_DATA.getBytes(), start, end + 1);
 
-			Assert.assertArrayEquals(bytes, lines[3].getBytes("UTF-8"));
+			Assert.assertArrayEquals(
+				bytes, lines[3].getBytes(StandardCharsets.UTF_8));
 
 			Assert.assertEquals(StringPool.DOUBLE_DASH, lines[4]);
 		}
+
+		Assert.assertEquals(
+			Arrays.toString(responseBodies), ranges.length + 2,
+			responseBodies.length);
 	}
 
 	@Test

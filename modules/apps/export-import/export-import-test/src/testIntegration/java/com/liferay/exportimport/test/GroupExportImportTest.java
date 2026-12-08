@@ -9,6 +9,7 @@ import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
 import com.liferay.depot.constants.DepotConstants;
 import com.liferay.depot.model.DepotEntry;
 import com.liferay.depot.service.DepotEntryLocalService;
+import com.liferay.document.library.kernel.model.DLFileEntryConstants;
 import com.liferay.document.library.kernel.model.DLFolderConstants;
 import com.liferay.document.library.kernel.service.DLAppLocalService;
 import com.liferay.document.library.test.util.DLTestUtil;
@@ -38,15 +39,22 @@ import com.liferay.portal.kernel.model.BaseModelListener;
 import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.model.Layout;
 import com.liferay.portal.kernel.model.ModelListener;
+import com.liferay.portal.kernel.model.ResourceConstants;
+import com.liferay.portal.kernel.model.Role;
+import com.liferay.portal.kernel.model.RoleConstants;
 import com.liferay.portal.kernel.repository.model.FileEntry;
+import com.liferay.portal.kernel.security.permission.ActionKeys;
 import com.liferay.portal.kernel.service.GroupLocalService;
 import com.liferay.portal.kernel.service.LayoutLocalService;
 import com.liferay.portal.kernel.service.LayoutService;
+import com.liferay.portal.kernel.service.ResourcePermissionLocalService;
+import com.liferay.portal.kernel.service.RoleLocalService;
 import com.liferay.portal.kernel.test.TestInfo;
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.rule.DeleteAfterTestRun;
 import com.liferay.portal.kernel.test.util.GroupTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
+import com.liferay.portal.kernel.test.util.RoleTestUtil;
 import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
 import com.liferay.portal.kernel.util.ContentTypes;
@@ -127,9 +135,6 @@ public class GroupExportImportTest {
 		List<ExportImportGroup> exportImportGroups = _getExportImportGroups(
 			file);
 
-		Assert.assertEquals(
-			exportImportGroups.toString(), 1, exportImportGroups.size());
-
 		ExportImportGroup exportImportGroup = exportImportGroups.get(0);
 
 		Assert.assertEquals(
@@ -152,6 +157,9 @@ public class GroupExportImportTest {
 			path.endsWith(
 				_group.getDescriptiveName(
 					LocaleUtil.fromLanguageId(_group.getDefaultLanguageId()))));
+
+		Assert.assertEquals(
+			exportImportGroups.toString(), 1, exportImportGroups.size());
 	}
 
 	@Test
@@ -459,6 +467,102 @@ public class GroupExportImportTest {
 			_importLayouts(
 				file, _group.getExternalReferenceCode(), externalReferenceCode),
 			externalReferenceCode);
+	}
+
+	@Test
+	public void testImportGroupsWithPermissions() throws Exception {
+		FileEntry fileEntry = _addFileEntry(_group);
+
+		_addItemToLayout(
+			LayoutTestUtil.addTypeContentLayout(_group), fileEntry,
+			LayoutTestUtil.addTypeContentLayout(_group));
+
+		Role role = RoleTestUtil.addRole(
+			RandomTestUtil.randomString(), RoleConstants.TYPE_SITE);
+
+		_resourcePermissionLocalService.setResourcePermissions(
+			TestPropsValues.getCompanyId(), DLFileEntryConstants.getClassName(),
+			ResourceConstants.SCOPE_INDIVIDUAL,
+			String.valueOf(fileEntry.getFileEntryId()), role.getRoleId(),
+			new String[] {ActionKeys.VIEW});
+		_resourcePermissionLocalService.setResourcePermissions(
+			TestPropsValues.getCompanyId(), Group.class.getName(),
+			ResourceConstants.SCOPE_INDIVIDUAL,
+			String.valueOf(_group.getGroupId()), role.getRoleId(),
+			new String[] {ActionKeys.VIEW});
+
+		File file = _exportLayouts(_group);
+
+		_resourcePermissionLocalService.setResourcePermissions(
+			TestPropsValues.getCompanyId(), DLFileEntryConstants.getClassName(),
+			ResourceConstants.SCOPE_INDIVIDUAL,
+			String.valueOf(fileEntry.getFileEntryId()), role.getRoleId(),
+			new String[0]);
+		_resourcePermissionLocalService.setResourcePermissions(
+			TestPropsValues.getCompanyId(), Group.class.getName(),
+			ResourceConstants.SCOPE_INDIVIDUAL,
+			String.valueOf(_group.getGroupId()), role.getRoleId(),
+			new String[0]);
+
+		Assert.assertFalse(
+			_resourcePermissionLocalService.hasResourcePermission(
+				TestPropsValues.getCompanyId(),
+				DLFileEntryConstants.getClassName(),
+				ResourceConstants.SCOPE_INDIVIDUAL,
+				String.valueOf(fileEntry.getFileEntryId()), role.getRoleId(),
+				ActionKeys.VIEW));
+		Assert.assertFalse(
+			_resourcePermissionLocalService.hasResourcePermission(
+				TestPropsValues.getCompanyId(), Group.class.getName(),
+				ResourceConstants.SCOPE_INDIVIDUAL,
+				String.valueOf(_group.getGroupId()), role.getRoleId(),
+				ActionKeys.VIEW));
+
+		_importLayouts(file, _group.getExternalReferenceCode());
+
+		Assert.assertTrue(
+			_resourcePermissionLocalService.hasResourcePermission(
+				TestPropsValues.getCompanyId(),
+				DLFileEntryConstants.getClassName(),
+				ResourceConstants.SCOPE_INDIVIDUAL,
+				String.valueOf(fileEntry.getFileEntryId()), role.getRoleId(),
+				ActionKeys.VIEW));
+		Assert.assertTrue(
+			_resourcePermissionLocalService.hasResourcePermission(
+				TestPropsValues.getCompanyId(), Group.class.getName(),
+				ResourceConstants.SCOPE_INDIVIDUAL,
+				String.valueOf(_group.getGroupId()), role.getRoleId(),
+				ActionKeys.VIEW));
+	}
+
+	@Test
+	public void testImportGroupsWithPermissionsWhenRoleIsMissing()
+		throws Exception {
+
+		FileEntry fileEntry = _addFileEntry(_group);
+
+		_addItemToLayout(
+			LayoutTestUtil.addTypeContentLayout(_group), fileEntry,
+			LayoutTestUtil.addTypeContentLayout(_group));
+
+		Role role = RoleTestUtil.addRole(
+			RandomTestUtil.randomString(), RoleConstants.TYPE_SITE);
+
+		_resourcePermissionLocalService.setResourcePermissions(
+			TestPropsValues.getCompanyId(), DLFileEntryConstants.getClassName(),
+			ResourceConstants.SCOPE_INDIVIDUAL,
+			String.valueOf(fileEntry.getFileEntryId()), role.getRoleId(),
+			new String[] {ActionKeys.VIEW});
+
+		File file = _exportLayouts(_group);
+
+		_roleLocalService.deleteRole(role);
+
+		_importLayouts(file, _group.getExternalReferenceCode());
+
+		Assert.assertNull(
+			_roleLocalService.fetchRole(
+				TestPropsValues.getCompanyId(), role.getName()));
 	}
 
 	@Test
@@ -992,6 +1096,12 @@ public class GroupExportImportTest {
 
 	@Inject
 	private Portal _portal;
+
+	@Inject
+	private ResourcePermissionLocalService _resourcePermissionLocalService;
+
+	@Inject
+	private RoleLocalService _roleLocalService;
 
 	@Inject
 	private SegmentsExperienceLocalService _segmentsExperienceLocalService;

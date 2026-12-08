@@ -39,7 +39,6 @@ import com.liferay.rss.model.SyndContent;
 import com.liferay.rss.model.SyndEntry;
 import com.liferay.rss.model.SyndFeed;
 import com.liferay.rss.model.SyndLink;
-import com.liferay.rss.model.SyndModelFactory;
 import com.liferay.rss.util.RSSUtil;
 
 import java.io.IOException;
@@ -566,9 +565,7 @@ public class CalendarBookingServiceImpl extends CalendarBookingServiceBaseImpl {
 			ServiceContext serviceContext)
 		throws PortalException {
 
-		_calendarModelResourcePermission.check(
-			getPermissionChecker(), calendarId,
-			CalendarActionKeys.MANAGE_BOOKINGS);
+		_checkManageBookingsPermission(calendarBookingId, calendarId);
 
 		return calendarBookingLocalService.updateCalendarBooking(
 			getUserId(), calendarBookingId, calendarId, childCalendarIds,
@@ -587,9 +584,7 @@ public class CalendarBookingServiceImpl extends CalendarBookingServiceBaseImpl {
 			ServiceContext serviceContext)
 		throws PortalException {
 
-		_calendarModelResourcePermission.check(
-			getPermissionChecker(), calendarId,
-			CalendarActionKeys.MANAGE_BOOKINGS);
+		_checkManageBookingsPermission(calendarBookingId, calendarId);
 
 		return calendarBookingLocalService.updateCalendarBooking(
 			getUserId(), calendarBookingId, calendarId, titleMap,
@@ -608,9 +603,7 @@ public class CalendarBookingServiceImpl extends CalendarBookingServiceBaseImpl {
 			String secondReminderType, ServiceContext serviceContext)
 		throws PortalException {
 
-		_calendarModelResourcePermission.check(
-			getPermissionChecker(), calendarId,
-			CalendarActionKeys.MANAGE_BOOKINGS);
+		_checkManageBookingsPermission(calendarBookingId, calendarId);
 
 		return calendarBookingLocalService.updateCalendarBookingInstance(
 			getUserId(), calendarBookingId, instanceIndex, calendarId,
@@ -630,9 +623,7 @@ public class CalendarBookingServiceImpl extends CalendarBookingServiceBaseImpl {
 			ServiceContext serviceContext)
 		throws PortalException {
 
-		_calendarModelResourcePermission.check(
-			getPermissionChecker(), calendarId,
-			CalendarActionKeys.MANAGE_BOOKINGS);
+		_checkManageBookingsPermission(calendarBookingId, calendarId);
 
 		return calendarBookingLocalService.updateCalendarBookingInstance(
 			getUserId(), calendarBookingId, instanceIndex, calendarId,
@@ -687,9 +678,7 @@ public class CalendarBookingServiceImpl extends CalendarBookingServiceBaseImpl {
 			String secondReminderType, ServiceContext serviceContext)
 		throws PortalException {
 
-		_calendarModelResourcePermission.check(
-			getPermissionChecker(), calendarId,
-			CalendarActionKeys.MANAGE_BOOKINGS);
+		_checkManageBookingsPermission(calendarBookingId, calendarId);
 
 		return calendarBookingLocalService.updateCalendarBookingInstance(
 			getUserId(), calendarBookingId, instanceIndex, calendarId, titleMap,
@@ -771,9 +760,7 @@ public class CalendarBookingServiceImpl extends CalendarBookingServiceBaseImpl {
 			String secondReminderType, ServiceContext serviceContext)
 		throws PortalException {
 
-		_calendarModelResourcePermission.check(
-			getPermissionChecker(), calendarId,
-			CalendarActionKeys.MANAGE_BOOKINGS);
+		_checkManageBookingsPermission(calendarBookingId, calendarId);
 
 		return calendarBookingLocalService.updateRecurringCalendarBooking(
 			getUserId(), calendarBookingId, calendarId, childCalendarIds,
@@ -782,12 +769,28 @@ public class CalendarBookingServiceImpl extends CalendarBookingServiceBaseImpl {
 			secondReminderType, serviceContext);
 	}
 
+	private void _checkManageBookingsPermission(
+			long calendarBookingId, long calendarId)
+		throws PortalException {
+
+		CalendarBooking calendarBooking =
+			calendarBookingPersistence.findByPrimaryKey(calendarBookingId);
+
+		_calendarModelResourcePermission.check(
+			getPermissionChecker(), calendarBooking.getCalendarId(),
+			CalendarActionKeys.MANAGE_BOOKINGS);
+
+		_calendarModelResourcePermission.check(
+			getPermissionChecker(), calendarId,
+			CalendarActionKeys.MANAGE_BOOKINGS);
+	}
+
 	private String _exportToRSS(
 		String name, String description, String type, double version,
 		String displayStyle, String feedURL,
 		List<CalendarBooking> calendarBookings, ThemeDisplay themeDisplay) {
 
-		SyndFeed syndFeed = _syndModelFactory.createSyndFeed();
+		SyndFeed syndFeed = new SyndFeed();
 
 		syndFeed.setDescription(description);
 
@@ -798,11 +801,11 @@ public class CalendarBookingServiceImpl extends CalendarBookingServiceBaseImpl {
 		Locale locale = themeDisplay.getLocale();
 
 		for (CalendarBooking calendarBooking : calendarBookings) {
-			SyndEntry syndEntry = _syndModelFactory.createSyndEntry();
+			SyndEntry syndEntry = new SyndEntry();
 
 			syndEntry.setAuthor(_portal.getUserName(calendarBooking));
 
-			SyndContent syndContent = _syndModelFactory.createSyndContent();
+			SyndContent syndContent = new SyndContent();
 
 			syndContent.setType(RSSUtil.ENTRY_TYPE_DEFAULT);
 			syndContent.setValue(
@@ -828,7 +831,7 @@ public class CalendarBookingServiceImpl extends CalendarBookingServiceBaseImpl {
 
 		syndFeed.setLinks(syndLinks);
 
-		SyndLink syndLink = _syndModelFactory.createSyndLink();
+		SyndLink syndLink = new SyndLink();
 
 		syndLinks.add(syndLink);
 
@@ -1003,8 +1006,5 @@ public class CalendarBookingServiceImpl extends CalendarBookingServiceBaseImpl {
 
 	@Reference
 	private RSSExporter _rssExporter;
-
-	@Reference
-	private SyndModelFactory _syndModelFactory;
 
 }

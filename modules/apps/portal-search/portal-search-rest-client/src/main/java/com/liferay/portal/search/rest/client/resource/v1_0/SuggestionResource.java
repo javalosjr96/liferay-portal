@@ -143,6 +143,12 @@ public interface SuggestionResource {
 			return this;
 		}
 
+		public Builder timeout(int timeout) {
+			_timeout = timeout;
+
+			return this;
+		}
+
 		private Builder() {
 		}
 
@@ -155,6 +161,7 @@ public interface SuggestionResource {
 		private Map<String, String> _parameters = new LinkedHashMap<>();
 		private int _port = 8080;
 		private String _scheme = "http";
+		private int _timeout;
 
 	}
 
@@ -267,13 +274,15 @@ public interface SuggestionResource {
 				httpInvoker.header(entry.getKey(), entry.getValue());
 			}
 
+			httpInvoker.httpMethod(HttpInvoker.HttpMethod.POST);
+
 			for (Map.Entry<String, String> entry :
 					_builder._parameters.entrySet()) {
 
 				httpInvoker.parameter(entry.getKey(), entry.getValue());
 			}
 
-			httpInvoker.httpMethod(HttpInvoker.HttpMethod.POST);
+			httpInvoker.timeout(_builder._timeout);
 
 			if (currentURL != null) {
 				httpInvoker.parameter("currentURL", String.valueOf(currentURL));
@@ -332,4 +341,4 @@ public interface SuggestionResource {
 	}
 
 }
-// LIFERAY-REST-BUILDER-HASH:-1299349344
+// LIFERAY-REST-BUILDER-HASH:-1010736256

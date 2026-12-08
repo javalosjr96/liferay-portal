@@ -1,34 +1,15 @@
 import LifecycleDetailsPanel from '../LifecycleDetailsPanel';
 import BasePage from 'shared/components/base-page';
-import mockStore from 'test/mock-store';
 import React from 'react';
-import {
-	cleanup,
-	fireEvent,
-	render,
-	screen,
-	within,
-} from '@testing-library/react';
+import {cleanup, fireEvent, render, screen, within} from 'test/render';
 import {ILifecycleDetail} from 'shared/api/lifecycle';
-import {MemoryRouter} from 'react-router-dom';
-import {Provider} from 'react-redux';
-import {useCurrentUser} from 'shared/hooks/useCurrentUser';
+import {mockCurrentUser, WorkspacePage} from 'test/mock-page-context';
 import {useRequest} from 'shared/hooks/useRequest';
 
 jest.mock('shared/hooks/useRequest', () => ({
 	useRequest: jest.fn(),
 }));
 
-jest.mock('shared/hooks/useCurrentUser', () => ({
-	useCurrentUser: jest.fn(),
-}));
-
-jest.mock('react-router-dom', () => ({
-	...jest.requireActual('react-router-dom'),
-	useParams: () => ({channelId: '123', groupId: '23'}),
-}));
-
-const mockedUseCurrentUser = useCurrentUser as jest.Mock;
 const mockedUseRequest = useRequest as jest.Mock;
 
 const LIFECYCLE: ILifecycleDetail = {
@@ -107,11 +88,9 @@ const renderPanel = (
 	props: Partial<React.ComponentProps<typeof LifecycleDetailsPanel>> = {}
 ) =>
 	render(
-		<Provider store={mockStore()}>
-			<MemoryRouter>
-				<Panel {...props} />
-			</MemoryRouter>
-		</Provider>
+		<WorkspacePage channelId="123" groupId="23">
+			<Panel {...props} />
+		</WorkspacePage>
 	);
 
 const openStagesTab = () =>
@@ -121,7 +100,7 @@ describe('LifecycleDetailsPanel', () => {
 	beforeEach(() => {
 		jest.clearAllMocks();
 
-		mockedUseCurrentUser.mockReturnValue({isAdmin: () => true});
+		mockCurrentUser();
 
 		mockLifecycle(LIFECYCLE);
 	});

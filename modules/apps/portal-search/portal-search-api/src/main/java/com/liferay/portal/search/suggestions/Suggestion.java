@@ -5,22 +5,74 @@
 
 package com.liferay.portal.search.suggestions;
 
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.Map;
-
-import org.osgi.annotation.versioning.ProviderType;
 
 /**
  * @author Petteri Karttunen
  */
-@ProviderType
-public interface Suggestion {
+public class Suggestion {
 
-	public Object getAttribute(String name);
+	public Object getAttribute(String name) {
+		if (_attributes == null) {
+			return null;
+		}
 
-	public Map<String, Object> getAttributes();
+		return _attributes.get(name);
+	}
 
-	public float getScore();
+	public Map<String, Object> getAttributes() {
+		if (_attributes == null) {
+			return Collections.emptyMap();
+		}
 
-	public String getText();
+		return _attributes;
+	}
+
+	public float getScore() {
+		return _score;
+	}
+
+	public String getText() {
+		return _text;
+	}
+
+	public static class Builder {
+
+		public Builder(float score, String text) {
+			_score = score;
+			_text = text;
+		}
+
+		public Builder attribute(String name, Object value) {
+			if (_attributes == null) {
+				_attributes = new HashMap<>();
+			}
+
+			_attributes.put(name, value);
+
+			return this;
+		}
+
+		public Suggestion build() {
+			return new Suggestion(this);
+		}
+
+		private Map<String, Object> _attributes;
+		private final float _score;
+		private final String _text;
+
+	}
+
+	private Suggestion(Builder builder) {
+		_attributes = builder._attributes;
+		_score = builder._score;
+		_text = builder._text;
+	}
+
+	private final Map<String, Object> _attributes;
+	private final float _score;
+	private final String _text;
 
 }

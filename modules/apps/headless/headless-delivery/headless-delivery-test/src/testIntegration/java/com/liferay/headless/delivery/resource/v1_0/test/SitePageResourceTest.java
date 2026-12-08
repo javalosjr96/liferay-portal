@@ -109,7 +109,6 @@ import com.liferay.portal.kernel.service.permission.LayoutPermission;
 import com.liferay.portal.kernel.servlet.ServletContextPool;
 import com.liferay.portal.kernel.servlet.taglib.DynamicInclude;
 import com.liferay.portal.kernel.test.TestInfo;
-import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.util.FeatureFlagTestUtil;
 import com.liferay.portal.kernel.test.util.GroupTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
@@ -140,10 +139,9 @@ import com.liferay.portal.test.log.LogEntry;
 import com.liferay.portal.test.log.LoggerTestUtil;
 import com.liferay.portal.test.rule.FeatureFlag;
 import com.liferay.portal.test.rule.Inject;
-import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
 import com.liferay.portal.test.rule.PermissionCheckerMethodTestRule;
 import com.liferay.portal.vulcan.accept.language.AcceptLanguage;
-import com.liferay.portal.vulcan.crud.VulcanCRUDItemDelegate;
+import com.liferay.portal.vulcan.crud.VulcanCRUDItemDelegateBuilder.VulcanCRUDItemDelegateSafeCloseable;
 import com.liferay.portal.vulcan.crud.VulcanCRUDItemDelegateBuilderRegistry;
 import com.liferay.segments.constants.SegmentsEntryConstants;
 import com.liferay.segments.constants.SegmentsExperienceConstants;
@@ -206,10 +204,9 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 
 	@ClassRule
 	@Rule
-	public static final AggregateTestRule aggregateTestRule =
-		new AggregateTestRule(
-			new LiferayIntegrationTestRule(),
-			PermissionCheckerMethodTestRule.INSTANCE);
+	public static final PermissionCheckerMethodTestRule
+		permissionCheckerMethodTestRule =
+			PermissionCheckerMethodTestRule.INSTANCE;
 
 	@Before
 	@Override
@@ -532,15 +529,19 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 		SitePage postSitePage = testPostSiteSitePage_addSitePage(
 			randomSitePage());
 
-		VulcanCRUDItemDelegate vulcanCRUDItemDelegate =
-			_getVulcanCRUDItemDelegate(LocaleUtil.getDefault());
+		try (VulcanCRUDItemDelegateSafeCloseable<?>
+				vulcanCRUDItemDelegateSafeCloseable =
+					_getVulcanCRUDItemDelegateWithSafeCloseable(
+						LocaleUtil.getDefault())) {
 
-		assertEquals(
-			sitePageResource.getSiteSitePage(
-				testGroup.getGroupId(), postSitePage.getFriendlyUrlPath()),
-			SitePageSerDes.toDTO(
-				String.valueOf(
-					vulcanCRUDItemDelegate.getItem(postSitePage.getId()))));
+			assertEquals(
+				sitePageResource.getSiteSitePage(
+					testGroup.getGroupId(), postSitePage.getFriendlyUrlPath()),
+				SitePageSerDes.toDTO(
+					String.valueOf(
+						vulcanCRUDItemDelegateSafeCloseable.getItem(
+							postSitePage.getId()))));
+		}
 
 		// Different locale
 
@@ -565,14 +566,19 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 			LocaleUtil.SPAIN
 		).build();
 
-		vulcanCRUDItemDelegate = _getVulcanCRUDItemDelegate(LocaleUtil.SPAIN);
+		try (VulcanCRUDItemDelegateSafeCloseable<?>
+				vulcanCRUDItemDelegateSafeCloseable =
+					_getVulcanCRUDItemDelegateWithSafeCloseable(
+						LocaleUtil.SPAIN)) {
 
-		assertEquals(
-			spainSitePageResource.getSiteSitePage(
-				testGroup.getGroupId(), postSitePage.getFriendlyUrlPath()),
-			SitePageSerDes.toDTO(
-				String.valueOf(
-					vulcanCRUDItemDelegate.getItem(postSitePage.getId()))));
+			assertEquals(
+				spainSitePageResource.getSiteSitePage(
+					testGroup.getGroupId(), postSitePage.getFriendlyUrlPath()),
+				SitePageSerDes.toDTO(
+					String.valueOf(
+						vulcanCRUDItemDelegateSafeCloseable.getItem(
+							postSitePage.getId()))));
+		}
 	}
 
 	@Override
@@ -717,7 +723,8 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 		).build();
 	}
 
-	private VulcanCRUDItemDelegate _getVulcanCRUDItemDelegate(Locale locale)
+	private VulcanCRUDItemDelegateSafeCloseable<?>
+			_getVulcanCRUDItemDelegateWithSafeCloseable(Locale locale)
 		throws Exception {
 
 		return _vulcanCRUDItemDelegateBuilderRegistry.builder(
@@ -885,7 +892,7 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 			}
 		).user(
 			UserTestUtil.getAdminUser(testCompany.getCompanyId())
-		).build();
+		).buildWithSafeCloseable();
 	}
 
 	private void _testGetSiteSitePageRenderedPage() throws Exception {
@@ -1658,12 +1665,12 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 
 			List<LogEntry> logEntries = logCapture.getLogEntries();
 
-			Assert.assertEquals(logEntries.toString(), 1, logEntries.size());
-
 			LogEntry logEntry = logEntries.get(0);
 
 			Assert.assertEquals(
 				"Unable to get parent layout", logEntry.getMessage());
+
+			Assert.assertEquals(logEntries.toString(), 1, logEntries.size());
 		}
 	}
 
@@ -1790,9 +1797,9 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 
 		Assert.assertNotNull(pageElements);
 
-		Assert.assertEquals(pageElements.toString(), 1, pageElements.length);
-
 		PageElement actualFragmentPageElement = pageElements[0];
+
+		Assert.assertEquals(pageElements.toString(), 1, pageElements.length);
 
 		JSONObject originalDefinitionJSONObject =
 			(JSONObject)originalFragmentPageElement.getDefinition();
@@ -2035,13 +2042,13 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 
 			String[] actionKeys = pagePermission.getActionKeys();
 
-			Assert.assertEquals(
-				actionIdsSet.toString(), actionKeys.length,
-				actionIdsSet.size());
-
 			for (String actionKey : actionKeys) {
 				Assert.assertTrue(actionIdsSet.contains(actionKey));
 			}
+
+			Assert.assertEquals(
+				actionIdsSet.toString(), actionKeys.length,
+				actionIdsSet.size());
 		}
 	}
 

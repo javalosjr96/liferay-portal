@@ -1,0 +1,8 @@
+assemble:
+    -   from: build/vite
+        into: static
+clarity-solution-js-import-maps-entry-distributors-map-osm-with-slots:
+    bareSpecifier: clarity-solution-js-import-maps-entry-distributors-map-osm-with-slots
+    name: Clarity Solution JS Import Maps Entry Distributors Map OSM With Slots
+    type: jsImportMapsEntry
+    url: index.js

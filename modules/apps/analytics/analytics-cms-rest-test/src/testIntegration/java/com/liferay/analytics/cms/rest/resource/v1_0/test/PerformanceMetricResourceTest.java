@@ -20,14 +20,12 @@ import com.liferay.petra.function.transform.TransformUtil;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.kernel.json.JSONUtil;
 import com.liferay.portal.kernel.test.ReflectionTestUtil;
-import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.rule.DeleteAfterTestRun;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.util.HttpComponentsUtil;
 import com.liferay.portal.kernel.util.URLCodec;
 import com.liferay.portal.test.log.LogCapture;
 import com.liferay.portal.test.log.LoggerTestUtil;
-import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
 import com.liferay.portal.test.rule.PermissionCheckerMethodTestRule;
 
 import java.net.HttpURLConnection;
@@ -52,10 +50,9 @@ public class PerformanceMetricResourceTest
 
 	@ClassRule
 	@Rule
-	public static final AggregateTestRule aggregateTestRule =
-		new AggregateTestRule(
-			new LiferayIntegrationTestRule(),
-			PermissionCheckerMethodTestRule.INSTANCE);
+	public static final PermissionCheckerMethodTestRule
+		permissionCheckerMethodTestRule =
+			PermissionCheckerMethodTestRule.INSTANCE;
 
 	@Before
 	@Override
@@ -187,10 +184,10 @@ public class PerformanceMetricResourceTest
 
 		Metric[] metrics = performanceMetric.getMetrics();
 
-		Assert.assertEquals(Arrays.toString(metrics), 2, metrics.length);
-
 		_assertMetric(metrics[0], value1, valueKey1);
 		_assertMetric(metrics[1], value2, valueKey2);
+
+		Assert.assertEquals(Arrays.toString(metrics), 2, metrics.length);
 	}
 
 	private void _testGetPerformanceMetricExport(
@@ -589,9 +586,9 @@ public class PerformanceMetricResourceTest
 
 			Metric[] metrics = performanceMetric.getMetrics();
 
-			Assert.assertEquals(Arrays.toString(metrics), 1, metrics.length);
-
 			_assertMetric(metrics[0], value, valueKey);
+
+			Assert.assertEquals(Arrays.toString(metrics), 1, metrics.length);
 
 			DepotEntryTestUtil.assertCMPProjectId(
 				objectEntry, analyticsCloudHttpServer.getLocation());

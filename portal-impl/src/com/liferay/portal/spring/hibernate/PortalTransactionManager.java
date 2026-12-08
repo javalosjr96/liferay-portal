@@ -7,6 +7,7 @@ package com.liferay.portal.spring.hibernate;
 
 import com.liferay.portal.kernel.log.Log;
 import com.liferay.portal.kernel.log.LogFactoryUtil;
+import com.liferay.portal.kernel.util.InfrastructureUtil;
 
 import jakarta.persistence.PersistenceException;
 
@@ -21,6 +22,7 @@ import javax.sql.DataSource;
 import org.hibernate.FlushMode;
 import org.hibernate.HibernateException;
 import org.hibernate.Session;
+import org.hibernate.SessionBuilder;
 import org.hibernate.SessionFactory;
 import org.hibernate.Transaction;
 import org.hibernate.TransactionException;
@@ -85,7 +87,7 @@ public class PortalTransactionManager
 				sessionHolder.isSynchronizedWithTransaction()) {
 
 				portalSavepointManager.setSession(
-					_sessionFactory.openSession());
+					_openSession(portalSavepointManager));
 
 				sessionHolder = portalSavepointManager.getSessionHolder();
 			}
@@ -224,6 +226,13 @@ public class PortalTransactionManager
 
 		LogicalConnectionImplementor logicalConnectionImplementor =
 			jdbcCoordinator.getLogicalConnection();
+
+		Connection scopeConnection =
+			portalSavepointManager.getScopeConnection();
+
+		if (scopeConnection != null) {
+			_restoreAutoCommit(scopeConnection);
+		}
 
 		if (portalSavepointManager.isConnectionModified() &&
 			logicalConnectionImplementor.isPhysicallyConnected()) {
@@ -440,6 +449,48 @@ public class PortalTransactionManager
 		return false;
 	}
 
+	private Session _openSession(
+		PortalSavepointManager portalSavepointManager) {
+
+		ConnectionHolder connectionHolder =
+			portalSavepointManager.getConnectionHolder();
+
+		if ((connectionHolder == null) ||
+			InfrastructureUtil.isReadWriteDataSource()) {
+
+			return _sessionFactory.openSession();
+		}
+
+		Connection connection = connectionHolder.getConnection();
+
+		portalSavepointManager.setScopeConnection(connection);
+
+		SessionBuilder<?> sessionBuilder = _sessionFactory.withOptions();
+
+		sessionBuilder = sessionBuilder.connection(connection);
+
+		return sessionBuilder.openSession();
+	}
+
+	private void _restoreAutoCommit(Connection connection) {
+		try {
+			if (connection.getAutoCommit()) {
+				return;
+			}
+
+			connection.rollback();
+
+			connection.setAutoCommit(true);
+		}
+		catch (SQLException sqlException) {
+			if (_log.isDebugEnabled()) {
+				_log.debug(
+					"Unable to restore autocommit of JDBC connection",
+					sqlException);
+			}
+		}
+	}
+
 	private static final Log _log = LogFactoryUtil.getLog(
 		PortalTransactionManager.class);
 
@@ -485,6 +536,10 @@ public class PortalTransactionManager
 
 		public Integer getPreviousIsolationLevel() {
 			return _previousIsolationLevel;
+		}
+
+		public Connection getScopeConnection() {
+			return _scopeConnection;
 		}
 
 		public SessionHolder getSessionHolder() {
@@ -558,6 +613,10 @@ public class PortalTransactionManager
 			_readOnly = readOnly;
 		}
 
+		public void setScopeConnection(Connection scopeConnection) {
+			_scopeConnection = scopeConnection;
+		}
+
 		public void setSession(Session session) {
 			_sessionHolder = new SessionHolder(session);
 			_newSessionHolder = true;
@@ -576,6 +635,7 @@ public class PortalTransactionManager
 		private boolean _newSessionHolder;
 		private Integer _previousIsolationLevel;
 		private boolean _readOnly;
+		private Connection _scopeConnection;
 		private SessionHolder _sessionHolder;
 
 	}

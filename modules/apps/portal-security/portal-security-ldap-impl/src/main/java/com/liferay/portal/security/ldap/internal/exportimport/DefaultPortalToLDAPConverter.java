@@ -43,7 +43,8 @@ import com.liferay.portal.security.ldap.exportimport.Modifications;
 import com.liferay.portal.security.ldap.exportimport.PortalToLDAPConverter;
 
 import java.io.Serializable;
-import java.io.UnsupportedEncodingException;
+
+import java.nio.charset.StandardCharsets;
 
 import java.util.HashMap;
 import java.util.List;
@@ -424,10 +425,9 @@ public class DefaultPortalToLDAPConverter implements PortalToLDAPConverter {
 
 		return StringBundler.concat(
 			GetterUtil.getString(
-				userMappings.getProperty(_userDNFieldName), _DEFAULT_DN),
-			StringPool.EQUAL,
-			_beanProperties.getStringSilent(user, _userDNFieldName),
-			StringPool.COMMA,
+				userMappings.getProperty(UserConverterKeys.SCREEN_NAME),
+				_DEFAULT_DN),
+			StringPool.EQUAL, user.getScreenName(), StringPool.COMMA,
 			_safePortalLDAP.getUsersDNSafeLdapName(
 				ldapServerId, user.getCompanyId()));
 	}
@@ -446,12 +446,11 @@ public class DefaultPortalToLDAPConverter implements PortalToLDAPConverter {
 		}
 
 		String rdnType = GetterUtil.getString(
-			userMappings.getProperty(_userDNFieldName), _DEFAULT_DN);
-		String rdnValue = _beanProperties.getStringSilent(
-			user, _userDNFieldName);
+			userMappings.getProperty(UserConverterKeys.SCREEN_NAME),
+			_DEFAULT_DN);
 
 		return SafeLdapNameFactory.from(
-			rdnType, rdnValue,
+			rdnType, user.getScreenName(),
 			_safePortalLDAP.getUsersDNSafeLdapName(
 				ldapServerId, user.getCompanyId()));
 	}
@@ -463,10 +462,6 @@ public class DefaultPortalToLDAPConverter implements PortalToLDAPConverter {
 			_reservedContactFieldNames.put(
 				reservedContactFieldName, reservedContactFieldName);
 		}
-	}
-
-	public void setUserDNFieldName(String userDNFieldName) {
-		_userDNFieldName = userDNFieldName;
 	}
 
 	public void setUserReservedFieldNames(List<String> reservedUserFieldNames) {
@@ -575,14 +570,10 @@ public class DefaultPortalToLDAPConverter implements PortalToLDAPConverter {
 			String quotedPassword = StringBundler.concat(
 				StringPool.QUOTE, password, StringPool.QUOTE);
 
-			try {
-				byte[] unicodePassword = quotedPassword.getBytes("UTF-16LE");
+			byte[] unicodePassword = quotedPassword.getBytes(
+				StandardCharsets.UTF_16LE);
 
-				return new String(unicodePassword);
-			}
-			catch (UnsupportedEncodingException unsupportedEncodingException) {
-				throw new SystemException(unsupportedEncodingException);
-			}
+			return new String(unicodePassword);
 		}
 
 		return password;
@@ -733,7 +724,5 @@ public class DefaultPortalToLDAPConverter implements PortalToLDAPConverter {
 		policyOption = ReferencePolicyOption.GREEDY
 	)
 	private volatile SafePortalLDAP _safePortalLDAP;
-
-	private String _userDNFieldName = UserConverterKeys.SCREEN_NAME;
 
 }

@@ -185,7 +185,9 @@ const AddWorkspaceForm: React.FC<IAddWorkspaceFormProps> = ({
 						setFieldValue,
 					}) => (
 						<Form.Form onSubmit={handleSubmit}>
-							<NavigationWarning when={!!project && dirty} />
+							<NavigationWarning
+								when={!!project && dirty && !isSubmitting}
+							/>
 
 							<Sheet.Header>
 								<Sheet.Subtitle>
@@ -297,7 +299,7 @@ const AddWorkspaceForm: React.FC<IAddWorkspaceFormProps> = ({
 												Liferay.Language.get('e.g.-x'),
 												[
 													<React.Fragment key="WORKSPACE_URL">
-														<span>{faroURL}</span>
+														<span>{`${faroURL}/web`}</span>
 														<strong>
 															{'/workspace-name'}
 														</strong>
@@ -572,7 +574,7 @@ const AddWorkspaceForm: React.FC<IAddWorkspaceFormProps> = ({
 
 							<p>
 								<span className="text-secondary">
-									{`${faroURL}/workspace-name/`}
+									{`${faroURL}/web/`}
 								</span>
 
 								<b>{pendingSubmit.friendlyURL}</b>

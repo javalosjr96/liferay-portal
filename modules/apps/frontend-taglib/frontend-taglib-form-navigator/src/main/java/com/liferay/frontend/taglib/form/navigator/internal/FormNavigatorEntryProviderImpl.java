@@ -12,31 +12,31 @@ import com.liferay.frontend.taglib.form.navigator.constants.FormNavigatorContext
 import com.liferay.frontend.taglib.form.navigator.context.FormNavigatorContextProvider;
 import com.liferay.frontend.taglib.form.navigator.internal.configuration.FormNavigatorEntryConfigurationRetriever;
 import com.liferay.frontend.taglib.form.navigator.internal.servlet.taglib.ui.WrapperFormNavigatorEntry;
+import com.liferay.osgi.service.tracker.collections.ActivationScope;
 import com.liferay.osgi.service.tracker.collections.map.PropertyServiceReferenceComparator;
 import com.liferay.osgi.service.tracker.collections.map.ServiceReferenceMapperFactory;
 import com.liferay.osgi.service.tracker.collections.map.ServiceTrackerMap;
 import com.liferay.osgi.service.tracker.collections.map.ServiceTrackerMapFactory;
 import com.liferay.osgi.util.ServiceTrackerFactory;
 import com.liferay.petra.function.transform.TransformUtil;
-import com.liferay.petra.string.StringBundler;
 import com.liferay.petra.string.StringPool;
-import com.liferay.portal.kernel.log.Log;
-import com.liferay.portal.kernel.log.LogFactoryUtil;
 import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.util.ListUtil;
 import com.liferay.portal.kernel.util.Validator;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 
 import org.osgi.framework.BundleContext;
 import org.osgi.service.component.annotations.Activate;
 import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Deactivate;
 import org.osgi.service.component.annotations.Reference;
-import org.osgi.util.tracker.ServiceTracker;
 
 /**
  * @author Sergio González
@@ -44,19 +44,6 @@ import org.osgi.util.tracker.ServiceTracker;
 @Component(service = FormNavigatorEntryProvider.class)
 public class FormNavigatorEntryProviderImpl
 	implements FormNavigatorEntryProvider {
-
-	public <T> List<FormNavigatorEntry<T>> getFormNavigatorEntries(
-		String formNavigatorId, String categoryKey, T formModelBean) {
-
-		String context = _getContext(formNavigatorId, formModelBean);
-
-		List<String> formNavigatorEntryKeys =
-			_formNavigatorEntryConfigurationRetriever.getFormNavigatorEntryKeys(
-				formNavigatorId, categoryKey, context);
-
-		return _getFormNavigatorEntries(
-			formNavigatorId, formNavigatorEntryKeys);
-	}
 
 	@Override
 	public <T> List<FormNavigatorEntry<T>> getFormNavigatorEntries(
@@ -150,39 +137,38 @@ public class FormNavigatorEntryProviderImpl
 
 	@Activate
 	protected void activate(BundleContext bundleContext) {
-		_formNavigatorContextProviderMap =
+		_formNavigatorContextProviderMap = _activationScope.add(
 			ServiceTrackerMapFactory.openSingleValueMap(
+				bundleContext, FormNavigatorContextProvider.class,
+				FormNavigatorContextConstants.FORM_NAVIGATOR_ID));
+		_formNavigatorEntries = _activationScope.add(
+			ServiceTrackerMapFactory.openMultiValueMap(
+				bundleContext, FormNavigatorEntry.class, null,
+				ServiceReferenceMapperFactory.create(
+					bundleContext,
+					(formNavigatorEntry, emitter) -> emitter.emit(
+						_getKey(
+							formNavigatorEntry.getFormNavigatorId(),
+							formNavigatorEntry.getCategoryKey()))),
+				new PropertyServiceReferenceComparator<>(
+					"form.navigator.entry.order")));
+
+		_activationScope.add(
+			ServiceTrackerFactory.openWrapperServiceRegistrator(
 				bundleContext,
-				(Class<FormNavigatorContextProvider<?>>)
-					(Class<?>)FormNavigatorContextProvider.class,
-				FormNavigatorContextConstants.FORM_NAVIGATOR_ID);
-		_formNavigatorEntries = ServiceTrackerMapFactory.openMultiValueMap(
-			bundleContext, FormNavigatorEntry.class, null,
-			ServiceReferenceMapperFactory.create(
-				bundleContext,
-				(formNavigatorEntry, emitter) -> emitter.emit(
-					_getKey(
-						formNavigatorEntry.getFormNavigatorId(),
-						formNavigatorEntry.getCategoryKey()))),
-			new PropertyServiceReferenceComparator<>(
+				(Class
+					<com.liferay.portal.kernel.servlet.taglib.ui.
+						FormNavigatorEntry<?>>)
+							(Class<?>)
+								com.liferay.portal.kernel.servlet.taglib.ui.
+									FormNavigatorEntry.class,
+				FormNavigatorEntry.class, WrapperFormNavigatorEntry::new,
 				"form.navigator.entry.order"));
-		_serviceTracker = ServiceTrackerFactory.openWrapperServiceRegistrator(
-			bundleContext,
-			(Class
-				<com.liferay.portal.kernel.servlet.taglib.ui.FormNavigatorEntry
-					<?>>)
-						(Class<?>)
-							com.liferay.portal.kernel.servlet.taglib.ui.
-								FormNavigatorEntry.class,
-			FormNavigatorEntry.class, WrapperFormNavigatorEntry::new,
-			"form.navigator.entry.order");
 	}
 
 	@Deactivate
 	protected void deactivate() {
-		_serviceTracker.close();
-
-		_formNavigatorContextProviderMap.close();
+		_activationScope.close();
 	}
 
 	private <T> List<FormNavigatorEntry<T>> _filterVisibleFormNavigatorEntries(
@@ -198,14 +184,6 @@ public class FormNavigatorEntryProviderImpl
 
 				return null;
 			});
-	}
-
-	private <T> List<FormNavigatorEntry<T>>
-		_getConfigurationFormNavigatorEntries(
-			String formNavigatorId, String categoryKey, T formModelBean) {
-
-		return getFormNavigatorEntries(
-			formNavigatorId, categoryKey, formModelBean);
 	}
 
 	private <T> String _getContext(String formNavigatorId, T formModelBean) {
@@ -225,56 +203,57 @@ public class FormNavigatorEntryProviderImpl
 	}
 
 	private <T> List<FormNavigatorEntry<T>> _getFormNavigatorEntries(
-		String formNavigatorId, List<String> formNavigatorEntryKeys) {
+		String formNavigatorId, Set<String> formNavigatorEntryKeys) {
 
-		if (formNavigatorEntryKeys == null) {
-			return null;
+		Map<String, FormNavigatorEntry<T>> formNavigatorEntriesMap =
+			new HashMap<>();
+
+		for (String categoryKey :
+				_formNavigatorCategoryProvider.getKeys(formNavigatorId)) {
+
+			List<FormNavigatorEntry<T>> categoryFormNavigatorEntries =
+				(List)_formNavigatorEntries.getService(
+					_getKey(formNavigatorId, categoryKey));
+
+			if (categoryFormNavigatorEntries == null) {
+				continue;
+			}
+
+			for (FormNavigatorEntry<T> formNavigatorEntry :
+					categoryFormNavigatorEntries) {
+
+				formNavigatorEntriesMap.putIfAbsent(
+					formNavigatorEntry.getKey(), formNavigatorEntry);
+			}
 		}
 
 		return TransformUtil.transform(
-			formNavigatorEntryKeys,
-			formNavigatorEntryKey -> _getFormNavigatorEntry(
-				formNavigatorEntryKey, formNavigatorId));
+			formNavigatorEntryKeys, formNavigatorEntriesMap::get);
 	}
 
 	private <T> List<FormNavigatorEntry<T>> _getFormNavigatorEntries(
 		String formNavigatorId, String categoryKey, T formModelBean) {
 
-		List<FormNavigatorEntry<T>> formNavigatorEntries =
-			_getConfigurationFormNavigatorEntries(
-				formNavigatorId, categoryKey, formModelBean);
+		String context = _getContext(formNavigatorId, formModelBean);
 
-		if (formNavigatorEntries != null) {
-			return formNavigatorEntries;
+		Set<String> formNavigatorEntryKeys =
+			_formNavigatorEntryConfigurationRetriever.getFormNavigatorEntryKeys(
+				formNavigatorId, categoryKey, context);
+
+		if (formNavigatorEntryKeys == null) {
+			return (List)_formNavigatorEntries.getService(
+				_getKey(formNavigatorId, categoryKey));
 		}
 
-		return (List)_formNavigatorEntries.getService(
-			_getKey(formNavigatorId, categoryKey));
-	}
-
-	private <T> FormNavigatorEntry<T> _getFormNavigatorEntry(
-		String key, String formNavigatorId) {
-
-		FormNavigatorEntry<T> formNavigatorEntry =
-			(FormNavigatorEntry<T>)_formNavigatorEntries.getService(
-				_getKey(key, formNavigatorId));
-
-		if ((formNavigatorEntry == null) && _log.isWarnEnabled()) {
-			_log.warn(
-				StringBundler.concat(
-					"There is no form navigator entry for the form ",
-					formNavigatorId, " with key", key));
-		}
-
-		return formNavigatorEntry;
+		return _getFormNavigatorEntries(
+			formNavigatorId, formNavigatorEntryKeys);
 	}
 
 	private String _getKey(String formNavigatorId, String categoryKey) {
 		return formNavigatorId + StringPool.PERIOD + categoryKey;
 	}
 
-	private static final Log _log = LogFactoryUtil.getLog(
-		FormNavigatorEntryProviderImpl.class);
+	private final ActivationScope _activationScope = new ActivationScope();
 
 	@Reference
 	private FormNavigatorCategoryProvider _formNavigatorCategoryProvider;
@@ -287,9 +266,5 @@ public class FormNavigatorEntryProviderImpl
 	@Reference
 	private FormNavigatorEntryConfigurationRetriever
 		_formNavigatorEntryConfigurationRetriever;
-
-	private ServiceTracker
-		<com.liferay.portal.kernel.servlet.taglib.ui.FormNavigatorEntry<?>, ?>
-			_serviceTracker;
 
 }

@@ -21,6 +21,8 @@ import java.net.URL;
 import java.net.URLConnection;
 import java.net.URLEncoder;
 
+import java.nio.charset.StandardCharsets;
+
 import java.util.Base64;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -134,13 +136,21 @@ public class HttpInvoker {
 		return this;
 	}
 
+	public HttpInvoker timeout(int timeout) {
+		_timeout = timeout;
+
+		return this;
+	}
+
 	public HttpInvoker userNameAndPassword(String userNameAndPassword)
 		throws IOException {
 
 		Base64.Encoder encoder = Base64.getEncoder();
 
 		_encodedUserNameAndPassword = new String(
-			encoder.encode(userNameAndPassword.getBytes("UTF-8")), "UTF-8");
+			encoder.encode(
+				userNameAndPassword.getBytes(StandardCharsets.UTF_8)),
+			StandardCharsets.UTF_8);
 
 		return this;
 	}
@@ -300,13 +310,15 @@ public class HttpInvoker {
 			String[] values = entry.getValue();
 
 			for (int i = 0; i < values.length; i++) {
-				String name = URLEncoder.encode(entry.getKey(), "UTF-8");
+				String name = URLEncoder.encode(
+					entry.getKey(), StandardCharsets.UTF_8);
 
 				sb.append(name);
 
 				sb.append("=");
 
-				String value = URLEncoder.encode(values[i], "UTF-8");
+				String value = URLEncoder.encode(
+					values[i], StandardCharsets.UTF_8);
 
 				sb.append(value);
 
@@ -343,6 +355,11 @@ public class HttpInvoker {
 		HttpURLConnection httpURLConnection = getHttpURLConnection(
 			_httpMethod, urlString);
 
+		if (_timeout > 0) {
+			httpURLConnection.setConnectTimeout(_timeout);
+			httpURLConnection.setReadTimeout(_timeout);
+		}
+
 		if (_encodedUserNameAndPassword != null) {
 			httpURLConnection.setRequestProperty(
 				"Authorization", "Basic " + _encodedUserNameAndPassword);
@@ -351,6 +368,9 @@ public class HttpInvoker {
 		if (_contentType != null) {
 			httpURLConnection.setRequestProperty("Content-Type", _contentType);
 		}
+
+		httpURLConnection.setRequestProperty(
+			"User-Agent", "Liferay Petra HTTP Invoker");
 
 		for (Map.Entry<String, String> header : _headers.entrySet()) {
 			httpURLConnection.setRequestProperty(
@@ -415,7 +435,8 @@ public class HttpInvoker {
 		OutputStream outputStream = httpURLConnection.getOutputStream();
 
 		try (PrintWriter printWriter = new PrintWriter(
-				new OutputStreamWriter(outputStream, "UTF-8"), true)) {
+				new OutputStreamWriter(outputStream, StandardCharsets.UTF_8),
+				true)) {
 
 			if (_contentType.startsWith("multipart/form-data")) {
 				for (Map.Entry<String, String> entry : _parts.entrySet()) {
@@ -467,5 +488,6 @@ public class HttpInvoker {
 	private final Map<String, String[]> _parameters = new LinkedHashMap<>();
 	private final Map<String, String> _parts = new LinkedHashMap<>();
 	private String _path;
+	private int _timeout;
 
 }

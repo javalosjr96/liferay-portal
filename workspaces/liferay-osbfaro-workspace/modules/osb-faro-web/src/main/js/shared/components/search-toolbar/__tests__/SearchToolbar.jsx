@@ -2,9 +2,8 @@ import React from 'react';
 import SearchToolbar from '../index';
 import {Map, Set} from 'immutable';
 import {render} from '@testing-library/react';
-import {withStaticRouter} from 'test/mock-router';
 
-const DefaultComponent = withStaticRouter(SearchToolbar);
+const DefaultComponent = SearchToolbar;
 
 describe('SearchToolbar', () => {
 	it('should render', () => {
@@ -29,7 +28,7 @@ describe('SearchToolbar', () => {
 			<DefaultComponent alwaysShowSearch selectEntirePageIndeterminate />
 		);
 
-		expect(getByPlaceholderText(/^search$/i)).toBeTruthy();
+		expect(getByPlaceholderText(/^search$/i)).toBeInTheDocument();
 	});
 
 	it('should render as disabled', () => {
@@ -47,7 +46,7 @@ describe('SearchToolbar', () => {
 			/>
 		);
 
-		expect(getByText(/^test$/i)).toBeTruthy();
+		expect(getByText(/^test$/i)).toBeInTheDocument();
 		expect(container.querySelector('.management-bar-primary')).toBeTruthy();
 		expect(container.querySelector('.items-selected')).toBeTruthy();
 	});
@@ -67,6 +66,6 @@ describe('SearchToolbar', () => {
 			/>
 		);
 
-		expect(getByText('fooValue')).toBeTruthy();
+		expect(getByText('fooValue')).toBeInTheDocument();
 	});
 });

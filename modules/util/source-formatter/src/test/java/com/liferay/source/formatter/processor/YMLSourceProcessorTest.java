@@ -23,6 +23,11 @@ public class YMLSourceProcessorTest extends BaseSourceProcessorTestCase {
 	}
 
 	@Test
+	public void testFormatFlowSequences() throws Exception {
+		test("FormatFlowSequences.testyaml");
+	}
+
+	@Test
 	public void testFormatIndentations() throws Exception {
 		test("FormatIndentation1.testyaml");
 		test("FormatIndentation2.testyaml");
@@ -38,6 +43,34 @@ public class YMLSourceProcessorTest extends BaseSourceProcessorTestCase {
 	@Test
 	public void testFormatReviewComments() throws Exception {
 		test("FormatReviewComments.testyaml");
+	}
+
+	@Test
+	public void testIncorrectTemplateDirectiveIndentation() throws Exception {
+		test(
+			SourceProcessorTestParameters.create(
+				"IncorrectTemplateDirectiveIndentation.testyaml"
+			).addExpectedMessage(
+				"Template directive should be aligned with the content it " +
+					"wraps",
+				3
+			).addExpectedMessage(
+				"Template directive should be aligned with the content it " +
+					"wraps",
+				9
+			).addExpectedMessage(
+				"Template directive should be aligned with the content it " +
+					"wraps",
+				21
+			).addExpectedMessage(
+				"Template directive should be aligned with its opening " +
+					"directive",
+				27
+			).addExpectedMessage(
+				"Template directive should be aligned with its opening " +
+					"directive",
+				29
+			));
 	}
 
 	@Test

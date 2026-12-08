@@ -5,8 +5,6 @@
 
 package com.liferay.portal.kernel.util;
 
-import com.liferay.portal.bean.BeanPropertiesImpl;
-import com.liferay.portal.kernel.bean.BeanPropertiesUtil;
 import com.liferay.portal.kernel.model.EmailAddress;
 import com.liferay.portal.model.impl.EmailAddressImpl;
 import com.liferay.portal.model.impl.EmailAddressModelImpl;
@@ -20,7 +18,6 @@ import java.util.GregorianCalendar;
 import java.util.List;
 
 import org.junit.Assert;
-import org.junit.BeforeClass;
 import org.junit.ClassRule;
 import org.junit.Rule;
 import org.junit.Test;
@@ -35,23 +32,18 @@ public class OrderByComparatorFactoryUtilTest {
 	public static final LiferayUnitTestRule liferayUnitTestRule =
 		LiferayUnitTestRule.INSTANCE;
 
-	@BeforeClass
-	public static void setUpClass() {
-		BeanPropertiesUtil beanPropertiesUtil = new BeanPropertiesUtil();
-
-		beanPropertiesUtil.setBeanProperties(new BeanPropertiesImpl());
-	}
-
 	@Test
-	public void testCollectionsSortMultipleColumnsAscending() throws Exception {
+	public void testCompareMultipleColumnsAscending() throws Exception {
+		List<EmailAddress> expectedList = new ArrayList<>();
+
 		EmailAddress emailAddress1 = newEmailAddress(
 			1, newDate(0, 1, 2012), "abc@liferay.com");
+
+		expectedList.add(emailAddress1);
+
 		EmailAddress emailAddress2 = newEmailAddress(
 			2, newDate(0, 2, 2012), "abc@liferay.com");
 
-		List<EmailAddress> expectedList = new ArrayList<>();
-
-		expectedList.add(emailAddress1);
 		expectedList.add(emailAddress2);
 
 		List<EmailAddress> actualList = new ArrayList<>();
@@ -70,17 +62,17 @@ public class OrderByComparatorFactoryUtilTest {
 	}
 
 	@Test
-	public void testCollectionsSortMultipleColumnsDescending()
-		throws Exception {
+	public void testCompareMultipleColumnsDescending() throws Exception {
+		List<EmailAddress> expectedList = new ArrayList<>();
 
-		EmailAddress emailAddress1 = newEmailAddress(
-			1, newDate(0, 1, 2012), "abc@liferay.com");
 		EmailAddress emailAddress2 = newEmailAddress(
 			2, newDate(0, 2, 2012), "abc@liferay.com");
 
-		List<EmailAddress> expectedList = new ArrayList<>();
-
 		expectedList.add(emailAddress2);
+
+		EmailAddress emailAddress1 = newEmailAddress(
+			1, newDate(0, 1, 2012), "abc@liferay.com");
+
 		expectedList.add(emailAddress1);
 
 		List<EmailAddress> actualList = new ArrayList<>();
@@ -99,15 +91,62 @@ public class OrderByComparatorFactoryUtilTest {
 	}
 
 	@Test
-	public void testCollectionsSortSingleColumnAscending() throws Exception {
+	public void testCompareNullDate() throws Exception {
+		List<EmailAddress> expectedList = new ArrayList<>();
+
+		EmailAddress emailAddress1 = newEmailAddress(
+			1, newDate(0, 1, 2012), "def@liferay.com");
+
+		expectedList.add(emailAddress1);
+
+		EmailAddress emailAddress2 = newEmailAddress(
+			2, null, "abc@liferay.com");
+
+		expectedList.add(emailAddress2);
+
+		EmailAddress emailAddress3 = newEmailAddress(
+			3, null, "def@liferay.com");
+
+		expectedList.add(emailAddress3);
+
+		List<EmailAddress> actualList = new ArrayList<>();
+
+		actualList.add(emailAddress3);
+		actualList.add(emailAddress2);
+		actualList.add(emailAddress1);
+
+		OrderByComparator<EmailAddress> orderByComparator =
+			OrderByComparatorFactoryUtil.create(
+				EmailAddressModelImpl.TABLE_NAME, "createDate", true, "address",
+				true);
+
+		Collections.sort(actualList, orderByComparator);
+
+		Assert.assertEquals(expectedList.toString(), actualList.toString());
+
+		Collections.reverse(expectedList);
+
+		orderByComparator = OrderByComparatorFactoryUtil.create(
+			EmailAddressModelImpl.TABLE_NAME, "createDate", false, "address",
+			false);
+
+		Collections.sort(actualList, orderByComparator);
+
+		Assert.assertEquals(expectedList.toString(), actualList.toString());
+	}
+
+	@Test
+	public void testCompareSingleColumnAscending() throws Exception {
+		List<EmailAddress> expectedList = new ArrayList<>();
+
 		EmailAddress emailAddress1 = newEmailAddress(
 			1, newDate(0, 1, 2012), "abc@liferay.com");
+
+		expectedList.add(emailAddress1);
+
 		EmailAddress emailAddress2 = newEmailAddress(
 			2, newDate(0, 2, 2012), "def@liferay.com");
 
-		List<EmailAddress> expectedList = new ArrayList<>();
-
-		expectedList.add(emailAddress1);
 		expectedList.add(emailAddress2);
 
 		List<EmailAddress> actualList = new ArrayList<>();
@@ -125,15 +164,17 @@ public class OrderByComparatorFactoryUtilTest {
 	}
 
 	@Test
-	public void testCollectionsSortSingleColumnDescending() throws Exception {
-		EmailAddress emailAddress1 = newEmailAddress(
-			1, newDate(0, 1, 2012), "abc@liferay.com");
+	public void testCompareSingleColumnDescending() throws Exception {
+		List<EmailAddress> expectedList = new ArrayList<>();
+
 		EmailAddress emailAddress2 = newEmailAddress(
 			2, newDate(0, 2, 2012), "def@liferay.com");
 
-		List<EmailAddress> expectedList = new ArrayList<>();
-
 		expectedList.add(emailAddress2);
+
+		EmailAddress emailAddress1 = newEmailAddress(
+			1, newDate(0, 1, 2012), "abc@liferay.com");
+
 		expectedList.add(emailAddress1);
 
 		List<EmailAddress> actualList = new ArrayList<>();
@@ -151,17 +192,17 @@ public class OrderByComparatorFactoryUtilTest {
 	}
 
 	@Test
-	public void testCollectionsSortSingleColumnPrimitiveAscending()
-		throws Exception {
+	public void testCompareSingleColumnPrimitiveAscending() throws Exception {
+		List<EmailAddress> expectedList = new ArrayList<>();
 
 		EmailAddress emailAddress1 = newEmailAddress(
 			1, newDate(0, 1, 2012), "abc@liferay.com");
+
+		expectedList.add(emailAddress1);
+
 		EmailAddress emailAddress2 = newEmailAddress(
 			2, newDate(0, 2, 2012), "abc@liferay.com");
 
-		List<EmailAddress> expectedList = new ArrayList<>();
-
-		expectedList.add(emailAddress1);
 		expectedList.add(emailAddress2);
 
 		List<EmailAddress> actualList = new ArrayList<>();
@@ -179,17 +220,17 @@ public class OrderByComparatorFactoryUtilTest {
 	}
 
 	@Test
-	public void testCollectionsSortSingleColumnPrimitiveDescending()
-		throws Exception {
+	public void testCompareSingleColumnPrimitiveDescending() throws Exception {
+		List<EmailAddress> expectedList = new ArrayList<>();
 
-		EmailAddress emailAddress1 = newEmailAddress(
-			1, newDate(0, 1, 2012), "abc@liferay.com");
 		EmailAddress emailAddress2 = newEmailAddress(
 			2, newDate(0, 2, 2012), "abc@liferay.com");
 
-		List<EmailAddress> expectedList = new ArrayList<>();
-
 		expectedList.add(emailAddress2);
+
+		EmailAddress emailAddress1 = newEmailAddress(
+			1, newDate(0, 1, 2012), "abc@liferay.com");
+
 		expectedList.add(emailAddress1);
 
 		List<EmailAddress> actualList = new ArrayList<>();
@@ -204,6 +245,37 @@ public class OrderByComparatorFactoryUtilTest {
 		Collections.sort(actualList, orderByComparator);
 
 		Assert.assertEquals(expectedList.toString(), actualList.toString());
+	}
+
+	@Test
+	public void testCreateWithInvalidColumns() throws Exception {
+		try {
+			OrderByComparatorFactoryUtil.<EmailAddress>create(
+				EmailAddressModelImpl.TABLE_NAME);
+
+			Assert.fail();
+		}
+		catch (IllegalArgumentException illegalArgumentException) {
+		}
+
+		try {
+			OrderByComparatorFactoryUtil.<EmailAddress>create(
+				EmailAddressModelImpl.TABLE_NAME, "address");
+
+			Assert.fail();
+		}
+		catch (IllegalArgumentException illegalArgumentException) {
+		}
+
+		try {
+			OrderByComparatorFactoryUtil.<EmailAddress>create(
+				EmailAddressModelImpl.TABLE_NAME, "address", true,
+				"createDate");
+
+			Assert.fail();
+		}
+		catch (IllegalArgumentException illegalArgumentException) {
+		}
 	}
 
 	@Test
@@ -240,37 +312,6 @@ public class OrderByComparatorFactoryUtilTest {
 
 		Assert.assertEquals(
 			"EmailAddress.address DESC", orderByComparator.getOrderBy());
-	}
-
-	@Test
-	public void testInvalidColumns() throws Exception {
-		try {
-			OrderByComparatorFactoryUtil.<EmailAddress>create(
-				EmailAddressModelImpl.TABLE_NAME);
-
-			Assert.fail();
-		}
-		catch (IllegalArgumentException illegalArgumentException) {
-		}
-
-		try {
-			OrderByComparatorFactoryUtil.<EmailAddress>create(
-				EmailAddressModelImpl.TABLE_NAME, "address");
-
-			Assert.fail();
-		}
-		catch (IllegalArgumentException illegalArgumentException) {
-		}
-
-		try {
-			OrderByComparatorFactoryUtil.<EmailAddress>create(
-				EmailAddressModelImpl.TABLE_NAME, "address", true,
-				"createDate");
-
-			Assert.fail();
-		}
-		catch (IllegalArgumentException illegalArgumentException) {
-		}
 	}
 
 	protected Date newDate(int month, int day, int year) throws Exception {

@@ -232,6 +232,7 @@ interface ICriteriaRowProps extends PropsFromRedux {
 	onChange: (criterion: Criterion | Criterion[]) => void;
 	onDelete: (index: number) => void;
 	onMove: OnMove;
+	precedingConjunction?: string;
 	referencedEntities: ReferencedEntities;
 	referencedProperties: Map<string, Map<string, Property>>;
 	segmentCategory: SegmentCategories;
@@ -534,6 +535,7 @@ class CriteriaRow extends React.Component<
 				dragging,
 				hover,
 				keyboardTarget,
+				precedingConjunction,
 				referencedEntities,
 				stepNumber,
 			},
@@ -551,15 +553,19 @@ class CriteriaRow extends React.Component<
 			'keyboard-movement-target': keyboardTarget,
 		});
 
+		const criterionLabel = getCriterionLabel(criterion, selectedProperty);
+
+		const label = criterionLabel
+			? [precedingConjunction, criterionLabel].filter(Boolean).join(' ')
+			: undefined;
+
 		return connectDropTarget(
 			connectDragPreview(
 				<div
-					aria-label={
-						getCriterionLabel(criterion, selectedProperty) ||
-						undefined
-					}
+					aria-label={label}
 					className={classes}
 					role="group"
+					tabIndex={0}
 				>
 					<div
 						className={`color-stripe color--${get(

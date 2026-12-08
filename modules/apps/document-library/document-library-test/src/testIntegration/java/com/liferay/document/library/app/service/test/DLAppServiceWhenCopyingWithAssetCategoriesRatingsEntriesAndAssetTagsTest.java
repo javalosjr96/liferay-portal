@@ -23,6 +23,7 @@ import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.repository.model.FileEntry;
 import com.liferay.portal.kernel.repository.model.Folder;
 import com.liferay.portal.kernel.service.ServiceContext;
+import com.liferay.portal.kernel.test.TestInfo;
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.rule.DeleteAfterTestRun;
 import com.liferay.portal.kernel.test.util.GroupTestUtil;
@@ -34,7 +35,9 @@ import com.liferay.portal.kernel.util.ContentTypes;
 import com.liferay.portal.test.rule.Inject;
 import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
 import com.liferay.ratings.kernel.model.RatingsEntry;
+import com.liferay.ratings.kernel.model.RatingsStats;
 import com.liferay.ratings.kernel.service.RatingsEntryLocalService;
+import com.liferay.ratings.kernel.service.RatingsStatsLocalService;
 
 import java.util.HashMap;
 import java.util.List;
@@ -252,6 +255,7 @@ public class
 	}
 
 	@Test
+	@TestInfo("LPS-182788")
 	public void testCopyFileShouldCopyRatingsEntries() throws Exception {
 		ServiceContext serviceContext =
 			ServiceContextTestUtil.getServiceContext(group.getGroupId());
@@ -275,12 +279,12 @@ public class
 			_ratingsEntryLocalService.getEntries(
 				className, fileEntry1.getFileEntryId());
 
-		Assert.assertEquals(
-			ratingsEntries1.toString(), 1, ratingsEntries1.size());
-
 		RatingsEntry ratingsEntry1 = ratingsEntries1.get(0);
 
 		Assert.assertEquals(score, ratingsEntry1.getScore(), 0.1);
+
+		Assert.assertEquals(
+			ratingsEntries1.toString(), 1, ratingsEntries1.size());
 
 		FileEntry fileEntry2 = dlAppService.copyFileEntry(
 			fileEntry1.getFileEntryId(), _newParentFolder.getFolderId(),
@@ -294,12 +298,54 @@ public class
 			_ratingsEntryLocalService.getEntries(
 				className, fileEntry2.getFileEntryId());
 
-		Assert.assertEquals(
-			ratingsEntries2.toString(), 1, ratingsEntries2.size());
-
 		RatingsEntry ratingsEntry2 = ratingsEntries2.get(0);
 
 		Assert.assertEquals(score, ratingsEntry2.getScore(), 0.1);
+
+		Assert.assertEquals(
+			ratingsEntries2.toString(), 1, ratingsEntries2.size());
+	}
+
+	@Test
+	public void testCopyFileShouldCopyRatingsEntriesParentGroup()
+		throws Exception {
+
+		ServiceContext serviceContext =
+			ServiceContextTestUtil.getServiceContext(group.getGroupId());
+
+		FileEntry fileEntry1 = dlAppService.addFileEntry(
+			RandomTestUtil.randomString(), group.getGroupId(),
+			DLFolderConstants.DEFAULT_PARENT_FOLDER_ID,
+			RandomTestUtil.randomString(), ContentTypes.TEXT_PLAIN,
+			RandomTestUtil.randomString(), StringPool.BLANK, StringPool.BLANK,
+			StringPool.BLANK, BaseDLAppTestCase.CONTENT.getBytes(), null, null,
+			null, serviceContext);
+
+		String className = DLFileEntryConstants.getClassName();
+
+		_ratingsEntryLocalService.updateEntry(
+			TestPropsValues.getUserId(), className, fileEntry1.getFileEntryId(),
+			0.4D, serviceContext);
+
+		FileEntry fileEntry2 = dlAppService.copyFileEntry(
+			fileEntry1.getFileEntryId(),
+			DLFolderConstants.DEFAULT_PARENT_FOLDER_ID,
+			_childGroup.getGroupId(),
+			DLFileEntryTypeConstants.FILE_ENTRY_TYPE_ID_BASIC_DOCUMENT,
+			new long[] {group.getGroupId()},
+			ServiceContextTestUtil.getServiceContext(_childGroup.getGroupId()));
+
+		RatingsEntry ratingsEntry = _ratingsEntryLocalService.getEntry(
+			TestPropsValues.getUserId(), className,
+			fileEntry2.getFileEntryId());
+
+		Assert.assertEquals(0.4D, ratingsEntry.getScore(), 0);
+
+		RatingsStats ratingsStats = _ratingsStatsLocalService.getStats(
+			className, fileEntry2.getFileEntryId());
+
+		Assert.assertEquals(0.4D, ratingsStats.getAverageScore(), 0);
+		Assert.assertEquals(1, ratingsStats.getTotalEntries());
 	}
 
 	@Test
@@ -417,9 +463,9 @@ public class
 		List<FileEntry> fileEntries = dlAppService.getFileEntries(
 			_childGroup.getGroupId(), folder.getFolderId());
 
-		Assert.assertEquals(fileEntries.toString(), 1, fileEntries.size());
-
 		FileEntry fileEntry2 = fileEntries.get(0);
+
+		Assert.assertEquals(fileEntries.toString(), 1, fileEntries.size());
 
 		String className = DLFileEntryConstants.getClassName();
 
@@ -467,9 +513,9 @@ public class
 		List<FileEntry> fileEntries = dlAppService.getFileEntries(
 			group.getGroupId(), folder.getFolderId());
 
-		Assert.assertEquals(fileEntries.toString(), 1, fileEntries.size());
-
 		FileEntry fileEntry2 = fileEntries.get(0);
+
+		Assert.assertEquals(fileEntries.toString(), 1, fileEntries.size());
 
 		String className = DLFileEntryConstants.getClassName();
 
@@ -512,12 +558,12 @@ public class
 			_ratingsEntryLocalService.getEntries(
 				className, fileEntry1.getFileEntryId());
 
-		Assert.assertEquals(
-			ratingsEntries1.toString(), 1, ratingsEntries1.size());
-
 		RatingsEntry ratingsEntry1 = ratingsEntries1.get(0);
 
 		Assert.assertEquals(score, ratingsEntry1.getScore(), 0.1);
+
+		Assert.assertEquals(
+			ratingsEntries1.toString(), 1, ratingsEntries1.size());
 
 		Folder folder = dlAppService.copyFolder(
 			group.getGroupId(), parentFolder.getFolderId(), group.getGroupId(),
@@ -528,20 +574,20 @@ public class
 		List<FileEntry> fileEntries = dlAppService.getFileEntries(
 			group.getGroupId(), folder.getFolderId());
 
-		Assert.assertEquals(fileEntries.toString(), 1, fileEntries.size());
-
 		FileEntry fileEntry2 = fileEntries.get(0);
 
 		List<RatingsEntry> ratingsEntries2 =
 			_ratingsEntryLocalService.getEntries(
 				className, fileEntry2.getFileEntryId());
 
-		Assert.assertEquals(
-			ratingsEntries2.toString(), 1, ratingsEntries2.size());
-
 		RatingsEntry ratingsEntry2 = ratingsEntries2.get(0);
 
 		Assert.assertEquals(score, ratingsEntry2.getScore(), 0.1);
+
+		Assert.assertEquals(
+			ratingsEntries2.toString(), 1, ratingsEntries2.size());
+
+		Assert.assertEquals(fileEntries.toString(), 1, fileEntries.size());
 	}
 
 	@Test
@@ -560,12 +606,12 @@ public class
 			_ratingsEntryLocalService.getEntries(
 				className, parentFolder.getFolderId());
 
-		Assert.assertEquals(
-			ratingsEntries1.toString(), 1, ratingsEntries1.size());
-
 		RatingsEntry ratingsEntry1 = ratingsEntries1.get(0);
 
 		Assert.assertEquals(score, ratingsEntry1.getScore(), 0.1);
+
+		Assert.assertEquals(
+			ratingsEntries1.toString(), 1, ratingsEntries1.size());
 
 		Folder folder = dlAppService.copyFolder(
 			group.getGroupId(), parentFolder.getFolderId(), group.getGroupId(),
@@ -577,12 +623,12 @@ public class
 			_ratingsEntryLocalService.getEntries(
 				className, folder.getFolderId());
 
-		Assert.assertEquals(
-			ratingsEntries2.toString(), 1, ratingsEntries2.size());
-
 		RatingsEntry ratingsEntry2 = ratingsEntries2.get(0);
 
 		Assert.assertEquals(score, ratingsEntry2.getScore(), 0.1);
+
+		Assert.assertEquals(
+			ratingsEntries2.toString(), 1, ratingsEntries2.size());
 	}
 
 	@Test
@@ -618,9 +664,9 @@ public class
 		List<FileEntry> fileEntries = dlAppService.getFileEntries(
 			targetGroup.getGroupId(), folder.getFolderId());
 
-		Assert.assertEquals(fileEntries.toString(), 1, fileEntries.size());
-
 		FileEntry fileEntry = fileEntries.get(0);
+
+		Assert.assertEquals(fileEntries.toString(), 1, fileEntries.size());
 
 		String className = DLFileEntryConstants.getClassName();
 
@@ -659,6 +705,9 @@ public class
 
 	@Inject
 	private RatingsEntryLocalService _ratingsEntryLocalService;
+
+	@Inject
+	private RatingsStatsLocalService _ratingsStatsLocalService;
 
 	private Folder _targetParentFolder;
 

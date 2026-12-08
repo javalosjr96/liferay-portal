@@ -27,6 +27,7 @@ import java.lang.reflect.Field;
 
 import java.net.URI;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.FileSystem;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
@@ -140,7 +141,7 @@ public class ZipWriter {
 			return;
 		}
 
-		addEntry(name, s.getBytes(StringPool.UTF8));
+		addEntry(name, s.getBytes(StandardCharsets.UTF_8));
 	}
 
 	public void addEntry(String name, StringBuilder sb) throws IOException {
@@ -165,21 +166,6 @@ public class ZipWriter {
 		}
 
 		return _file;
-	}
-
-	/**
-	 * @deprecated As of Athanasius (7.3.x), replaced by {@link #getFile()}
-	 */
-	@Deprecated
-	public String getPath() {
-		return _file.getPath();
-	}
-
-	/**
-	 * @deprecated As of Athanasius (7.3.x), replaced by {@link #getFile()}
-	 */
-	@Deprecated
-	public void umount() {
 	}
 
 	private void _createDirectories(FileSystem fileSystem, Path parentPath)

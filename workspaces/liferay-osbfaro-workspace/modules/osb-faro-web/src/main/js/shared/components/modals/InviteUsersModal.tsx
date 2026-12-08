@@ -4,6 +4,7 @@ import Input from 'shared/components/Input';
 import InputList from 'shared/components/InputList';
 import React, {useState} from 'react';
 import type {Observer} from '@clayui/modal/lib/types';
+import {usePageConfig} from 'shared/context/pageConfig';
 import {validateEmail} from 'shared/util/email-validators';
 
 interface IInviteUsersModalProps {
@@ -20,6 +21,8 @@ const InviteUsersModal: React.FC<IInviteUsersModalProps> = ({
 	onSubmit,
 	...otherProps
 }) => {
+	const {ldpEnabled} = usePageConfig();
+
 	const [emails, setEmails] = useState<string[]>([]);
 	const [inputValue, setInputValue] = useState('');
 
@@ -45,9 +48,13 @@ const InviteUsersModal: React.FC<IInviteUsersModalProps> = ({
 
 			<ClayModal.Body>
 				<div className="form-text mb-4">
-					{Liferay.Language.get(
-						'enter-the-email-addresses-of-the-people-you-would-like-to-invite-to-analytics-cloud.-separate-each-address-by-space-or-comma'
-					)}
+					{ldpEnabled
+						? Liferay.Language.get(
+								'enter-the-email-addresses-of-the-people-you-would-like-to-invite-to-liferay-data-platform.-separate-each-address-by-space-or-comma'
+							)
+						: Liferay.Language.get(
+								'enter-the-email-addresses-of-the-people-you-would-like-to-invite-to-analytics-cloud.-separate-each-address-by-space-or-comma'
+							)}
 				</div>
 
 				<Input.Group>

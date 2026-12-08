@@ -2,47 +2,39 @@ import ClayAlert from '@clayui/alert';
 import ClayForm from '@clayui/form';
 import DisconnectDataSourceModal from 'shared/components/modals/DisconnectDataSourceModal';
 import React from 'react';
-import {Alert} from 'shared/types';
 import {ConnectMarketoCampaignAuth} from 'settings/components/marketo/ConnectMarketoCampaignAuth';
 import {DataSourceStatuses} from 'shared/util/constants';
 import {disconnect} from 'shared/api/data-source';
-import {Routes, toRoute} from 'shared/util/router';
 import {sub} from 'shared/util/lang';
 import {updateSearchParams} from 'settings/components/base-page/utis';
-import {useHistoryAdapter} from 'shared/hooks/useHistoryAdapter';
 import {useModal} from '@clayui/modal';
 import {useWizardPage} from '../../base-page/WizardPageContext';
 import {WizardPageButtonGroup} from 'settings/components/base-page/WizardPageButtonGroup';
+import {usePageConfig} from 'shared/context/pageConfig';
 
 interface IConnectMarketoCampaignStepProps {
-	addAlert: Alert.AddAlert;
 	groupId: string;
 	onNext: () => void;
 }
 
 const ConnectMarketoCampaignStep = ({
-	addAlert,
 	groupId,
 	onNext,
 }: IConnectMarketoCampaignStepProps) => {
-	const history = useHistoryAdapter();
+	const {dataSourcesURL} = usePageConfig();
+
 	const {dataSource, refetchDataSource} = useWizardPage();
 	const modal = useModal();
 
 	if (!dataSource) {
 		return (
 			<ConnectMarketoCampaignAuth
-				addAlert={addAlert}
 				buttonProps={{block: true}}
 				onCancel={() => {
-					history.push(
-						toRoute(Routes.SETTINGS_DATA_SOURCE_LIST, {
-							groupId,
-						})
-					);
+					Liferay.Util.navigate(dataSourcesURL);
 				}}
 				onSubmit={(dataSource) => {
-					updateSearchParams(history, 'dataSourceId', dataSource.id);
+					updateSearchParams('dataSourceId', dataSource.id);
 
 					onNext();
 				}}
@@ -69,7 +61,6 @@ const ConnectMarketoCampaignStep = ({
 				</ClayAlert>
 
 				<ConnectMarketoCampaignAuth
-					addAlert={addAlert}
 					buttonProps={{block: true}}
 					dataSource={dataSource}
 					disabled
@@ -88,7 +79,6 @@ const ConnectMarketoCampaignStep = ({
 
 				{modal.open && (
 					<DisconnectDataSourceModal
-						addAlert={addAlert}
 						errorMessage={Liferay.Language.get(
 							'there-was-an-error-processing-your-request.-try-again.-if-the-problem-persists,-please-contact-support'
 						)}
@@ -116,15 +106,10 @@ const ConnectMarketoCampaignStep = ({
 
 	return (
 		<ConnectMarketoCampaignAuth
-			addAlert={addAlert}
 			buttonProps={{block: true}}
 			dataSource={dataSource}
 			onCancel={() => {
-				history.push(
-					toRoute(Routes.SETTINGS_DATA_SOURCE_LIST, {
-						groupId,
-					})
-				);
+				Liferay.Util.navigate(dataSourcesURL);
 			}}
 			onSubmit={onNext}
 		/>

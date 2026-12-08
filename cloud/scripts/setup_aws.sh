@@ -16,13 +16,17 @@ function main {
 		exit 1
 	fi
 
-	check_utils aws helm jq terraform
+	check_utils aws helm jq kubectl terraform
 
 	validate_config_json "${1}"
 
 	local configuration_json_file
 
 	configuration_json_file=$(resolve_config_json "${1}")
+
+	TF_VAR_database_engine=$(get_database_engine "${configuration_json_file}")
+
+	export TF_VAR_database_engine
 
 	prepare_terraform_stacks "aws" "eks" "${configuration_json_file}"
 

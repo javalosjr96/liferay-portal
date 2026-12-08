@@ -9,9 +9,17 @@ import com.liferay.petra.reflect.ReflectionUtil;
 import com.liferay.petra.string.CharPool;
 import com.liferay.petra.string.StringBundler;
 import com.liferay.petra.string.StringPool;
+import com.liferay.portal.kernel.encryptor.CompanyKeyResolver;
+import com.liferay.portal.kernel.encryptor.EncryptorUtil;
+import com.liferay.portal.kernel.log.Log;
+import com.liferay.portal.kernel.log.LogFactoryUtil;
+import com.liferay.portal.kernel.module.service.Snapshot;
 import com.liferay.portal.kernel.security.SecureRandomUtil;
+import com.liferay.portal.kernel.security.fips.FIPSModeValidationException.ValidationError;
+import com.liferay.portal.kernel.security.fips.FIPSModeValidationException.ValidationErrorType;
 import com.liferay.portal.kernel.security.pwd.PasswordEncryptor;
 import com.liferay.portal.kernel.security.xml.SecureXMLFactoryProviderUtil;
+import com.liferay.portal.kernel.service.CompanyLocalServiceUtil;
 import com.liferay.portal.kernel.util.ArrayUtil;
 import com.liferay.portal.kernel.util.GetterUtil;
 import com.liferay.portal.kernel.util.PropertiesUtil;
@@ -20,6 +28,7 @@ import com.liferay.portal.kernel.util.PropsUtil;
 import com.liferay.portal.kernel.util.PropsValues;
 import com.liferay.portal.kernel.util.SetUtil;
 import com.liferay.portal.kernel.util.StringUtil;
+import com.liferay.portal.kernel.util.TreeMapBuilder;
 import com.liferay.portal.kernel.util.Validator;
 
 import java.io.File;
@@ -35,6 +44,7 @@ import java.net.URL;
 
 import java.nio.charset.StandardCharsets;
 
+import java.security.Key;
 import java.security.Provider;
 import java.security.Security;
 
@@ -100,17 +110,7 @@ public class FIPSModeValidator {
 			return false;
 		}
 
-		if (Validator.isNull(algorithm)) {
-			return true;
-		}
-
-		for (String allowedAlgorithm : _allowedAlgorithms) {
-			if (StringUtil.startsWith(algorithm, allowedAlgorithm)) {
-				return false;
-			}
-		}
-
-		return true;
+		return _isNotAllowedAlgorithm(algorithm);
 	}
 
 	public static boolean isNotAllowedPassword(String password) {
@@ -118,35 +118,31 @@ public class FIPSModeValidator {
 			return false;
 		}
 
-		byte[] bytes = password.getBytes(StandardCharsets.UTF_8);
-
-		if (bytes.length >= PASSWORDS_MIN_LENGTH) {
-			return false;
-		}
-
-		return true;
+		return _isNotAllowedPassword(password);
 	}
 
 	public static void validate() {
-		Provider[] providers = Security.getProviders();
+		List<ValidationError> validationErrors = new ArrayList<>();
 
-		_validateFIPSProvider(providers);
-		_validateProviders(providers);
+		_validateAllowedPropertyValues(System::getProperty, validationErrors);
+		_validateClusterLinkConfiguration(validationErrors);
+		_validatePortalProperties(validationErrors);
+		_validateRequiredPropertyValues(
+			Security::getProperty, _requiredSecurityProperties,
+			validationErrors);
+		_validateRequiredPropertyValues(
+			System::getProperty, _requiredSystemProperties, validationErrors);
+		_validateSecurityProviders(validationErrors);
 
-		_validateAllowedPropertyValues(System::getProperty);
-		_validatePortalProperties();
-		_validateRequiredPropertyValues(
-			Security::getProperty, _requiredSecurityProperties);
-		_validateRequiredPropertyValues(
-			System::getProperty, _requiredSystemProperties);
-		_validateSecureRandomProvider();
+		_throwFIPSModeValidationException(validationErrors);
 	}
 
 	public static void validateAlgorithm(String algorithm) {
-		if (isNotAllowedAlgorithm(algorithm)) {
-			throw new SecurityException(
-				"Algorithm \"" + algorithm + "\" is not allowed in FIPS mode");
+		if (!PropsValues.FIPS_ENABLED) {
+			return;
 		}
+
+		_validateAlgorithm(algorithm);
 	}
 
 	public static void validateJWSAlgorithm(String algorithm) {
@@ -161,19 +157,44 @@ public class FIPSModeValidator {
 		}
 	}
 
+	public static void validateJWSAlgorithm(String algorithm, byte[] key) {
+		if (!PropsValues.FIPS_ENABLED) {
+			return;
+		}
+
+		if ((algorithm == null) ||
+			!_allowedJWSHMACAlgorithmKeyLengths.containsKey(algorithm)) {
+
+			throw new SecurityException(
+				"JWS algorithm \"" + algorithm +
+					"\" with a symmetric key is not allowed in FIPS mode");
+		}
+
+		int keyLength = _allowedJWSHMACAlgorithmKeyLengths.get(algorithm);
+
+		if ((key == null) || (key.length < keyLength)) {
+			throw new SecurityException(
+				StringBundler.concat(
+					"JWS algorithm \"", algorithm,
+					"\" with a key shorter than ", keyLength,
+					" bytes is not allowed in FIPS mode"));
+		}
+	}
+
 	public static void validateKey(String algorithm, int keySize) {
 		if (!PropsValues.FIPS_ENABLED) {
 			return;
 		}
 
-		validateAlgorithm(algorithm);
+		_validateKey(algorithm, keySize);
+	}
 
-		if ((keySize == 0) || _allowedSymmetricKeySizes.contains(keySize)) {
-			return;
-		}
+	public static void validateKeyEncryptionKeys() {
+		List<ValidationError> validationErrors = new ArrayList<>();
 
-		throw new SecurityException(
-			"Key size " + keySize + " is not allowed in FIPS mode");
+		_validateKeyEncryptionKeys(validationErrors);
+
+		_throwFIPSModeValidationException(validationErrors);
 	}
 
 	public static void validatePassword(String password) {
@@ -184,13 +205,22 @@ public class FIPSModeValidator {
 		}
 	}
 
+	public static void validatePortalConfiguration() {
+		List<ValidationError> validationErrors = new ArrayList<>();
+
+		_validateClusterLinkConfiguration(validationErrors);
+		_validateKeyEncryptionKeys(validationErrors);
+		_validatePortalProperties(validationErrors);
+
+		_throwFIPSModeValidationException(validationErrors);
+	}
+
 	public static void validateSessionTimeout(int sessionTimeout) {
-		if (!PropsValues.FIPS_ENABLED || (sessionTimeout <= 720)) {
+		if (!PropsValues.FIPS_ENABLED) {
 			return;
 		}
 
-		throw new SecurityException(
-			"Session timeout must not be greater than 12 hours in FIPS mode");
+		_validateSessionTimeout(sessionTimeout);
 	}
 
 	public static void validateURL(String url) {
@@ -227,6 +257,30 @@ public class FIPSModeValidator {
 		}
 
 		return plaintextSecretProperties;
+	}
+
+	private static boolean _isNotAllowedAlgorithm(String algorithm) {
+		if (Validator.isNull(algorithm)) {
+			return true;
+		}
+
+		for (String allowedAlgorithm : _allowedAlgorithms) {
+			if (StringUtil.startsWith(algorithm, allowedAlgorithm)) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	private static boolean _isNotAllowedPassword(String password) {
+		byte[] bytes = password.getBytes(StandardCharsets.UTF_8);
+
+		if (bytes.length >= PASSWORDS_MIN_LENGTH) {
+			return false;
+		}
+
+		return true;
 	}
 
 	private static Document _readChannelPropertiesDocument(
@@ -270,16 +324,60 @@ public class FIPSModeValidator {
 		}
 	}
 
+	private static void _throwFIPSModeValidationException(
+		List<ValidationError> validationErrors) {
+
+		if (validationErrors.isEmpty()) {
+			return;
+		}
+
+		FIPSModeValidationException fipsModeValidationException =
+			new FIPSModeValidationException();
+
+		fipsModeValidationException.setValidationErrors(validationErrors);
+
+		for (ValidationError validationError : validationErrors) {
+			fipsModeValidationException.addSuppressed(
+				validationError.getSecurityException());
+		}
+
+		throw fipsModeValidationException;
+	}
+
+	private static void _validate(
+		Runnable runnable, List<ValidationError> validationErrors,
+		ValidationErrorType validationErrorType) {
+
+		try {
+			runnable.run();
+		}
+		catch (SecurityException securityException) {
+			validationErrors.add(
+				new ValidationError(securityException, validationErrorType));
+		}
+	}
+
+	private static void _validateAlgorithm(String algorithm) {
+		if (_isNotAllowedAlgorithm(algorithm)) {
+			throw new SecurityException(
+				"Algorithm \"" + algorithm + "\" is not allowed in FIPS mode");
+		}
+	}
+
 	private static void _validateAllowedPropertyValues(
-		Function<String, String> function) {
+		Function<String, String> function,
+		List<ValidationError> validationErrors) {
 
 		for (Map.Entry<String, String[]> entry :
 				_allowedSystemProperties.entrySet()) {
 
-			_validateAllowedPropertyValues(
-				entry.getValue(), entry.getKey(),
-				StringUtil.removeChar(
-					function.apply(entry.getKey()), CharPool.SPACE));
+			_validate(
+				() -> _validateAllowedPropertyValues(
+					entry.getValue(), entry.getKey(),
+					StringUtil.removeChar(
+						function.apply(entry.getKey()), CharPool.SPACE)),
+				validationErrors,
+				ValidationErrorType.TLS_AND_CERTIFICATE_REVOCATION);
 		}
 	}
 
@@ -364,7 +462,7 @@ public class FIPSModeValidator {
 		String[] symAlgorithmParts = StringUtil.split(
 			symAlgorithm, CharPool.SLASH);
 
-		validateKey(
+		_validateKey(
 			symAlgorithmParts[0],
 			GetterUtil.getInteger(
 				symEncryptElement.getAttribute("sym_keylength")));
@@ -389,25 +487,49 @@ public class FIPSModeValidator {
 		}
 	}
 
-	private static void _validateClusterLinkConfiguration() {
+	private static void _validateClusterLinkConfiguration(
+		List<ValidationError> validationErrors) {
+
 		if (!PropsValues.CLUSTER_LINK_ENABLED) {
 			return;
 		}
 
-		_validateAllowedPropertyValues(
-			new String[] {"PKCS12"}, PropsKeys.CLUSTER_LINK_AUTH_KEYSTORE_TYPE,
-			PropsUtil.get(PropsKeys.CLUSTER_LINK_AUTH_KEYSTORE_TYPE));
-		_validateClusterLinkChannelConfiguration(
-			GetterUtil.getString(
-				PropsUtil.get(
-					PropsKeys.CLUSTER_LINK_CHANNEL_PROPERTIES_CONTROL)));
+		_validate(
+			() -> _validateAllowedPropertyValues(
+				new String[] {"BCFKS"},
+				PropsKeys.CLUSTER_LINK_AUTH_KEYSTORE_TYPE,
+				StringUtil.toUpperCase(
+					PropsUtil.get(PropsKeys.CLUSTER_LINK_AUTH_KEYSTORE_TYPE))),
+			validationErrors, ValidationErrorType.CLUSTER_LINK);
+		_validate(
+			() -> _validateClusterLinkChannelConfiguration(
+				GetterUtil.getString(
+					PropsUtil.get(
+						PropsKeys.CLUSTER_LINK_CHANNEL_PROPERTIES_CONTROL))),
+			validationErrors, ValidationErrorType.CLUSTER_LINK);
 
 		Properties properties = PropsUtil.getProperties(
 			PropsKeys.CLUSTER_LINK_CHANNEL_PROPERTIES_TRANSPORT, true);
 
 		for (Object channelPropertiesLocation : properties.values()) {
-			_validateClusterLinkChannelConfiguration(
-				GetterUtil.getString(channelPropertiesLocation));
+			_validate(
+				() -> _validateClusterLinkChannelConfiguration(
+					GetterUtil.getString(channelPropertiesLocation)),
+				validationErrors, ValidationErrorType.CLUSTER_LINK);
+		}
+	}
+
+	private static void _validateDefaultAdminPassword(
+		String defaultAdminPassword) {
+
+		if (Validator.isNotNull(defaultAdminPassword) &&
+			_isNotAllowedPassword(defaultAdminPassword)) {
+
+			throw new SecurityException(
+				StringBundler.concat(
+					"FIPS mode requires the property \"",
+					PropsKeys.DEFAULT_ADMIN_PASSWORD, "\" to be at least ",
+					PASSWORDS_MIN_LENGTH, " bytes"));
 		}
 	}
 
@@ -424,70 +546,43 @@ public class FIPSModeValidator {
 			!_allowedProviderNames.containsKey(name)) {
 
 			throw new SecurityException(
-				"The first security provider must be an allowed FIPS provider");
+				"The first security provider \"" + name +
+					"\" is not allowed in FIPS mode");
 		}
 
 		try {
-			if (Objects.equals(name, "AmazonCorrettoCryptoProvider")) {
-				Class<?> providerClass = provider.getClass();
+			Class<?> providerClass = provider.getClass();
 
-				Method assertHealthyMethod = ReflectionUtil.getDeclaredMethod(
-					providerClass, "assertHealthy");
+			ClassLoader classLoader = providerClass.getClassLoader();
 
-				assertHealthyMethod.invoke(provider);
+			Method isInApprovedOnlyModeMethod =
+				ReflectionUtil.getDeclaredMethod(
+					Class.forName(
+						"org.bouncycastle.crypto.CryptoServicesRegistrar", true,
+						classLoader),
+					"isInApprovedOnlyMode");
 
-				Method isExperimentalFIPSMethod =
-					ReflectionUtil.getDeclaredMethod(
-						providerClass, "isExperimentalFips");
-				Method isFIPSMethod = ReflectionUtil.getDeclaredMethod(
-					providerClass, "isFips");
-
-				if (!GetterUtil.getBoolean(
-						isExperimentalFIPSMethod.invoke(provider)) &&
-					GetterUtil.getBoolean(isFIPSMethod.invoke(provider))) {
-
-					return;
-				}
+			if (!GetterUtil.getBoolean(
+					isInApprovedOnlyModeMethod.invoke(null))) {
 
 				throw new SecurityException(
-					"AmazonCorrettoCryptoProvider must be a nonexperimental " +
-						"FIPS build");
+					"\"BCFIPS\" is not in approved only mode");
 			}
-			else if (Objects.equals(name, "BCFIPS")) {
-				Class<?> providerClass = provider.getClass();
 
-				ClassLoader classLoader = providerClass.getClassLoader();
+			Class<?> fipsStatusClass = Class.forName(
+				"org.bouncycastle.crypto.fips.FipsStatus", true, classLoader);
 
-				Method isInApprovedOnlyModeMethod =
+			Method isReadyMethod = ReflectionUtil.getDeclaredMethod(
+				fipsStatusClass, "isReady");
+
+			if (!GetterUtil.getBoolean(isReadyMethod.invoke(null))) {
+				Method getStatusMessageMethod =
 					ReflectionUtil.getDeclaredMethod(
-						Class.forName(
-							"org.bouncycastle.crypto.CryptoServicesRegistrar",
-							true, classLoader),
-						"isInApprovedOnlyMode");
+						fipsStatusClass, "getStatusMessage");
 
-				if (!GetterUtil.getBoolean(
-						isInApprovedOnlyModeMethod.invoke(null))) {
-
-					throw new SecurityException(
-						"BCFIPS is not in approved only mode");
-				}
-
-				Class<?> fipsStatusClass = Class.forName(
-					"org.bouncycastle.crypto.fips.FipsStatus", true,
-					classLoader);
-
-				Method isReadyMethod = ReflectionUtil.getDeclaredMethod(
-					fipsStatusClass, "isReady");
-
-				if (!GetterUtil.getBoolean(isReadyMethod.invoke(null))) {
-					Method getStatusMessageMethod =
-						ReflectionUtil.getDeclaredMethod(
-							fipsStatusClass, "getStatusMessage");
-
-					throw new SecurityException(
-						"BCFIPS integrity self test failed: " +
-							getStatusMessageMethod.invoke(null));
-				}
+				throw new SecurityException(
+					"\"BCFIPS\" integrity self test failed: " +
+						getStatusMessageMethod.invoke(null));
 			}
 		}
 		catch (SecurityException securityException) {
@@ -508,6 +603,82 @@ public class FIPSModeValidator {
 
 			throw new SecurityException(
 				"FIPS provider integrity failed: " + message, causeThrowable);
+		}
+	}
+
+	private static void _validateKey(String algorithm, int keySize) {
+		_validateAlgorithm(algorithm);
+
+		if ((keySize == 0) || _allowedSymmetricKeySizes.contains(keySize)) {
+			return;
+		}
+
+		throw new SecurityException(
+			"Key size " + keySize + " is not allowed in FIPS mode");
+	}
+
+	private static void _validateKeyEncryptionKey(
+		long companyId, CompanyKeyResolver companyKeyResolver) {
+
+		try {
+			if (!companyKeyResolver.isEnabled(companyId)) {
+				return;
+			}
+
+			Key key = EncryptorUtil.generateKey();
+
+			Key unwrappedKey = companyKeyResolver.unwrapKey(
+				companyId, companyKeyResolver.wrapKey(companyId, key));
+
+			if (!Arrays.equals(key.getEncoded(), unwrappedKey.getEncoded())) {
+				throw new SecurityException(
+					"The key encryption key for company " + companyId +
+						" did not return the key it wrapped");
+			}
+		}
+		catch (SecurityException securityException) {
+			throw securityException;
+		}
+		catch (Exception exception) {
+			throw new SecurityException(
+				StringBundler.concat(
+					"Unable to reach the key encryption key for company ",
+					companyId, ": ", exception.getMessage()),
+				exception);
+		}
+	}
+
+	private static void _validateKeyEncryptionKeys(
+		List<ValidationError> validationErrors) {
+
+		CompanyKeyResolver companyKeyResolver =
+			_companyKeyResolverSnapshot.get();
+
+		if (companyKeyResolver == null) {
+			if (_log.isWarnEnabled()) {
+				_log.warn(
+					"Unable to check the key encryption keys because no " +
+						"company key resolver is available");
+			}
+
+			return;
+		}
+
+		CompanyLocalServiceUtil.forEachCompanyId(
+			companyId -> _validate(
+				() -> _validateKeyEncryptionKey(companyId, companyKeyResolver),
+				validationErrors, ValidationErrorType.KEY_ENCRYPTION_KEY));
+	}
+
+	private static void _validatePasswordsDefaultPolicyMinLength(
+		int passwordsDefaultPolicyMinLength) {
+
+		if (passwordsDefaultPolicyMinLength < PASSWORDS_MIN_LENGTH) {
+			throw new SecurityException(
+				StringBundler.concat(
+					"FIPS mode requires the property \"",
+					PropsKeys.PASSWORDS_DEFAULT_POLICY_MIN_LENGTH,
+					"\" to be at least ", PASSWORDS_MIN_LENGTH));
 		}
 	}
 
@@ -553,94 +724,64 @@ public class FIPSModeValidator {
 		}
 	}
 
-	private static void _validatePasswordsMinLength() {
-		if (PropsValues.PASSWORDS_DEFAULT_POLICY_MIN_LENGTH <
-				PASSWORDS_MIN_LENGTH) {
+	private static void _validatePortalProperties(
+		List<ValidationError> validationErrors) {
 
-			throw new SecurityException(
-				StringBundler.concat(
-					"FIPS mode requires the property \"",
-					PropsKeys.PASSWORDS_DEFAULT_POLICY_MIN_LENGTH,
-					"\" to be at least ", PASSWORDS_MIN_LENGTH));
-		}
-
-		if (Validator.isNull(PropsValues.DEFAULT_ADMIN_PASSWORD)) {
-			return;
-		}
-
-		if (isNotAllowedPassword(PropsValues.DEFAULT_ADMIN_PASSWORD)) {
-			throw new SecurityException(
-				StringBundler.concat(
-					"FIPS mode requires the property \"",
-					PropsKeys.DEFAULT_ADMIN_PASSWORD, "\" to be at least ",
-					PASSWORDS_MIN_LENGTH, " bytes"));
-		}
-	}
-
-	private static void _validatePlaintextSecrets() {
-		List<String> messages = new ArrayList<>();
-
-		for (String source : PropsUtil.getLoadedSources()) {
-			String fileName = source.substring(source.lastIndexOf('/') + 1);
-
-			if (fileName.equals("portal.properties")) {
-				continue;
-			}
-
-			Properties properties = null;
-
-			try {
-				properties = PropertiesUtil.load(new URL(source));
-			}
-			catch (IOException ioException) {
-				continue;
-			}
-
-			for (String key : _getPlaintextSecretProperties(properties)) {
-				messages.add(
-					StringBundler.concat(
-						"property \"", key, "\" in \"", fileName, "\""));
-			}
-		}
-
-		if (!messages.isEmpty()) {
-			throw new SecurityException(
-				"A plaintext value for " + StringUtil.merge(messages, ", ") +
-					" is not allowed in FIPS mode");
-		}
-	}
-
-	private static void _validatePortalProperties() {
 		if (GetterUtil.getBoolean(PropsUtil.get(PropsKeys.AUTH_MAC_ALLOW))) {
-			validateAlgorithm(PropsUtil.get(PropsKeys.AUTH_MAC_ALGORITHM));
+			_validate(
+				() -> _validateAlgorithm(
+					PropsUtil.get(PropsKeys.AUTH_MAC_ALGORITHM)),
+				validationErrors, ValidationErrorType.ENCRYPTION_ALGORITHMS);
 		}
 
-		validateAlgorithm(
-			PropsUtil.get(PropsKeys.COMPANY_ENCRYPTION_ALGORITHM));
-		validateAlgorithm(PropsValues.TUNNELING_SERVLET_ENCRYPTION_ALGORITHM);
+		_validate(
+			() -> _validateAlgorithm(
+				PropsUtil.get(PropsKeys.COMPANY_ENCRYPTION_ALGORITHM)),
+			validationErrors, ValidationErrorType.ENCRYPTION_ALGORITHMS);
+		_validate(
+			() -> _validateAlgorithm(
+				PropsValues.TUNNELING_SERVLET_ENCRYPTION_ALGORITHM),
+			validationErrors, ValidationErrorType.ENCRYPTION_ALGORITHMS);
+		_validate(
+			() -> _validateDefaultAdminPassword(
+				PropsValues.DEFAULT_ADMIN_PASSWORD),
+			validationErrors, ValidationErrorType.PASSWORDS);
+		_validate(
+			() -> _validatePasswordsDefaultPolicyMinLength(
+				PropsValues.PASSWORDS_DEFAULT_POLICY_MIN_LENGTH),
+			validationErrors, ValidationErrorType.PASSWORDS);
+		_validate(
+			() -> _validatePasswordsEncryptionAlgorithm(
+				PropsUtil.get(PropsKeys.PASSWORDS_ENCRYPTION_ALGORITHM)),
+			validationErrors, ValidationErrorType.PASSWORDS);
+		_validate(
+			() -> _validateSessionTimeout(PropsValues.SESSION_TIMEOUT),
+			validationErrors, ValidationErrorType.SESSION_TIMEOUT);
+		_validate(
+			() -> _validateTunnelUtilVerifySSLHostname(
+				PropsUtil.get(PropsKeys.TUNNEL_UTIL_VERIFY_SSL_HOSTNAME)),
+			validationErrors,
+			ValidationErrorType.TLS_AND_CERTIFICATE_REVOCATION);
 
-		if (!GetterUtil.getBoolean(
-				PropsUtil.get(PropsKeys.TUNNEL_UTIL_VERIFY_SSL_HOSTNAME))) {
-
-			throw new SecurityException(
-				"FIPS mode requires the property \"" +
-					PropsKeys.TUNNEL_UTIL_VERIFY_SSL_HOSTNAME +
-						"\" to be enabled");
-		}
-
-		_validateClusterLinkConfiguration();
-		_validatePasswordsEncryptionAlgorithm(
-			PropsUtil.get(PropsKeys.PASSWORDS_ENCRYPTION_ALGORITHM));
-		_validatePasswordsMinLength();
-		_validatePlaintextSecrets();
-		validateSessionTimeout(PropsValues.SESSION_TIMEOUT);
+		_warnPlaintextSecrets(PropsUtil.getLoadedSources());
 	}
 
 	private static void _validateProviders(Provider[] providers) {
+		if (ArrayUtil.isEmpty(providers)) {
+			return;
+		}
+
 		Provider provider = providers[0];
 
-		List<String> allowedProviderNames = _allowedProviderNames.get(
-			provider.getName());
+		String name = provider.getName();
+
+		if (Validator.isNull(name) ||
+			!_allowedProviderNames.containsKey(name)) {
+
+			return;
+		}
+
+		List<String> allowedProviderNames = _allowedProviderNames.get(name);
 
 		Provider[] notAllowedProviders = ArrayUtil.filter(
 			providers,
@@ -659,23 +800,32 @@ public class FIPSModeValidator {
 	}
 
 	private static void _validateRequiredPropertyValues(
-		Function<String, String> function,
-		Map<String, String[]> propertiesMap) {
+		Function<String, String> function, Map<String, String[]> propertiesMap,
+		List<ValidationError> validationErrors) {
 
 		for (Map.Entry<String, String[]> entry : propertiesMap.entrySet()) {
-			String value = StringUtil.removeChar(
-				function.apply(entry.getKey()), CharPool.SPACE);
+			_validate(
+				() -> _validateRequiredPropertyValues(
+					entry.getKey(), entry.getValue(),
+					StringUtil.removeChar(
+						function.apply(entry.getKey()), CharPool.SPACE)),
+				validationErrors,
+				ValidationErrorType.TLS_AND_CERTIFICATE_REVOCATION);
+		}
+	}
 
-			for (String requiredValue : entry.getValue()) {
-				if (StringUtil.containsIgnoreCase(value, requiredValue)) {
-					continue;
-				}
+	private static void _validateRequiredPropertyValues(
+		String key, String[] requiredValues, String value) {
 
-				throw new SecurityException(
-					StringBundler.concat(
-						"FIPS mode requires the property \"", entry.getKey(),
-						"\" to include \"", requiredValue, "\""));
+		for (String requiredValue : requiredValues) {
+			if (StringUtil.containsIgnoreCase(value, requiredValue)) {
+				continue;
 			}
+
+			throw new SecurityException(
+				StringBundler.concat(
+					"FIPS mode requires the property \"", key,
+					"\" to include \"", requiredValue, "\""));
 		}
 	}
 
@@ -712,10 +862,83 @@ public class FIPSModeValidator {
 		}
 	}
 
+	private static void _validateSecurityProviders(
+		List<ValidationError> validationErrors) {
+
+		Provider[] providers = Security.getProviders();
+
+		_validate(
+			() -> _validateFIPSProvider(providers), validationErrors,
+			ValidationErrorType.SECURITY_PROVIDERS);
+		_validate(
+			() -> _validateProviders(providers), validationErrors,
+			ValidationErrorType.SECURITY_PROVIDERS);
+
+		_validate(
+			FIPSModeValidator::_validateSecureRandomProvider, validationErrors,
+			ValidationErrorType.SECURITY_PROVIDERS);
+	}
+
+	private static void _validateSessionTimeout(int sessionTimeout) {
+		if (sessionTimeout <= 720) {
+			return;
+		}
+
+		throw new SecurityException(
+			"Session timeout must not be greater than 12 hours in FIPS mode");
+	}
+
+	private static void _validateTunnelUtilVerifySSLHostname(
+		String tunnelUtilVerifySSLHostname) {
+
+		if (!GetterUtil.getBoolean(tunnelUtilVerifySSLHostname)) {
+			throw new SecurityException(
+				"FIPS mode requires the property \"" +
+					PropsKeys.TUNNEL_UTIL_VERIFY_SSL_HOSTNAME +
+						"\" to be enabled");
+		}
+	}
+
+	private static void _warnPlaintextSecrets(List<String> sources) {
+		List<String> messages = new ArrayList<>();
+
+		for (String source : sources) {
+			String fileName = source.substring(source.lastIndexOf('/') + 1);
+
+			if (fileName.equals("portal.properties")) {
+				continue;
+			}
+
+			Properties properties = null;
+
+			try {
+				properties = PropertiesUtil.load(new URL(source));
+			}
+			catch (IOException ioException) {
+				continue;
+			}
+
+			for (String key : _getPlaintextSecretProperties(properties)) {
+				messages.add(
+					StringBundler.concat(
+						"property \"", key, "\" in \"", fileName, "\""));
+			}
+		}
+
+		if (!messages.isEmpty() && _log.isWarnEnabled()) {
+			_log.warn(
+				"A value for " + StringUtil.merge(messages, ", ") +
+					" is stored in plaintext");
+		}
+	}
+
 	private static final int _PASSWORDS_ENCRYPTION_ALGORITHM_KEY_SIZE_MIN = 112;
 
 	private static final int _PASSWORDS_ENCRYPTION_ALGORITHM_ROUNDS_MIN =
 		1300000;
+
+	private static final Log _log = LogFactoryUtil.getLog(
+		FIPSModeValidator.class);
 
 	private static final Set<String> _allowedAlgorithms = Set.of(
 		"AES", "HmacSHA256", "HmacSHA384", "HmacSHA512", "PBKDF2WithHmacSHA256",
@@ -724,12 +947,11 @@ public class FIPSModeValidator {
 	private static final Set<String> _allowedJWSAlgorithms = Set.of(
 		"ES256", "ES384", "ES512", "EdDSA", "PS256", "PS384", "PS512", "RS256",
 		"RS384", "RS512");
+	private static final Map<String, Integer>
+		_allowedJWSHMACAlgorithmKeyLengths = Map.of(
+			"HS256", 32, "HS384", 48, "HS512", 64);
 	private static final Map<String, List<String>> _allowedProviderNames =
 		Map.of(
-			"AmazonCorrettoCryptoProvider",
-			List.of(
-				"JdkLDAP", "JdkSASL", "SUN", "SunEC", "SunJCE", "SunJGSS",
-				"SunJSSE", "SunRsaSign", "SunSASL", "XMLDSig"),
 			"BCFIPS",
 			List.of(
 				"BCJSSE", "JdkLDAP", "JdkSASL", "SUN", "SunJCE", "SunJGSS",
@@ -746,17 +968,25 @@ public class FIPSModeValidator {
 		"TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384");
 	private static final Set<String> _allowedTLSProtocols = Set.of(
 		"TLSv1.2", "TLSv1.3");
+	private static final Snapshot<CompanyKeyResolver>
+		_companyKeyResolverSnapshot = new Snapshot<>(
+			FIPSModeValidator.class, CompanyKeyResolver.class, null, true);
 	private static final Pattern _pbkdf2Pattern = Pattern.compile(
 		"^[^/]*(?:/([0-9]+))?/([0-9]+)$");
 	private static final Map<String, String[]> _requiredSecurityProperties =
-		Map.of(
+		TreeMapBuilder.put(
 			"jdk.tls.disabledAlgorithms",
-			new String[] {"SSLv3", "TLS_RSA_*", "TLSv1", "TLSv1.1"},
-			"ocsp.enable", new String[] {"true"},
-			"ssl.TrustManagerFactory.algorithm", new String[] {"PKIX"});
+			new String[] {"SSLv3", "TLS_RSA_*", "TLSv1", "TLSv1.1"}
+		).put(
+			"ocsp.enable", new String[] {"true"}
+		).put(
+			"ssl.TrustManagerFactory.algorithm", new String[] {"PKIX"}
+		).build();
 	private static final Map<String, String[]> _requiredSystemProperties =
-		Map.of(
-			"com.sun.net.ssl.checkRevocation", new String[] {"true"},
-			"com.sun.security.enableCRLDP", new String[] {"true"});
+		TreeMapBuilder.put(
+			"com.sun.net.ssl.checkRevocation", new String[] {"true"}
+		).put(
+			"com.sun.security.enableCRLDP", new String[] {"true"}
+		).build();
 
 }

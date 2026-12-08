@@ -15,7 +15,7 @@ import {
 } from '@liferay/frontend-data-set-web';
 import {useBrowserTabVisibility} from '@liferay/frontend-js-react-web';
 import classNames from 'classnames';
-import {fetch, mimeTypeUtils} from 'frontend-js-web';
+import {fetch, formatStorage, mimeTypeUtils} from 'frontend-js-web';
 import React, {
 	createContext,
 	useCallback,
@@ -32,7 +32,7 @@ import {
 	getLastBreadcrumbFolders,
 	setLastBreadcrumbFolders,
 } from './lastBreadcrumbFoldersMemory';
-import {TDetachedItemSelectorModal} from './types';
+import {AnyFileItem, TDetachedItemSelectorModal} from './types';
 
 import '../css/DetachedCMSFilesItemSelectorModal.scss';
 
@@ -42,10 +42,20 @@ const OBJECT_ENTRY_FOLDER_CLASS_NAME =
 const OBJECT_ENTRY_FOLDERS_API_URL =
 	'/o/headless-object/v1.0/object-entry-folders';
 
+const DL_FOLDER_CLASS_NAME =
+	'com.liferay.document.library.kernel.model.DLFolder';
+
 const STATUS_IN_TRASH = 8;
 
 function isFolder(item?: {entryClassName: string}): boolean {
-	return item?.entryClassName === OBJECT_ENTRY_FOLDER_CLASS_NAME;
+	return (
+		item?.entryClassName === OBJECT_ENTRY_FOLDER_CLASS_NAME ||
+		item?.entryClassName === DL_FOLDER_CLASS_NAME
+	);
+}
+
+function getFolderLabel(item: Partial<AnyFileItem>): string {
+	return item?.title ?? item?.embedded?.title ?? item?.embedded?.name ?? '';
 }
 
 async function checkNewCMSFiles(
@@ -148,16 +158,18 @@ const NewItemsNotificationComponent = ({
 };
 
 type DetachedCMSFilesItemSelectorModalProps<T extends Record<string, any>> =
-	TDetachedItemSelectorModal<T> & {
+	Omit<TDetachedItemSelectorModal<T>, 'apiURL'> & {
+		activeKey?: string;
 		buildApiURL: (folderId: number | null) => string;
 		folderMemoryKey?: string;
+		rootLabel?: string;
 	};
 
-function getRootBreadcrumbFolders(): FolderCrumb[] {
+function getRootBreadcrumbFolders(rootLabel?: string): FolderCrumb[] {
 	return [
 		{
 			id: null,
-			label: Liferay.Language.get('files'),
+			label: rootLabel ?? Liferay.Language.get('files'),
 		},
 	];
 }
@@ -169,6 +181,19 @@ async function isFolderAvailable(folder: FolderCrumb): Promise<boolean> {
 
 	if (folder.id === null) {
 		return true;
+	}
+
+	if (folder.type === 'dl') {
+		try {
+			const response = await fetch(
+				`/o/headless-delivery/v1.0/document-folders/${folder.id}`
+			);
+
+			return response.status !== 404;
+		}
+		catch (error) {
+			return true;
+		}
 	}
 
 	try {
@@ -201,7 +226,14 @@ async function isFolderAvailable(folder: FolderCrumb): Promise<boolean> {
 const DetachedCMSFilesItemSelectorModal = <T extends Record<string, any>>(
 	props: DetachedCMSFilesItemSelectorModalProps<T>
 ) => {
-	const {buildApiURL, folderMemoryKey, onItemsChange, ...restProps} = props;
+	const {
+		activeKey,
+		buildApiURL,
+		folderMemoryKey,
+		onItemsChange,
+		rootLabel,
+		...restProps
+	} = props;
 
 	const {observer, onOpenChange, open} = useModal();
 	const [newItemsCount, setNewItemsCount] = useState(0);
@@ -212,12 +244,17 @@ const DetachedCMSFilesItemSelectorModal = <T extends Record<string, any>>(
 				? getLastBreadcrumbFolders(folderMemoryKey)
 				: null;
 
-			return restoredFolders ?? getRootBreadcrumbFolders();
+			return restoredFolders ?? getRootBreadcrumbFolders(rootLabel);
 		}
 	);
-
 	const isBrowserTabVisible = useBrowserTabVisibility();
 	const lastRequestTimeRef = useRef(new Date().toISOString());
+	const activeKeyRef = useRef(activeKey);
+	const rootLabelRef = useRef(rootLabel);
+
+	useEffect(() => {
+		rootLabelRef.current = rootLabel;
+	}, [rootLabel]);
 
 	useEffect(() => {
 		onOpenChange(true);
@@ -239,11 +276,31 @@ const DetachedCMSFilesItemSelectorModal = <T extends Record<string, any>>(
 				if (!available) {
 					setLastBreadcrumbFolders(folderMemoryKey, null);
 
-					setBreadcrumbFolders(getRootBreadcrumbFolders());
+					setBreadcrumbFolders(
+						getRootBreadcrumbFolders(rootLabelRef.current)
+					);
 				}
 			}
 		);
 	}, [folderMemoryKey]);
+
+	useEffect(() => {
+		if (activeKeyRef.current === activeKey) {
+			setBreadcrumbFolders(([root, ...rest]) => [
+				{
+					...root,
+					label: rootLabel ?? Liferay.Language.get('files'),
+				},
+				...rest,
+			]);
+
+			return;
+		}
+
+		activeKeyRef.current = activeKey;
+
+		setBreadcrumbFolders(getRootBreadcrumbFolders(rootLabel));
+	}, [activeKey, rootLabel]);
 
 	const activeFolderId = breadcrumbFolders.at(-1)!.id;
 	const activeScopeId = breadcrumbFolders.at(-1)!.scopeId ?? null;
@@ -291,7 +348,12 @@ const DetachedCMSFilesItemSelectorModal = <T extends Record<string, any>>(
 	);
 
 	const navigateToFolder = useCallback(
-		(folder: {id: number; label: string; scopeId?: number | null}) => {
+		(folder: {
+			id: number;
+			label: string;
+			scopeId?: number | null;
+			type?: 'cms' | 'dl';
+		}) => {
 			setBreadcrumbFolders((path) => [...path, folder]);
 		},
 		[]
@@ -343,12 +405,17 @@ const DetachedCMSFilesItemSelectorModal = <T extends Record<string, any>>(
 													id:
 														itemData?.embedded.id ??
 														0,
-													label:
-														itemData?.embedded
-															.title ?? '',
+													label: getFolderLabel(
+														itemData
+													),
 													scopeId:
 														itemData?.embedded
 															.scopeId ?? 0,
+													type:
+														itemData?.entryClassName ===
+														DL_FOLDER_CLASS_NAME
+															? 'dl'
+															: 'cms',
 												});
 											}}
 										>
@@ -359,7 +426,9 @@ const DetachedCMSFilesItemSelectorModal = <T extends Record<string, any>>(
 							);
 						}
 
-						const fileMimeType = itemData?.embedded?.file?.mimeType;
+						const fileMimeType =
+							itemData?.embedded?.file?.mimeType ??
+							itemData?.embedded?.encodingFormat;
 
 						let stickerClassName = 'file-icon-color-5';
 						let iconSymbol = 'document-default';
@@ -388,7 +457,13 @@ const DetachedCMSFilesItemSelectorModal = <T extends Record<string, any>>(
 									<ClayIcon symbol={iconSymbol} />
 								</ClaySticker>
 
-								<span>{value}</span>
+								<span>
+									{value ||
+										itemData?.title ||
+										itemData?.embedded?.title ||
+										itemData?.embedded?.name ||
+										''}
+								</span>
 							</div>
 						);
 					},
@@ -404,6 +479,40 @@ const DetachedCMSFilesItemSelectorModal = <T extends Record<string, any>>(
 						value: any;
 					}) => (isFolder(itemData) ? '--' : value),
 					name: 'cmsFilesFallbackCellRenderer',
+					type: 'internal' as const,
+				},
+				{
+					component: ({
+						itemData,
+						value,
+					}: {
+						itemData: any;
+						value: any;
+					}) =>
+						isFolder(itemData)
+							? '--'
+							: value || itemData?.embedded?.encodingFormat || '',
+					name: 'cmsFilesMimeTypeCellRenderer',
+					type: 'internal' as const,
+				},
+				{
+					component: ({
+						itemData,
+						value,
+					}: {
+						itemData: any;
+						value: any;
+					}) =>
+						isFolder(itemData)
+							? '--'
+							: value ||
+								(typeof itemData?.embedded?.sizeInBytes ===
+								'number'
+									? formatStorage(
+											itemData.embedded.sizeInBytes
+										)
+									: ''),
+					name: 'cmsFilesSizeCellRenderer',
 					type: 'internal' as const,
 				},
 			],
@@ -442,8 +551,13 @@ const DetachedCMSFilesItemSelectorModal = <T extends Record<string, any>>(
 								onClick: () =>
 									navigateToFolder({
 										id: item?.embedded?.id ?? 0,
-										label: item?.embedded?.title ?? '',
+										label: getFolderLabel(item),
 										scopeId: item?.embedded?.scopeId ?? 0,
+										type:
+											item?.entryClassName ===
+											DL_FOLDER_CLASS_NAME
+												? 'dl'
+												: 'cms',
 									}),
 								...(view.contentRenderer === 'cards'
 									? {onSelectChange: null, symbol: 'folder'}

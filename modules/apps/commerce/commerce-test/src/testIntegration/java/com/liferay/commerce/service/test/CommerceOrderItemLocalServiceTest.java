@@ -8,6 +8,7 @@ package com.liferay.commerce.service.test;
 import com.liferay.account.model.AccountEntry;
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
 import com.liferay.commerce.account.test.util.CommerceAccountTestUtil;
+import com.liferay.commerce.constants.CommerceAddressConstants;
 import com.liferay.commerce.constants.CommerceOrderConstants;
 import com.liferay.commerce.context.CommerceContext;
 import com.liferay.commerce.currency.model.CommerceCurrency;
@@ -16,6 +17,7 @@ import com.liferay.commerce.currency.service.CommerceCurrencyLocalService;
 import com.liferay.commerce.currency.test.util.CommerceCurrencyTestUtil;
 import com.liferay.commerce.exception.CommerceOrderStatusException;
 import com.liferay.commerce.exception.CommerceOrderValidatorException;
+import com.liferay.commerce.exception.NoSuchAddressException;
 import com.liferay.commerce.exception.ProductBundleException;
 import com.liferay.commerce.inventory.model.CommerceInventoryBookedQuantity;
 import com.liferay.commerce.inventory.model.CommerceInventoryWarehouse;
@@ -23,6 +25,7 @@ import com.liferay.commerce.inventory.model.CommerceInventoryWarehouseItem;
 import com.liferay.commerce.inventory.service.CommerceInventoryBookedQuantityLocalService;
 import com.liferay.commerce.inventory.service.CommerceInventoryWarehouseItemLocalService;
 import com.liferay.commerce.model.CPDefinitionInventory;
+import com.liferay.commerce.model.CommerceAddress;
 import com.liferay.commerce.model.CommerceOrder;
 import com.liferay.commerce.model.CommerceOrderItem;
 import com.liferay.commerce.price.CommerceProductPrice;
@@ -58,6 +61,7 @@ import com.liferay.commerce.product.test.util.CommerceProductTestUtil;
 import com.liferay.commerce.product.type.simple.constants.SimpleCPTypeConstants;
 import com.liferay.commerce.product.util.CPJSONUtil;
 import com.liferay.commerce.service.CPDefinitionInventoryLocalService;
+import com.liferay.commerce.service.CommerceAddressLocalService;
 import com.liferay.commerce.service.CommerceOrderItemLocalService;
 import com.liferay.commerce.service.CommerceOrderLocalService;
 import com.liferay.commerce.test.util.CommerceInventoryTestUtil;
@@ -69,9 +73,11 @@ import com.liferay.portal.kernel.json.JSONArray;
 import com.liferay.portal.kernel.json.JSONFactoryUtil;
 import com.liferay.portal.kernel.json.JSONObject;
 import com.liferay.portal.kernel.json.JSONUtil;
+import com.liferay.portal.kernel.model.Country;
 import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.service.ServiceContext;
+import com.liferay.portal.kernel.test.TestInfo;
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.rule.DeleteAfterTestRun;
 import com.liferay.portal.kernel.test.util.GroupTestUtil;
@@ -230,14 +236,14 @@ public class CommerceOrderItemLocalServiceTest {
 		List<CommerceOrderItem> commerceOrderItems =
 			commerceOrder.getCommerceOrderItems();
 
-		Assert.assertEquals(
-			commerceOrderItems.toString(), 1, commerceOrderItems.size());
-
 		CommerceOrderItem actualCommerceOrderItem = commerceOrderItems.get(0);
 
 		Assert.assertEquals(
 			commerceOrderItem.getCommerceOrderItemId(),
 			actualCommerceOrderItem.getCommerceOrderItemId());
+
+		Assert.assertEquals(
+			commerceOrderItems.toString(), 1, commerceOrderItems.size());
 	}
 
 	@Test
@@ -717,15 +723,15 @@ public class CommerceOrderItemLocalServiceTest {
 
 			commerceOrderItems = commerceOrder.getCommerceOrderItems();
 
-			Assert.assertEquals(
-				options1[i] + options2[i], 1, commerceOrderItems.size());
-
 			CommerceOrderItem commerceOrderItem = commerceOrderItems.get(0);
 
 			Assert.assertTrue(
 				options1[i] + options2[i],
 				BigDecimalUtil.eq(
 					BigDecimal.valueOf(2), commerceOrderItem.getQuantity()));
+
+			Assert.assertEquals(
+				options1[i] + options2[i], 1, commerceOrderItems.size());
 
 			_commerceOrderItemLocalService.addOrUpdateCommerceOrderItem(
 				_user.getUserId(), commerceOrder.getCommerceOrderId(),
@@ -1437,12 +1443,12 @@ public class CommerceOrderItemLocalServiceTest {
 		commerceOrderItems = commerceOrder.getCommerceOrderItems();
 
 		Assert.assertEquals(
-			commerceOrderItems.size(), 3, commerceOrderItems.size());
-
-		Assert.assertEquals(
 			originalQuantity1, commerceOrderItem1.getQuantity());
 		Assert.assertEquals(
 			originalQuantity2, commerceOrderItem2.getQuantity());
+
+		Assert.assertEquals(
+			commerceOrderItems.size(), 3, commerceOrderItems.size());
 
 		Assert.assertTrue(
 			BigDecimalUtil.eq(
@@ -1454,12 +1460,12 @@ public class CommerceOrderItemLocalServiceTest {
 		commerceOrderItems = commerceOrder.getCommerceOrderItems();
 
 		Assert.assertEquals(
-			commerceOrderItems.size(), 2, commerceOrderItems.size());
-
-		Assert.assertEquals(
 			originalQuantity1, commerceOrderItem1.getQuantity());
 		Assert.assertEquals(
 			originalQuantity2, commerceOrderItem2.getQuantity());
+
+		Assert.assertEquals(
+			commerceOrderItems.size(), 2, commerceOrderItems.size());
 	}
 
 	@Test(expected = ProductBundleException.class)
@@ -1620,6 +1626,58 @@ public class CommerceOrderItemLocalServiceTest {
 		else {
 			_assertUpdateOrderItem(3, commerceOrderItem1, commerceOrderItem2);
 		}
+	}
+
+	@Test
+	@TestInfo("LPD-119281")
+	public void testUpdateCommerceOrderItemInfo() throws Exception {
+		CPInstance cpInstance = CPTestUtil.addCPInstance(_group.getGroupId());
+
+		_cpInstances.add(cpInstance);
+
+		CommerceOrderItem commerceOrderItem = _addCommerceOrderItemWithStock(
+			cpInstance, BigDecimal.ONE, BigDecimal.TEN);
+
+		_commerceOrderItems.add(commerceOrderItem);
+
+		Country country = CommerceInventoryTestUtil.addCountry(_serviceContext);
+
+		CommerceAddress commerceAddress1 = _addCommerceAddress(
+			CommerceAccountTestUtil.addBusinessAccountEntry(
+				_user.getUserId(), RandomTestUtil.randomString(), null,
+				_serviceContext),
+			country);
+
+		try {
+			_commerceOrderItemLocalService.updateCommerceOrderItemInfo(
+				commerceOrderItem.getCommerceOrderItemId(),
+				commerceAddress1.getCommerceAddressId(),
+				RandomTestUtil.randomString(), RandomTestUtil.randomString());
+
+			Assert.fail();
+		}
+		catch (NoSuchAddressException noSuchAddressException) {
+			commerceOrderItem =
+				_commerceOrderItemLocalService.getCommerceOrderItem(
+					commerceOrderItem.getCommerceOrderItemId());
+
+			Assert.assertNotEquals(
+				commerceAddress1.getCommerceAddressId(),
+				commerceOrderItem.getShippingAddressId());
+		}
+
+		CommerceAddress commerceAddress2 = _addCommerceAddress(
+			_accountEntry, country);
+
+		commerceOrderItem =
+			_commerceOrderItemLocalService.updateCommerceOrderItemInfo(
+				commerceOrderItem.getCommerceOrderItemId(),
+				commerceAddress2.getCommerceAddressId(),
+				RandomTestUtil.randomString(), RandomTestUtil.randomString());
+
+		Assert.assertEquals(
+			commerceAddress2.getCommerceAddressId(),
+			commerceOrderItem.getShippingAddressId());
 	}
 
 	@Test
@@ -1957,6 +2015,21 @@ public class CommerceOrderItemLocalServiceTest {
 
 	@Rule
 	public FrutillaRule frutillaRule = new FrutillaRule();
+
+	private CommerceAddress _addCommerceAddress(
+			AccountEntry accountEntry, Country country)
+		throws Exception {
+
+		return _commerceAddressLocalService.addCommerceAddress(
+			StringPool.BLANK, AccountEntry.class.getName(),
+			accountEntry.getAccountEntryId(), country.getCountryId(), 0,
+			RandomTestUtil.randomString(), RandomTestUtil.randomString(),
+			RandomTestUtil.randomString(), RandomTestUtil.randomString(),
+			RandomTestUtil.randomString(), RandomTestUtil.randomString(),
+			RandomTestUtil.randomString(), StringPool.BLANK,
+			CommerceAddressConstants.ADDRESS_TYPE_BILLING_AND_SHIPPING,
+			RandomTestUtil.randomString(), _serviceContext);
+	}
 
 	private CommerceOrderItem _addCommerceOrderItemWithStock(
 			CPInstance cpInstance, BigDecimal quantity,
@@ -2748,6 +2821,10 @@ public class CommerceOrderItemLocalServiceTest {
 	}
 
 	private AccountEntry _accountEntry;
+
+	@Inject
+	private CommerceAddressLocalService _commerceAddressLocalService;
+
 	private CommerceCatalog _commerceCatalog;
 
 	@Inject

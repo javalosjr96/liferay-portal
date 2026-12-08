@@ -5,6 +5,7 @@
 
 package com.liferay.portal.vulcan.internal.configuration.util;
 
+import com.liferay.petra.string.StringPool;
 import com.liferay.portal.kernel.model.Company;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.util.HashMapDictionaryBuilder;
@@ -49,6 +50,62 @@ public class ConfigurationUtilTest {
 		Assert.assertEquals(
 			Collections.singleton("getSystem"),
 			_getExcludedOperationIds(systemConfiguration));
+
+		Assert.assertEquals(
+			Collections.emptySet(),
+			_getExcludedOperationIds(
+				_createConfiguration(
+					StringPool.BLANK, VulcanConfiguration.class)));
+
+		long companyId = RandomTestUtil.randomLong();
+		String path = RandomTestUtil.randomString();
+
+		Assert.assertEquals(
+			Collections.emptySet(), _getExcludedOperationIds(companyId, path));
+		Assert.assertEquals(
+			Collections.emptySet(),
+			_getExcludedOperationIds(companyId, path, systemConfiguration));
+
+		ConfigurationUtil.clearCache(RandomTestUtil.randomString());
+
+		Assert.assertEquals(
+			Collections.emptySet(),
+			_getExcludedOperationIds(companyId, path, systemConfiguration));
+
+		ConfigurationUtil.clearCache(path);
+
+		Assert.assertEquals(
+			Collections.singleton("getSystem"),
+			_getExcludedOperationIds(companyId, path, systemConfiguration));
+
+		Configuration companyConfiguration = _createConfiguration(
+			"getCompany", VulcanCompanyConfiguration.class);
+
+		Assert.assertEquals(
+			Collections.singleton("getSystem"),
+			_getExcludedOperationIds(
+				companyId, path, systemConfiguration, companyConfiguration));
+		Assert.assertEquals(
+			Collections.singleton("getCompany"),
+			_getExcludedOperationIds(
+				RandomTestUtil.randomLong(), path, systemConfiguration,
+				companyConfiguration));
+
+		ConfigurationUtil.clearCache(path);
+
+		Assert.assertEquals(
+			Collections.singleton("getCompany"),
+			_getExcludedOperationIds(
+				companyId, path, systemConfiguration, companyConfiguration));
+		Assert.assertEquals(
+			Collections.singleton("getCompany"),
+			_getExcludedOperationIds(companyId, path, systemConfiguration));
+
+		ConfigurationUtil.clearCache(path);
+
+		Assert.assertEquals(
+			Collections.singleton("getSystem"),
+			_getExcludedOperationIds(companyId, path, systemConfiguration));
 	}
 
 	@Test
@@ -90,11 +147,11 @@ public class ConfigurationUtilTest {
 
 		Assert.assertTrue(_isRESTEnabled(companyId, path, systemConfiguration));
 
-		ConfigurationUtil.clearRESTEnabledCache(RandomTestUtil.randomString());
+		ConfigurationUtil.clearCache(RandomTestUtil.randomString());
 
 		Assert.assertTrue(_isRESTEnabled(companyId, path, systemConfiguration));
 
-		ConfigurationUtil.clearRESTEnabledCache(path);
+		ConfigurationUtil.clearCache(path);
 
 		Assert.assertFalse(
 			_isRESTEnabled(companyId, path, systemConfiguration));
@@ -161,10 +218,16 @@ public class ConfigurationUtilTest {
 	private Set<String> _getExcludedOperationIds(
 		Configuration... configurations) {
 
+		return _getExcludedOperationIds(
+			RandomTestUtil.randomLong(), RandomTestUtil.randomString(),
+			configurations);
+	}
+
+	private Set<String> _getExcludedOperationIds(
+		long companyId, String path, Configuration... configurations) {
+
 		return ConfigurationUtil.getExcludedOperationIds(
-			RandomTestUtil.randomLong(),
-			_createConfigurationAdmin(configurations),
-			RandomTestUtil.randomString());
+			companyId, _createConfigurationAdmin(configurations), path);
 	}
 
 	private boolean _isRESTEnabled(Configuration... configurations) {

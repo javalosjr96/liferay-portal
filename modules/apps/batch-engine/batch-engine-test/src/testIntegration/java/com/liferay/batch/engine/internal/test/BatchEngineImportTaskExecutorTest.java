@@ -488,10 +488,10 @@ public class BatchEngineImportTaskExecutorTest
 
 		Assert.assertEquals(
 			ROWS_COUNT, _batchEngineImportTask.getProcessedItemsCount());
+		Assert.assertFalse(processedHeadlines.contains(nestedHeadline));
 		Assert.assertEquals(
 			processedHeadlines.toString(), ROWS_COUNT,
 			processedHeadlines.size());
-		Assert.assertFalse(processedHeadlines.contains(nestedHeadline));
 
 		List<BlogsEntry> blogsEntries = new ArrayList<>(
 			blogsEntryLocalService.getGroupEntries(
@@ -1272,7 +1272,7 @@ public class BatchEngineImportTaskExecutorTest
 	}
 
 	@Test
-	public void testImportTaskInvalidCreateAndUpdateStrategies() {
+	public void testImportTaskInvalidStrategies() {
 		BatchEngineTaskOperation batchEngineTaskOperation =
 			BatchEngineTaskOperation.CREATE;
 		Map<String, Serializable> parameters =
@@ -1302,6 +1302,34 @@ public class BatchEngineImportTaskExecutorTest
 
 			Assert.assertTrue(
 				exceptionMessage.contains("INVALID CREATE STRATEGY"));
+		}
+
+		parameters = HashMapBuilder.<String, Serializable>put(
+			"deleteStrategy", "INVALID DELETE STRATEGY"
+		).build();
+
+		try {
+			_batchEngineImportTask =
+				_batchEngineImportTaskLocalService.addBatchEngineImportTask(
+					null, TestPropsValues.getCompanyId(), user.getUserId(),
+					_BATCH_SIZE, null, BlogPosting.class.getName(), null, "CSV",
+					BatchEngineTaskExecuteStatus.INITIAL.name(),
+					Collections.emptyMap(),
+					BatchEngineImportTaskConstants.
+						IMPORT_STRATEGY_ON_ERROR_FAIL,
+					batchEngineTaskOperation.name(), parameters, null);
+
+			Assert.fail();
+		}
+		catch (Exception exception) {
+			Assert.assertEquals(
+				exception.getClass(),
+				BatchEngineImportTaskParametersException.class);
+
+			String exceptionMessage = exception.getMessage();
+
+			Assert.assertTrue(
+				exceptionMessage.contains("INVALID DELETE STRATEGY"));
 		}
 
 		parameters = HashMapBuilder.<String, Serializable>put(
@@ -1438,11 +1466,12 @@ public class BatchEngineImportTaskExecutorTest
 		List<LogEntry> logEntries = _importBlogPostings(_getCallbackURL(host));
 
 		Assert.assertEquals(count, testApplication.getCount());
-		Assert.assertEquals(logEntries.toString(), 1, logEntries.size());
 
 		LogEntry logEntry = logEntries.get(0);
 
 		Assert.assertEquals(LoggerTestUtil.ERROR, logEntry.getPriority());
+
+		Assert.assertEquals(logEntries.toString(), 1, logEntries.size());
 	}
 
 	private void _assertAllowedCallbackURL(
@@ -1556,21 +1585,19 @@ public class BatchEngineImportTaskExecutorTest
 				getBatchEngineImportTaskErrors(
 					_batchEngineImportTask.getBatchEngineImportTaskId());
 
-		Assert.assertEquals(
-			batchEngineImportTaskErrors.toString(), 1,
-			batchEngineImportTaskErrors.size());
-
 		BatchEngineImportTaskError batchEngineImportTaskError =
 			batchEngineImportTaskErrors.get(0);
 
 		Assert.assertEquals(
 			invalidItemRowNumber, batchEngineImportTaskError.getItemIndex());
 
+		Assert.assertEquals(
+			batchEngineImportTaskErrors.toString(), 1,
+			batchEngineImportTaskErrors.size());
+
 		Assert.assertEquals(initialCount, getBlogEntriesCount());
 
 		List<LogEntry> logEntries = logCapture.getLogEntries();
-
-		Assert.assertEquals(logEntries.toString(), 1, logEntries.size());
 
 		LogEntry logEntry = logEntries.get(0);
 
@@ -1580,6 +1607,8 @@ public class BatchEngineImportTaskExecutorTest
 
 		Assert.assertTrue(
 			message.startsWith("Unable to update batch engine import task"));
+
+		Assert.assertEquals(logEntries.toString(), 1, logEntries.size());
 	}
 
 	private void _assertSkippedCallbackURL(
@@ -1593,7 +1622,6 @@ public class BatchEngineImportTaskExecutorTest
 		List<LogEntry> logEntries = _importBlogPostings(callbackURL);
 
 		Assert.assertEquals(count, testApplication.getCount());
-		Assert.assertEquals(logEntries.toString(), 1, logEntries.size());
 
 		LogEntry logEntry = logEntries.get(0);
 
@@ -1601,6 +1629,8 @@ public class BatchEngineImportTaskExecutorTest
 		Assert.assertEquals(
 			"Skipping callback to disallowed URL " + callbackURL,
 			logEntry.getMessage());
+
+		Assert.assertEquals(logEntries.toString(), 1, logEntries.size());
 	}
 
 	private void _assertUpdatedBlogPostings() throws Exception {

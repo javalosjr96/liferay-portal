@@ -15,9 +15,9 @@ import com.liferay.headless.delivery.dto.v1_0.MessageBoardMessage;
 import com.liferay.headless.delivery.dto.v1_0.Rating;
 import com.liferay.headless.delivery.internal.dto.v1_0.util.RatingUtil;
 import com.liferay.headless.delivery.internal.odata.entity.v1_0.MessageBoardMessageEntityModel;
+import com.liferay.headless.delivery.internal.search.filter.FilterUtil;
 import com.liferay.headless.delivery.resource.v1_0.MessageBoardMessageResource;
 import com.liferay.headless.delivery.search.aggregation.AggregationUtil;
-import com.liferay.headless.delivery.search.filter.FilterUtil;
 import com.liferay.headless.delivery.search.sort.SortUtil;
 import com.liferay.message.boards.constants.MBConstants;
 import com.liferay.message.boards.constants.MBMessageConstants;
@@ -170,7 +170,7 @@ public class MessageBoardMessageResourceImpl
 				PermissionThreadLocal.getPermissionChecker();
 
 			if (permissionChecker.isContentReviewer(
-					contextCompany.getCompanyId(), mbMessage.getGroupId())) {
+					mbMessage.getCompanyId(), mbMessage.getGroupId())) {
 
 				status = WorkflowConstants.STATUS_ANY;
 			}
@@ -256,7 +256,7 @@ public class MessageBoardMessageResourceImpl
 				PermissionThreadLocal.getPermissionChecker();
 
 			if (permissionChecker.isContentReviewer(
-					contextCompany.getCompanyId(), mbThread.getGroupId())) {
+					mbThread.getCompanyId(), mbThread.getGroupId())) {
 
 				status = WorkflowConstants.STATUS_ANY;
 			}

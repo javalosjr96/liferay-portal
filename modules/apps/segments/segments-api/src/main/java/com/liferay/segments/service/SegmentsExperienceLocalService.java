@@ -141,6 +141,11 @@ public interface SegmentsExperienceLocalService
 	public SegmentsExperience createSegmentsExperience(
 		long segmentsExperienceId);
 
+	public void deleteCompanySegmentsEntrySegmentsExperiences(
+			long companyId, String segmentsEntryERC,
+			String segmentsEntryScopeERC)
+		throws PortalException;
+
 	/**
 	 * @throws PortalException
 	 */
@@ -150,10 +155,6 @@ public interface SegmentsExperienceLocalService
 
 	public void deleteSegmentsEntrySegmentsExperiences(
 			long groupId, String segmentsEntryERC, String segmentsEntryScopeERC)
-		throws PortalException;
-
-	public void deleteSegmentsEntrySegmentsExperiences(
-			String segmentsEntryERC, String segmentsEntryScopeERC)
 		throws PortalException;
 
 	/**
@@ -303,6 +304,10 @@ public interface SegmentsExperienceLocalService
 
 	@Transactional(propagation = Propagation.SUPPORTS, readOnly = true)
 	public ActionableDynamicQuery getActionableDynamicQuery();
+
+	@Transactional(propagation = Propagation.SUPPORTS, readOnly = true)
+	public List<SegmentsExperience> getCompanySegmentsEntrySegmentsExperiences(
+		long companyId, String segmentsEntryERC, String segmentsEntryScopeERC);
 
 	@Transactional(propagation = Propagation.SUPPORTS, readOnly = true)
 	public ExportActionableDynamicQuery getExportActionableDynamicQuery(
@@ -496,4 +501,4 @@ public interface SegmentsExperienceLocalService
 		throws E;
 
 }
-// LIFERAY-SERVICE-BUILDER-HASH:1550055812
+// LIFERAY-SERVICE-BUILDER-HASH:1140635860

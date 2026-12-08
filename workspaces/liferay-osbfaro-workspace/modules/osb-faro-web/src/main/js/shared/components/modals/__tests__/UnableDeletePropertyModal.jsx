@@ -2,6 +2,7 @@ import React from 'react';
 import UnableDeletePropertyModal from '../UnableDeletePropertyModal';
 import {cleanup, fireEvent, screen} from '@testing-library/react';
 import {renderModal} from 'test/render-modal';
+import {WorkspacePage} from 'test/mock-page-context';
 
 describe('UnableDeletePropertyModal', () => {
 	afterEach(cleanup);
@@ -33,4 +34,23 @@ describe('UnableDeletePropertyModal', () => {
 
 		expect(onClose).toHaveBeenCalledTimes(1);
 	});
+
+	it.each([
+		[false, /navigate to instance settings > analytics cloud > properties/i],
+		[true, /navigate to instance settings > liferay data platform > properties/i],
+	])(
+		'names the instance settings of the product when ldpEnabled is %s',
+		async (ldpEnabled, text) => {
+			await renderModal(observer => (
+				<WorkspacePage ldpEnabled={ldpEnabled}>
+					<UnableDeletePropertyModal
+						observer={observer}
+						onClose={jest.fn()}
+					/>
+				</WorkspacePage>
+			));
+
+			expect(screen.getByText(text)).toBeInTheDocument();
+		}
+	);
 });

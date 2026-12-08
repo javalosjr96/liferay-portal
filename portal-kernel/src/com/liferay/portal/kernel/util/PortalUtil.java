@@ -56,6 +56,7 @@ import java.util.Properties;
 import java.util.ResourceBundle;
 import java.util.Set;
 import java.util.TimeZone;
+import java.util.function.LongConsumer;
 
 /**
  * @author Brian Wing Shun Chan
@@ -1870,13 +1871,14 @@ public class PortalUtil {
 	}
 
 	public static void updateImageId(
-			BaseModel<?> baseModel, boolean hasImage, byte[] bytes,
-			String fieldName, long maxSize, int maxHeight, int maxWidth)
+			long companyId, long imageId, LongConsumer imageIdConsumer,
+			boolean hasImage, byte[] bytes, long maxSize, int maxHeight,
+			int maxWidth)
 		throws PortalException {
 
 		_portal.updateImageId(
-			baseModel, hasImage, bytes, fieldName, maxSize, maxHeight,
-			maxWidth);
+			companyId, imageId, imageIdConsumer, hasImage, bytes, maxSize,
+			maxHeight, maxWidth);
 	}
 
 	public static PortletMode updatePortletMode(

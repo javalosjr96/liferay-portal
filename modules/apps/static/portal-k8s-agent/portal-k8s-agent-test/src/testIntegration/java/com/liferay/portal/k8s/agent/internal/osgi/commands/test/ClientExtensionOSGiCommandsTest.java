@@ -220,7 +220,7 @@ public class ClientExtensionOSGiCommandsTest {
 		Assert.assertTrue(lines.length >= 3);
 		Assert.assertTrue(
 			lines[0].matches(
-				"\\| pid\\s*\\| name\\s*\\| type\\s*\\| webId\\s*\\|"));
+				"\\| PID\\s*\\| Name\\s*\\| Type\\s*\\| Web ID\\s*\\|"));
 		Assert.assertTrue(
 			lines[2].matches(
 				StringBundler.concat(
@@ -266,9 +266,9 @@ public class ClientExtensionOSGiCommandsTest {
 
 			Assert.assertTrue(countDownLatch.await(5, TimeUnit.SECONDS));
 
-			Assert.assertEquals(types.toString(), 2, types.size());
 			Assert.assertTrue(types.contains(ConfigurationEvent.CM_DELETED));
 			Assert.assertTrue(types.contains(ConfigurationEvent.CM_UPDATED));
+			Assert.assertEquals(types.toString(), 2, types.size());
 		}
 		finally {
 			serviceRegistration.unregister();

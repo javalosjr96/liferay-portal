@@ -71,6 +71,10 @@ public abstract class BaseSearchRequest extends CrossClusterRequest {
 		return _explain;
 	}
 
+	public Integer getFacetSampleSize() {
+		return _facetSampleSize;
+	}
+
 	public Map<String, Facet> getFacets() {
 		return _facets;
 	}
@@ -151,10 +155,6 @@ public abstract class BaseSearchRequest extends CrossClusterRequest {
 		return _trackTotalHitsLimit;
 	}
 
-	public String[] getTypes() {
-		return _types;
-	}
-
 	public boolean isBasicFacetSelection() {
 		return _basicFacetSelection;
 	}
@@ -201,6 +201,10 @@ public abstract class BaseSearchRequest extends CrossClusterRequest {
 
 	public void setExplain(Boolean explain) {
 		_explain = explain;
+	}
+
+	public void setFacetSampleSize(Integer facetSampleSize) {
+		_facetSampleSize = facetSampleSize;
 	}
 
 	public void setHighlight(Highlight highlight) {
@@ -272,15 +276,12 @@ public abstract class BaseSearchRequest extends CrossClusterRequest {
 		_trackTotalHitsLimit = trackTotalHitsLimit;
 	}
 
-	public void setTypes(String... types) {
-		_types = types;
-	}
-
 	private final Map<String, Aggregation> _aggregationsMap =
 		new LinkedHashMap<>();
 	private boolean _basicFacetSelection;
 	private final List<ComplexQueryPart> _complexQueryParts = new ArrayList<>();
 	private Boolean _explain;
+	private Integer _facetSampleSize;
 	private final Map<String, Facet> _facets = new LinkedHashMap<>();
 	private Highlight _highlight;
 	private boolean _includeResponseString;
@@ -303,6 +304,5 @@ public abstract class BaseSearchRequest extends CrossClusterRequest {
 	private Long _timeoutInMilliseconds;
 	private Boolean _trackTotalHits;
 	private Integer _trackTotalHitsLimit;
-	private String[] _types;
 
 }

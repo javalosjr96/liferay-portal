@@ -45,8 +45,12 @@ public class ViewTasksDisplayContext {
 		return StringBundler.concat(
 			"/o/search/v1.0/search?emptySearch=true&entryClassNames=",
 			KaleoTaskInstanceToken.class.getName(),
-			"&nestedFields=embedded,embedded.objectReviewed",
-			"&nestedFieldsDepth=2");
+			"&filter=(cmpProjectTask eq true or cmsTask eq true)&nestedFields=",
+			"embedded,embedded.objectReviewed&nestedFieldsDepth=2");
+	}
+
+	public String getAllTasksHTML() {
+		return _allTasksHTML;
 	}
 
 	public Map<String, Object> getBreadcrumbProps() {
@@ -156,10 +160,30 @@ public class ViewTasksDisplayContext {
 			));
 	}
 
+	public String getProjectTasksHTML() {
+		return _projectTasksHTML;
+	}
+
 	public Map<String, Object> getTasksQuickFiltersProps() {
 		return HashMapBuilder.<String, Object>put(
 			"apiURL", getAPIURL()
 		).build();
+	}
+
+	public String getWorkflowTasksHTML() {
+		return _workflowTasksHTML;
+	}
+
+	public String getWorkflowTasksOverviewHTML() {
+		return _workflowTasksOverviewHTML;
+	}
+
+	public boolean isCMPEnabled() {
+		if (_allTasksHTML != null) {
+			return true;
+		}
+
+		return false;
 	}
 
 	public boolean isCMPMarketplaceBannerVisible() {
@@ -167,6 +191,16 @@ public class ViewTasksDisplayContext {
 			SessionClicks.get(
 				_httpServletRequest, _CMP_MARKETPLACE_BANNER_DISMISSED_KEY,
 				null));
+	}
+
+	public void setCMPTasksHTML(
+		String allTasksHTML, String projectTasksHTML, String workflowTasksHTML,
+		String workflowTasksOverviewHTML) {
+
+		_allTasksHTML = allTasksHTML;
+		_projectTasksHTML = projectTasksHTML;
+		_workflowTasksHTML = workflowTasksHTML;
+		_workflowTasksOverviewHTML = workflowTasksOverviewHTML;
 	}
 
 	private String _getLayoutName() {
@@ -182,7 +216,11 @@ public class ViewTasksDisplayContext {
 	private static final String _CMP_MARKETPLACE_BANNER_DISMISSED_KEY =
 		"com_liferay_site_cms_site_initializer_cmpMarketplaceBannerDismissed";
 
+	private String _allTasksHTML;
 	private final HttpServletRequest _httpServletRequest;
+	private String _projectTasksHTML;
 	private final ThemeDisplay _themeDisplay;
+	private String _workflowTasksHTML;
+	private String _workflowTasksOverviewHTML;
 
 }

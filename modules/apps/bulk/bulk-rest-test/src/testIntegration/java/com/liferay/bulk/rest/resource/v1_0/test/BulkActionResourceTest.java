@@ -11,6 +11,7 @@ import com.liferay.asset.kernel.model.AssetVocabulary;
 import com.liferay.asset.kernel.service.AssetCategoryLocalService;
 import com.liferay.asset.kernel.service.AssetTagLocalService;
 import com.liferay.asset.kernel.service.AssetVocabularyLocalService;
+import com.liferay.bulk.rest.client.dto.v1_0.ApplyDefaultValuesObjectBulkSelectionAction;
 import com.liferay.bulk.rest.client.dto.v1_0.AssignStructureDefaultWorkflowBulkSelectionAction;
 import com.liferay.bulk.rest.client.dto.v1_0.AssignToObjectBulkSelectionAction;
 import com.liferay.bulk.rest.client.dto.v1_0.BulkAction;
@@ -84,7 +85,6 @@ import com.liferay.portal.kernel.service.ServiceContext;
 import com.liferay.portal.kernel.service.WorkflowDefinitionLinkLocalServiceUtil;
 import com.liferay.portal.kernel.service.persistence.GroupUtil;
 import com.liferay.portal.kernel.test.constants.TestDataConstants;
-import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.RoleTestUtil;
 import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
@@ -103,7 +103,6 @@ import com.liferay.portal.test.log.LogCapture;
 import com.liferay.portal.test.log.LogEntry;
 import com.liferay.portal.test.log.LoggerTestUtil;
 import com.liferay.portal.test.rule.Inject;
-import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
 import com.liferay.portal.test.rule.PermissionCheckerMethodTestRule;
 import com.liferay.portal.vulcan.util.LocalizedMapUtil;
 import com.liferay.site.cms.site.initializer.util.CMSDefaultPermissionUtil;
@@ -137,10 +136,9 @@ public class BulkActionResourceTest extends BaseBulkActionResourceTestCase {
 
 	@ClassRule
 	@Rule
-	public static final AggregateTestRule aggregateTestRule =
-		new AggregateTestRule(
-			new LiferayIntegrationTestRule(),
-			PermissionCheckerMethodTestRule.INSTANCE);
+	public static final PermissionCheckerMethodTestRule
+		permissionCheckerMethodTestRule =
+			PermissionCheckerMethodTestRule.INSTANCE;
 
 	@Before
 	@Override
@@ -170,6 +168,7 @@ public class BulkActionResourceTest extends BaseBulkActionResourceTestCase {
 	@Override
 	@Test
 	public void testPostBulkAction() throws Exception {
+		_testPostBulkActionWithTypeApplyDefaultValues();
 		_testPostBulkActionWithTypeAssignStructureDefaultWorkflow();
 		_testPostBulkActionWithTypeAssignTo();
 		_testPostBulkActionWithTypeCopy();
@@ -537,8 +536,6 @@ public class BulkActionResourceTest extends BaseBulkActionResourceTestCase {
 
 		List<BulkActionItem> items2 = ListUtil.fromCollection(page2.getItems());
 
-		Assert.assertEquals(items2.toString(), 2, items2.size());
-
 		_assertBulkActionItem(
 			items2.get(0), objectEntryFolder.getObjectEntryFolderId(),
 			expectedDeletionType, expectedItemsCount, null,
@@ -547,6 +544,8 @@ public class BulkActionResourceTest extends BaseBulkActionResourceTestCase {
 			items2.get(1), objectEntry.getObjectEntryId(), expectedDeletionType,
 			null, "basic-web-content", objectEntry.getTitleValue(_LANGUAGE_ID),
 			"ASSET", 1L);
+
+		Assert.assertEquals(items2.toString(), 2, items2.size());
 	}
 
 	private void _testPostBulkActionItemPreviewPageWithFetchChildrenEnabled(
@@ -601,8 +600,6 @@ public class BulkActionResourceTest extends BaseBulkActionResourceTestCase {
 
 		List<BulkActionItem> items2 = ListUtil.fromCollection(page2.getItems());
 
-		Assert.assertEquals(items2.toString(), 2, items2.size());
-
 		_assertBulkActionItem(
 			items2.get(0), objectEntry.getObjectEntryId(), expectedDeletionType,
 			null, "basic-web-content", objectEntry.getTitleValue(_LANGUAGE_ID),
@@ -611,6 +608,8 @@ public class BulkActionResourceTest extends BaseBulkActionResourceTestCase {
 			items2.get(1), objectEntryFolder2.getObjectEntryFolderId(),
 			expectedDeletionType, 0L, null, objectEntryFolder2.getName(),
 			"FOLDER", null);
+
+		Assert.assertEquals(items2.toString(), 2, items2.size());
 	}
 
 	private void _testPostBulkActionItemPreviewPageWithNonexistentClassPK()
@@ -671,12 +670,12 @@ public class BulkActionResourceTest extends BaseBulkActionResourceTestCase {
 
 		List<BulkActionItem> items = ListUtil.fromCollection(page.getItems());
 
-		Assert.assertEquals(items.toString(), 1, items.size());
-
 		_assertBulkActionItem(
 			items.get(0), objectEntryFolder2.getObjectEntryFolderId(),
 			expectedDeletionType, 0L, null, objectEntryFolder2.getName(),
 			"FOLDER", null);
+
+		Assert.assertEquals(items.toString(), 1, items.size());
 	}
 
 	private void _testPostBulkActionItemPreviewPageWithTrashedItems()
@@ -739,8 +738,6 @@ public class BulkActionResourceTest extends BaseBulkActionResourceTestCase {
 
 		List<BulkActionItem> items = ListUtil.fromCollection(page.getItems());
 
-		Assert.assertEquals(items.toString(), 2, items.size());
-
 		_assertBulkActionItem(
 			items.get(0), objectEntryFolder.getObjectEntryFolderId(),
 			"PERMANENT_DELETION", 0L, null, objectEntryFolder.getName(),
@@ -749,6 +746,41 @@ public class BulkActionResourceTest extends BaseBulkActionResourceTestCase {
 			items.get(1), objectEntry.getObjectEntryId(), "PERMANENT_DELETION",
 			null, "basic-web-content", objectEntry.getTitleValue(_LANGUAGE_ID),
 			"ASSET", 1L);
+
+		Assert.assertEquals(items.toString(), 2, items.size());
+	}
+
+	private void _testPostBulkActionWithTypeApplyDefaultValues()
+		throws Exception {
+
+		ApplyDefaultValuesObjectBulkSelectionAction
+			applyDefaultValuesObjectBulkSelectionAction =
+				new ApplyDefaultValuesObjectBulkSelectionAction();
+
+		applyDefaultValuesObjectBulkSelectionAction.setBulkActionItems(
+			_toBulkActionItems(
+				_cmsBasicWebContentObjectDefinition,
+				ObjectEntryFolderTestUtil.addObjectEntryFolder(
+					_depotEntry1.getGroupId())));
+		applyDefaultValuesObjectBulkSelectionAction.setOverrideAll(false);
+		applyDefaultValuesObjectBulkSelectionAction.setPreviousDefaultValues(
+			"[]");
+		applyDefaultValuesObjectBulkSelectionAction.setType(
+			BulkAction.Type.APPLY_DEFAULT_VALUES_OBJECT_BULK_SELECTION_ACTION);
+
+		BulkActionTask bulkActionTask = bulkActionResource.postBulkAction(
+			null, null, null, null, null, null, null, null,
+			applyDefaultValuesObjectBulkSelectionAction);
+
+		_waitForFinish(GetterUtil.getLong(bulkActionTask.getId()));
+
+		ObjectEntry objectEntry = _objectEntryLocalService.getObjectEntry(
+			bulkActionTask.getId());
+
+		Map<String, Serializable> values = objectEntry.getValues();
+
+		Assert.assertEquals(
+			0, GetterUtil.getInteger(values.get("numberOfItems")));
 	}
 
 	private void _testPostBulkActionWithTypeAssignStructureDefaultWorkflow()

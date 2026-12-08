@@ -50,6 +50,7 @@ import java.net.URLClassLoader;
 
 import java.nio.channels.ClosedChannelException;
 import java.nio.channels.ServerSocketChannel;
+import java.nio.charset.StandardCharsets;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -578,8 +579,6 @@ public class LocalProcessExecutorTest {
 				ClassNotFoundException.class, throwable.getClass());
 		}
 
-		Assert.assertEquals(processLogs.toString(), 1, processLogs.size());
-
 		ProcessLog processLog = processLogs.get(0);
 
 		Assert.assertEquals("Abort subprocess piping", processLog.getMessage());
@@ -587,6 +586,8 @@ public class LocalProcessExecutorTest {
 		Throwable throwable = processLog.getThrowable();
 
 		Assert.assertSame(ClassNotFoundException.class, throwable.getClass());
+
+		Assert.assertEquals(processLogs.toString(), 1, processLogs.size());
 	}
 
 	@Test
@@ -629,8 +630,6 @@ public class LocalProcessExecutorTest {
 		Assert.assertFalse(future.isCancelled());
 		Assert.assertTrue(future.isDone());
 
-		Assert.assertEquals(processLogs.toString(), 1, processLogs.size());
-
 		ProcessLog processLog = processLogs.get(0);
 
 		String message = processLog.getMessage();
@@ -651,6 +650,8 @@ public class LocalProcessExecutorTest {
 		Throwable throwable = processLog.getThrowable();
 
 		Assert.assertSame(StreamCorruptedException.class, throwable.getClass());
+
+		Assert.assertEquals(processLogs.toString(), 1, processLogs.size());
 	}
 
 	@Test
@@ -786,8 +787,6 @@ public class LocalProcessExecutorTest {
 
 		reactorThread.join();
 
-		Assert.assertEquals(processLogs.toString(), 1, processLogs.size());
-
 		ProcessLog processLog = processLogs.get(0);
 
 		Assert.assertEquals("Abort subprocess piping", processLog.getMessage());
@@ -795,6 +794,8 @@ public class LocalProcessExecutorTest {
 		Throwable throwable = processLog.getThrowable();
 
 		Assert.assertSame(IOException.class, throwable.getClass());
+
+		Assert.assertEquals(processLogs.toString(), 1, processLogs.size());
 	}
 
 	@Test
@@ -1054,8 +1055,6 @@ public class LocalProcessExecutorTest {
 
 		Assert.assertNull(noticeableFuture.get());
 
-		Assert.assertEquals(processLogs.toString(), 1, processLogs.size());
-
 		ProcessLog processLog = processLogs.get(0);
 
 		Assert.assertEquals(
@@ -1067,6 +1066,8 @@ public class LocalProcessExecutorTest {
 		Assert.assertSame(ProcessException.class, throwable.getClass());
 		Assert.assertEquals(
 			"Exception ProcessCallable", throwable.getMessage());
+
+		Assert.assertEquals(processLogs.toString(), 1, processLogs.size());
 	}
 
 	@Test
@@ -1091,14 +1092,14 @@ public class LocalProcessExecutorTest {
 
 		noticeableFuture.get();
 
-		Assert.assertEquals(processLogs.toString(), 1, processLogs.size());
-
 		ProcessLog processLog = processLogs.get(0);
 
 		Assert.assertEquals(
 			"Received a nonprocess callable piping back string piping back " +
 				"object",
 			processLog.getMessage());
+
+		Assert.assertEquals(processLogs.toString(), 1, processLogs.size());
 	}
 
 	@Test
@@ -1134,8 +1135,6 @@ public class LocalProcessExecutorTest {
 			Assert.assertSame(
 				NotSerializableException.class, throwable.getClass());
 
-			Assert.assertEquals(processLogs.toString(), 1, processLogs.size());
-
 			ProcessLog processLog = processLogs.get(0);
 
 			Assert.assertEquals(
@@ -1150,6 +1149,8 @@ public class LocalProcessExecutorTest {
 
 			Assert.assertSame(
 				NotSerializableException.class, throwable.getClass());
+
+			Assert.assertEquals(processLogs.toString(), 1, processLogs.size());
 		}
 	}
 
@@ -1550,7 +1551,8 @@ public class LocalProcessExecutorTest {
 				FileOutputStream fileOutputStream = new FileOutputStream(
 					FileDescriptor.out);
 
-				fileOutputStream.write("Leading log".getBytes(StringPool.UTF8));
+				fileOutputStream.write(
+					"Leading log".getBytes(StandardCharsets.UTF_8));
 
 				fileOutputStream.flush();
 

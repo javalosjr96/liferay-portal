@@ -1,0 +1,42 @@
+/**
+ * SPDX-FileCopyrightText: (c) 2000 Liferay, Inc. https://liferay.com
+ * SPDX-License-Identifier: LGPL-2.1-or-later OR LicenseRef-Liferay-DXP-EULA-2.0.0-2023-06
+ */
+
+package com.liferay.document.library.util;
+
+import com.liferay.document.library.kernel.model.DLFileEntryConstants;
+import com.liferay.portal.kernel.repository.model.FileEntry;
+import com.liferay.portal.kernel.repository.model.FileVersion;
+import com.liferay.portal.kernel.util.Validator;
+
+/**
+ * @author Alejandro Tardín
+ */
+public class DLAssetUtil {
+
+	public static long getAssetClassPK(
+		FileEntry fileEntry, FileVersion fileVersion) {
+
+		if (fileEntry == null) {
+			return 0;
+		}
+
+		if (fileVersion == null) {
+			return fileEntry.getFileEntryId();
+		}
+
+		String version = fileVersion.getVersion();
+
+		if (fileVersion.isApproved() || fileVersion.isExpired() ||
+			Validator.isNull(version) ||
+			version.equals(DLFileEntryConstants.VERSION_DEFAULT) ||
+			fileEntry.isInTrash()) {
+
+			return fileEntry.getFileEntryId();
+		}
+
+		return fileVersion.getFileVersionId();
+	}
+
+}

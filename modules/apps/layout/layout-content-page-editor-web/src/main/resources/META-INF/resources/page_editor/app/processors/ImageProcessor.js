@@ -4,6 +4,7 @@
  */
 
 import {openImageSelector} from '../../common/openImageSelector';
+import {config} from '../config/index';
 import {getEditableLinkValue} from '../utils/getEditableLinkValue';
 import {getEditableLocalizedValue} from '../utils/getEditableLocalizedValue';
 
@@ -16,10 +17,28 @@ import {getEditableLocalizedValue} from '../utils/getEditableLocalizedValue';
  * @param {function} destroyCallback Function that should be called if
  *  the editor is destroyed for any internal reason. This function does NOT need
  *  to be called if the editor is destroyed with destroyEditor function.
+ * @param {object} _clickPosition Position of the click that opened the editor
+ * @param {string} _value Current editable value
+ * @param {object} [editableConfig] Editable value's config object
+ * @param {string} languageId Language id whose image description is cleared
  */
-function createEditor(element, changeCallback, destroyCallback) {
+function createEditor(
+	element,
+	changeCallback,
+	destroyCallback,
+	_clickPosition,
+	_value,
+	editableConfig,
+	languageId
+) {
 	openImageSelector((image) => {
-		changeCallback(image, {alt: ''});
+		let alt = editableConfig?.alt;
+
+		if (typeof alt === 'string') {
+			alt = {[config.defaultLanguageId]: alt};
+		}
+
+		changeCallback(image, {alt: {...alt, [languageId]: ''}});
 	}, destroyCallback);
 }
 

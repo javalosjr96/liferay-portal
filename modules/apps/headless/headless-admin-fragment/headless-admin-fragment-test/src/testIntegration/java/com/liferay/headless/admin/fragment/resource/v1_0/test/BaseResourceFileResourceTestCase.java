@@ -21,7 +21,6 @@ import com.liferay.headless.admin.fragment.client.pagination.Pagination;
 import com.liferay.headless.admin.fragment.client.resource.v1_0.ResourceFileResource;
 import com.liferay.headless.admin.fragment.client.serdes.v1_0.ResourceFileSerDes;
 import com.liferay.headless.batch.engine.client.dto.v1_0.ImportTask;
-import com.liferay.headless.batch.engine.client.http.HttpInvoker.HttpResponse;
 import com.liferay.headless.batch.engine.client.resource.v1_0.ImportTaskResource;
 import com.liferay.petra.function.transform.TransformUtil;
 import com.liferay.petra.reflect.ReflectionUtil;
@@ -191,6 +190,7 @@ public abstract class BaseResourceFileResourceTestCase {
 
 		resourceFile.setExternalReferenceCode(regex);
 		resourceFile.setFragmentSetExternalReferenceCode(regex);
+		resourceFile.setFriendlyUrlPath(regex);
 		resourceFile.setName(regex);
 		resourceFile.setResourceFolderExternalReferenceCode(regex);
 
@@ -203,6 +203,7 @@ public abstract class BaseResourceFileResourceTestCase {
 		Assert.assertEquals(regex, resourceFile.getExternalReferenceCode());
 		Assert.assertEquals(
 			regex, resourceFile.getFragmentSetExternalReferenceCode());
+		Assert.assertEquals(regex, resourceFile.getFriendlyUrlPath());
 		Assert.assertEquals(regex, resourceFile.getName());
 		Assert.assertEquals(
 			regex, resourceFile.getResourceFolderExternalReferenceCode());
@@ -1110,24 +1111,29 @@ public abstract class BaseResourceFileResourceTestCase {
 			String... parameters)
 		throws Exception {
 
-		ImportTaskResource importTaskResource = ImportTaskResource.builder(
-		).authentication(
-			_testCompanyAdminUser.getEmailAddress(),
-			PropsValues.DEFAULT_ADMIN_PASSWORD
-		).endpoint(
-			testCompany.getVirtualHostname(),
-			PortalUtil.getPortalServerPort(false), "http"
-		).parameters(
-			parameters
-		).build();
+		HttpInvoker httpInvoker = HttpInvoker.newHttpInvoker();
 
-		HttpResponse httpResponse =
-			importTaskResource.deleteImportTaskHttpResponse(
-				"com.liferay.headless.admin.fragment.dto.v1_0.ResourceFile",
-				null, null, null, null,
-				JSONUtil.putAll(
-					JSONUtil.put(
-						"externalReferenceCode", () -> externalReferenceCode)));
+		httpInvoker.body(
+			JSONUtil.putAll(
+				JSONUtil.put(
+					"externalReferenceCode", () -> externalReferenceCode)
+			).toString(),
+			"application/json");
+		httpInvoker.httpMethod(HttpInvoker.HttpMethod.DELETE);
+
+		for (int i = 0; i < parameters.length; i += 2) {
+			httpInvoker.parameter(parameters[i], parameters[i + 1]);
+		}
+
+		httpInvoker.path(
+			"http://" + testCompany.getVirtualHostname() + ":" +
+				PortalUtil.getPortalServerPort(false) +
+					"/o/headless-batch-engine/v1.0/import-task/com.liferay.headless.admin.fragment.dto.v1_0.ResourceFile");
+		httpInvoker.userNameAndPassword(
+			_testCompanyAdminUser.getEmailAddress() + ":" +
+				PropsValues.DEFAULT_ADMIN_PASSWORD);
+
+		HttpInvoker.HttpResponse httpResponse = httpInvoker.invoke();
 
 		Assert.assertEquals(expectedStatusCode, httpResponse.getStatusCode());
 
@@ -1271,6 +1277,14 @@ public abstract class BaseResourceFileResourceTestCase {
 				if (resourceFile.getFragmentSetExternalReferenceCode() ==
 						null) {
 
+					valid = false;
+				}
+
+				continue;
+			}
+
+			if (Objects.equals("friendlyUrlPath", additionalAssertFieldName)) {
+				if (resourceFile.getFriendlyUrlPath() == null) {
 					valid = false;
 				}
 
@@ -1502,6 +1516,17 @@ public abstract class BaseResourceFileResourceTestCase {
 				if (!Objects.deepEquals(
 						resourceFile1.getFragmentSetExternalReferenceCode(),
 						resourceFile2.getFragmentSetExternalReferenceCode())) {
+
+					return false;
+				}
+
+				continue;
+			}
+
+			if (Objects.equals("friendlyUrlPath", additionalAssertFieldName)) {
+				if (!Objects.deepEquals(
+						resourceFile1.getFriendlyUrlPath(),
+						resourceFile2.getFriendlyUrlPath())) {
 
 					return false;
 				}
@@ -1817,6 +1842,52 @@ public abstract class BaseResourceFileResourceTestCase {
 			return sb.toString();
 		}
 
+		if (entityFieldName.equals("friendlyUrlPath")) {
+			Object object = resourceFile.getFriendlyUrlPath();
+
+			String value = String.valueOf(object);
+
+			if (operator.equals("contains")) {
+				sb = new StringBundler();
+
+				sb.append("contains(");
+				sb.append(entityFieldName);
+				sb.append(",'");
+
+				if ((object != null) && (value.length() > 2)) {
+					sb.append(value.substring(1, value.length() - 1));
+				}
+				else {
+					sb.append(value);
+				}
+
+				sb.append("')");
+			}
+			else if (operator.equals("startswith")) {
+				sb = new StringBundler();
+
+				sb.append("startswith(");
+				sb.append(entityFieldName);
+				sb.append(",'");
+
+				if ((object != null) && (value.length() > 1)) {
+					sb.append(value.substring(0, value.length() - 1));
+				}
+				else {
+					sb.append(value);
+				}
+
+				sb.append("')");
+			}
+			else {
+				sb.append("'");
+				sb.append(value);
+				sb.append("'");
+			}
+
+			return sb.toString();
+		}
+
 		if (entityFieldName.equals("name")) {
 			Object object = resourceFile.getName();
 
@@ -1967,6 +2038,8 @@ public abstract class BaseResourceFileResourceTestCase {
 				externalReferenceCode = StringUtil.toLowerCase(
 					RandomTestUtil.randomString());
 				fragmentSetExternalReferenceCode = StringUtil.toLowerCase(
+					RandomTestUtil.randomString());
+				friendlyUrlPath = StringUtil.toLowerCase(
 					RandomTestUtil.randomString());
 				name = StringUtil.toLowerCase(RandomTestUtil.randomString());
 				resourceFolderExternalReferenceCode = StringUtil.toLowerCase(
@@ -2219,4 +2292,4 @@ public abstract class BaseResourceFileResourceTestCase {
 			_resourceFileResource;
 
 }
-// LIFERAY-REST-BUILDER-HASH:-134485573
+// LIFERAY-REST-BUILDER-HASH:-1380283694

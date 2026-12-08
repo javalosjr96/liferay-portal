@@ -11,12 +11,14 @@ import com.liferay.document.library.kernel.service.DLFolderLocalService;
 import com.liferay.exportimport.attachment.ExportImportAttachmentManager;
 import com.liferay.exportimport.kernel.lar.ExportImportThreadLocal;
 import com.liferay.fragment.model.FragmentCollection;
+import com.liferay.fragment.util.FragmentCollectionUtil;
+import com.liferay.friendly.url.model.FriendlyURLEntry;
+import com.liferay.friendly.url.service.FriendlyURLEntryLocalService;
 import com.liferay.headless.admin.fragment.dto.v1_0.FileURLReference;
 import com.liferay.headless.admin.fragment.dto.v1_0.FragmentSet;
 import com.liferay.headless.admin.fragment.dto.v1_0.ResourceFile;
 import com.liferay.headless.admin.fragment.dto.v1_0.ResourceFolder;
 import com.liferay.headless.admin.fragment.internal.dto.v1_0.util.CreatorUtil;
-import com.liferay.headless.admin.fragment.internal.resource.v1_0.util.FragmentSetUtil;
 import com.liferay.headless.admin.fragment.internal.resource.v1_0.util.ResourceFolderUtil;
 import com.liferay.petra.function.UnsafeSupplierValue;
 import com.liferay.petra.string.StringPool;
@@ -63,7 +65,7 @@ public class ResourceFileDTOConverter
 
 		UnsafeSupplierValue<FragmentCollection, Exception>
 			fragmentCollectionUnsafeSupplierValue = new UnsafeSupplierValue<>(
-				() -> FragmentSetUtil.getFragmentCollection(
+				() -> FragmentCollectionUtil.getFragmentCollection(
 					dlFolderUnsafeSupplierValue.getValue()));
 		UnsafeSupplierValue<DLFolder, Exception>
 			resourceDLFolderUnsafeSupplierValue = new UnsafeSupplierValue<>(
@@ -92,6 +94,20 @@ public class ResourceFileDTOConverter
 						}
 
 						return fragmentCollection.getExternalReferenceCode();
+					});
+				setFriendlyUrlPath(
+					() -> {
+						FriendlyURLEntry friendlyURLEntry =
+							_friendlyURLEntryLocalService.
+								fetchMainFriendlyURLEntry(
+									_portal.getClassNameId(FileEntry.class),
+									fileEntry.getFileEntryId());
+
+						if (friendlyURLEntry == null) {
+							return null;
+						}
+
+						return friendlyURLEntry.getUrlTitle();
 					});
 				setName(fileEntry::getFileName);
 				setResourceFolder(
@@ -208,6 +224,9 @@ public class ResourceFileDTOConverter
 	)
 	private DTOConverter<FragmentCollection, FragmentSet>
 		_fragmentSetDTOConverter;
+
+	@Reference
+	private FriendlyURLEntryLocalService _friendlyURLEntryLocalService;
 
 	@Reference
 	private Portal _portal;

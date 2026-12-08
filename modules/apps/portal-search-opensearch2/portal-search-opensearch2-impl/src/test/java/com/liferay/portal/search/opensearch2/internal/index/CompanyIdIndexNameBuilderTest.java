@@ -5,12 +5,12 @@
 
 package com.liferay.portal.search.opensearch2.internal.index;
 
+import com.liferay.osgi.service.tracker.collections.ActivationScope;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.configuration.metatype.bnd.util.ConfigurableUtil;
 import com.liferay.portal.json.JSONFactoryImpl;
 import com.liferay.portal.kernel.module.util.SystemBundleUtil;
 import com.liferay.portal.kernel.service.CompanyLocalService;
-import com.liferay.portal.kernel.test.ReflectionTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.kernel.util.Validator;
@@ -85,8 +85,7 @@ public class CompanyIdIndexNameBuilderTest extends BaseOpenSearchTestCase {
 		}
 
 		if (_companyIndexHelper != null) {
-			ReflectionTestUtil.invoke(
-				_companyIndexHelper, "deactivate", new Class<?>[0]);
+			_activationScope.close();
 
 			_companyIndexHelper = null;
 		}
@@ -124,7 +123,7 @@ public class CompanyIdIndexNameBuilderTest extends BaseOpenSearchTestCase {
 
 	@Test(expected = OpenSearchException.class)
 	public void testIndexNamePrefixInvalidIndexName() throws Exception {
-		createIndices(0, StringPool.SLASH);
+		_createIndices(0, StringPool.SLASH);
 	}
 
 	@Test
@@ -146,59 +145,13 @@ public class CompanyIdIndexNameBuilderTest extends BaseOpenSearchTestCase {
 		_assertIndexNamePrefix("uppercase", "UPPERCASE");
 	}
 
-	protected void createIndices(long companyId, String indexNamePrefix)
-		throws Exception {
-
-		CompanyIdIndexNameBuilder companyIdIndexNameBuilder =
-			new CompanyIdIndexNameBuilder();
-
-		companyIdIndexNameBuilder.setIndexNamePrefix(indexNamePrefix);
-
-		OpenSearchConfigurationWrapper openSearchConfigurationWrapper =
-			_createOpenSearchConfigurationWrapper();
-
-		_companyIndexHelper = new CompanyIndexHelper();
-
-		ReflectionTestUtil.setFieldValue(
-			_companyIndexHelper, "_companyLocalService",
-			Mockito.mock(CompanyLocalService.class));
-		ReflectionTestUtil.setFieldValue(
-			_companyIndexHelper, "_indexNameBuilder",
-			_createIndexNameBuilder(indexNamePrefix));
-		ReflectionTestUtil.setFieldValue(
-			_companyIndexHelper, "_jsonFactory", new JSONFactoryImpl());
-		ReflectionTestUtil.setFieldValue(
-			_companyIndexHelper, "_openSearchConfigurationWrapper",
-			openSearchConfigurationWrapper);
-		ReflectionTestUtil.setFieldValue(
-			_companyIndexHelper, "_openSearchConnectionManager",
-			openSearchConnectionManager);
-		ReflectionTestUtil.setFieldValue(
-			_companyIndexHelper, "_searchEngineInformation",
-			_createSearchEngineInformation());
-
-		ReflectionTestUtil.invoke(
-			_companyIndexHelper, "activate",
-			new Class<?>[] {BundleContext.class},
-			SystemBundleUtil.getBundleContext());
-
-		_indexFactory = new IndexFactory(
-			_companyIndexHelper, Mockito.mock(CompanyLocalService.class),
-			openSearchConfigurationWrapper, openSearchConnectionManager);
-
-		OpenSearchClient openSearchClient =
-			openSearchConnectionManager.getOpenSearchClient();
-
-		_indexFactory.initializeIndex(companyId, openSearchClient.indices());
-	}
-
 	private void _assertIndexNamePrefix(
 			String expectedIndexNamePrefix, String indexNamePrefix)
 		throws Exception {
 
 		long companyId = RandomTestUtil.randomLong();
 
-		createIndices(companyId, indexNamePrefix);
+		_createIndices(companyId, indexNamePrefix);
 
 		String expectedIndexName = expectedIndexNamePrefix + companyId;
 
@@ -215,6 +168,34 @@ public class CompanyIdIndexNameBuilderTest extends BaseOpenSearchTestCase {
 				setIndexNamePrefix(indexNamePrefix);
 			}
 		};
+	}
+
+	private void _createIndices(long companyId, String indexNamePrefix)
+		throws Exception {
+
+		CompanyIdIndexNameBuilder companyIdIndexNameBuilder =
+			new CompanyIdIndexNameBuilder();
+
+		companyIdIndexNameBuilder.setIndexNamePrefix(indexNamePrefix);
+
+		OpenSearchConfigurationWrapper openSearchConfigurationWrapper =
+			_createOpenSearchConfigurationWrapper();
+
+		_companyIndexHelper = new CompanyIndexHelper(
+			_activationScope, SystemBundleUtil.getBundleContext(),
+			Mockito.mock(CompanyLocalService.class),
+			_createIndexNameBuilder(indexNamePrefix), new JSONFactoryImpl(),
+			openSearchConfigurationWrapper, openSearchConnectionManager,
+			_createSearchEngineInformation());
+
+		_indexFactory = new IndexFactory(
+			_companyIndexHelper, openSearchConfigurationWrapper,
+			openSearchConnectionManager);
+
+		OpenSearchClient openSearchClient =
+			openSearchConnectionManager.getOpenSearchClient();
+
+		_indexFactory.initializeIndex(companyId, openSearchClient.indices());
 	}
 
 	private OpenSearchConfigurationWrapper
@@ -274,6 +255,7 @@ public class CompanyIdIndexNameBuilderTest extends BaseOpenSearchTestCase {
 	private static final MockedStatic<FrameworkUtil>
 		_frameworkUtilMockedStatic = Mockito.mockStatic(FrameworkUtil.class);
 
+	private final ActivationScope _activationScope = new ActivationScope();
 	private CompanyIndexHelper _companyIndexHelper;
 	private IndexFactory _indexFactory;
 

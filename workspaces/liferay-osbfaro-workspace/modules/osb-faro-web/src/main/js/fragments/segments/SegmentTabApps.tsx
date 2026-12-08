@@ -1,7 +1,14 @@
 import BundleRouter from 'route-middleware/BundleRouter';
 import PageApp, {IPageAppProps} from '../PageApp';
 import React, {lazy} from 'react';
-import SegmentProfile from 'segment/pages/SegmentProfile';
+import SegmentProfile, {
+	DISTRIBUTION_TAB_ID,
+	INTERESTS_TAB_ID,
+	INTEREST_TAB_ID,
+	MEMBERSHIP_TAB_ID,
+	OVERVIEW_TAB_ID,
+} from 'segment/pages/SegmentProfile';
+import SegmentLinkRedirect from 'shared/components/SegmentLinkRedirect';
 import {Segment} from 'shared/util/records';
 
 const Distribution = lazy(() => import('segment/pages/Distribution'));
@@ -16,52 +23,21 @@ interface ISegmentTabContentArgs {
 	segment: Segment;
 }
 
-interface IRangeParams {
-	[name: string]: string | undefined;
-	downloadReport?: string;
-	rangeEnd?: string;
-	rangeKey?: string;
-	rangeStart?: string;
-}
-
-interface ISegmentParams extends IRangeParams {
-	id: string;
-}
-
-interface ISegmentDistributionParams {
-	[name: string]: string | undefined;
-	fieldMappingFieldName?: string;
-	id: string;
-	numberOfBins?: string;
-}
-
-interface ISegmentListParams extends ISegmentParams {
-	delta?: string;
-	field?: string;
-	page?: string;
-	query?: string;
-	sortOrder?: string;
-}
-
-interface ISegmentInterestParams extends ISegmentListParams {
-	active?: string;
-	interestId: string;
-	tabId?: string;
-}
-
-function createSegmentTabApp<
-	Params extends {[name: string]: string | undefined},
->(
+function createSegmentTabApp(
+	tabId: string,
 	renderContent: (args: ISegmentTabContentArgs) => React.ReactNode
-): React.FC<IPageAppProps<Params>> {
+): React.FC<IPageAppProps> {
 	return (props) => (
 		<PageApp {...props}>
-			<SegmentProfile renderContent={renderContent} />
+			<SegmentLinkRedirect>
+				<SegmentProfile renderContent={renderContent} tabId={tabId} />
+			</SegmentLinkRedirect>
 		</PageApp>
 	);
 }
 
-export const SegmentApp = createSegmentTabApp<ISegmentParams>(
+export const SegmentApp = createSegmentTabApp(
+	OVERVIEW_TAB_ID,
 	({isBatch, segment}) => (
 		<BundleRouter
 			componentProps={{segment}}
@@ -70,18 +46,22 @@ export const SegmentApp = createSegmentTabApp<ISegmentParams>(
 	)
 );
 
-export const SegmentDistributionApp =
-	createSegmentTabApp<ISegmentDistributionParams>(({segment}) => (
+export const SegmentDistributionApp = createSegmentTabApp(
+	DISTRIBUTION_TAB_ID,
+	({segment}) => (
 		<BundleRouter componentProps={{segment}} data={Distribution} />
-	));
+	)
+);
 
-export const SegmentInterestApp = createSegmentTabApp<ISegmentInterestParams>(
+export const SegmentInterestApp = createSegmentTabApp(
+	INTEREST_TAB_ID,
 	({segment}) => (
 		<BundleRouter componentProps={{segment}} data={InterestDetails} />
 	)
 );
 
-export const SegmentInterestsApp = createSegmentTabApp<ISegmentListParams>(
+export const SegmentInterestsApp = createSegmentTabApp(
+	INTERESTS_TAB_ID,
 	({segment}) => (
 		<BundleRouter
 			componentProps={{segment}}
@@ -91,6 +71,7 @@ export const SegmentInterestsApp = createSegmentTabApp<ISegmentListParams>(
 	)
 );
 
-export const SegmentMembershipApp = createSegmentTabApp<ISegmentListParams>(
+export const SegmentMembershipApp = createSegmentTabApp(
+	MEMBERSHIP_TAB_ID,
 	({segment}) => <BundleRouter componentProps={{segment}} data={Membership} />
 );

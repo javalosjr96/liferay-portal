@@ -15,17 +15,9 @@ import java.util.Set;
  */
 public interface Scripting {
 
-	public ScriptingExecutor createScriptingExecutor(
-		String language, boolean executeInSeparateThread);
-
 	public Map<String, Object> eval(
 			Set<String> allowedClasses, Map<String, Object> inputObjects,
 			Set<String> outputNames, String language, String script)
-		throws ScriptingException;
-
-	public void exec(
-			Set<String> allowedClasses, Map<String, Object> inputObjects,
-			String language, String script)
 		throws ScriptingException;
 
 	public Set<String> getSupportedLanguages();

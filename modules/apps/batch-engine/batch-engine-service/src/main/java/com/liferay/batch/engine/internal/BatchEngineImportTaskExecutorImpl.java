@@ -19,6 +19,7 @@ import com.liferay.batch.engine.action.ImportTaskPreAction;
 import com.liferay.batch.engine.action.ItemReaderPostAction;
 import com.liferay.batch.engine.configuration.BatchEngineTaskCompanyConfiguration;
 import com.liferay.batch.engine.constants.BatchEngineImportTaskConstants;
+import com.liferay.batch.engine.constants.DeleteStrategy;
 import com.liferay.batch.engine.context.ImportTaskContext;
 import com.liferay.batch.engine.exception.BatchEngineImportTaskExecutorException;
 import com.liferay.batch.engine.exception.handler.BatchEngineImportTaskExceptionHandler;
@@ -38,6 +39,7 @@ import com.liferay.batch.engine.service.BatchEngineImportTaskErrorLocalServiceUt
 import com.liferay.batch.engine.service.BatchEngineImportTaskLocalService;
 import com.liferay.batch.engine.thread.local.BatchEngineThreadLocal;
 import com.liferay.exportimport.kernel.lar.ExportImportThreadLocal;
+import com.liferay.osgi.service.tracker.collections.ActivationScope;
 import com.liferay.osgi.service.tracker.collections.list.ServiceTrackerList;
 import com.liferay.osgi.service.tracker.collections.list.ServiceTrackerListFactory;
 import com.liferay.osgi.service.tracker.collections.map.PropertyServiceReferenceMapper;
@@ -51,6 +53,7 @@ import com.liferay.petra.string.StringPool;
 import com.liferay.portal.configuration.module.configuration.ConfigurationProvider;
 import com.liferay.portal.kernel.backgroundtask.BackgroundTaskStatusMessageSender;
 import com.liferay.portal.kernel.change.tracking.CTCollectionThreadLocal;
+import com.liferay.portal.kernel.exception.NoSuchModelException;
 import com.liferay.portal.kernel.log.Log;
 import com.liferay.portal.kernel.log.LogFactoryUtil;
 import com.liferay.portal.kernel.model.User;
@@ -77,6 +80,7 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.Callable;
 
@@ -224,35 +228,40 @@ public class BatchEngineImportTaskExecutorImpl
 
 	@Activate
 	protected void activate(BundleContext bundleContext) {
-		_batchEngineImportTaskExceptionHandlers =
+		_batchEngineImportTaskExceptionHandlers = _activationScope.add(
 			ServiceTrackerListFactory.open(
-				bundleContext, BatchEngineImportTaskExceptionHandler.class);
-		_importTaskPostActions = ServiceTrackerListFactory.open(
-			bundleContext, ImportTaskPostAction.class);
-		_importTaskPreActions = ServiceTrackerListFactory.open(
-			bundleContext, ImportTaskPreAction.class);
-		_itemReaderPostActions = ServiceTrackerListFactory.open(
-			bundleContext, ItemReaderPostAction.class);
+				bundleContext, BatchEngineImportTaskExceptionHandler.class));
+		_importTaskPostActions = _activationScope.add(
+			ServiceTrackerListFactory.open(
+				bundleContext, ImportTaskPostAction.class));
+		_importTaskPreActions = _activationScope.add(
+			ServiceTrackerListFactory.open(
+				bundleContext, ImportTaskPreAction.class));
+		_itemReaderPostActions = _activationScope.add(
+			ServiceTrackerListFactory.open(
+				bundleContext, ItemReaderPostAction.class));
 
 		ServiceReferenceMapper<String, BatchEngineContentProcessor>
 			propertyServiceReferenceMapper =
 				new PropertyServiceReferenceMapper<>("field.name");
 
-		_serviceTrackerMap = ServiceTrackerMapFactory.openMultiValueMap(
-			bundleContext, BatchEngineContentProcessor.class, null,
-			(serviceReference, emitter) -> {
-				String modelClassName = (String)serviceReference.getProperty(
-					"model.class.name");
+		_serviceTrackerMap = _activationScope.add(
+			ServiceTrackerMapFactory.openMultiValueMap(
+				bundleContext, BatchEngineContentProcessor.class, null,
+				(serviceReference, emitter) -> {
+					String modelClassName =
+						(String)serviceReference.getProperty(
+							"model.class.name");
 
-				if (serviceReference.getProperty("field.name") == null) {
-					emitter.emit(_getKey("*", modelClassName));
-				}
-				else {
-					propertyServiceReferenceMapper.map(
-						serviceReference,
-						key -> emitter.emit(_getKey(key, modelClassName)));
-				}
-			});
+					if (serviceReference.getProperty("field.name") == null) {
+						emitter.emit(_getKey("*", modelClassName));
+					}
+					else {
+						propertyServiceReferenceMapper.map(
+							serviceReference,
+							key -> emitter.emit(_getKey(key, modelClassName)));
+					}
+				}));
 	}
 
 	protected <T> void addBatchEngineImportTaskError(
@@ -299,11 +308,7 @@ public class BatchEngineImportTaskExecutorImpl
 
 	@Deactivate
 	protected void deactivate() {
-		_batchEngineImportTaskExceptionHandlers.close();
-		_importTaskPostActions.close();
-		_importTaskPreActions.close();
-		_itemReaderPostActions.close();
-		_serviceTrackerMap.close();
+		_activationScope.close();
 	}
 
 	private <T> BatchEngineImportTask _commitItems(
@@ -605,6 +610,21 @@ public class BatchEngineImportTaskExecutorImpl
 			LastSessionRecorderHelperUtil.syncLastSessionState();
 		}
 		catch (Throwable throwable) {
+			if ((throwable instanceof NoSuchModelException) &&
+				Objects.equals(
+					batchEngineImportTask.getOperation(),
+					BatchEngineTaskOperation.DELETE.name()) &&
+				Objects.equals(
+					batchEngineImportTask.getParameterValue("deleteStrategy"),
+					DeleteStrategy.DELETE_IF_EXISTS.getDBOperation())) {
+
+				if (_log.isDebugEnabled()) {
+					_log.debug(throwable);
+				}
+
+				return;
+			}
+
 			Exception exception =
 				throwable instanceof Exception ? (Exception)throwable :
 					new Exception(throwable.getMessage(), throwable);
@@ -780,6 +800,8 @@ public class BatchEngineImportTaskExecutorImpl
 	private static final TransactionConfig _nestedTransactionConfig =
 		TransactionConfig.Factory.create(
 			Propagation.NESTED, new Class<?>[] {Exception.class});
+
+	private final ActivationScope _activationScope = new ActivationScope();
 
 	@Reference
 	private BackgroundTaskStatusMessageSender

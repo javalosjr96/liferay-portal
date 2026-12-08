@@ -8,6 +8,11 @@ type AssetDisplayPageEntry = {
 	groupId: string;
 };
 
+type AssetEntry = {
+	entryId: string;
+	groupId: string;
+};
+
 type AssetListEntry = {
 	assetListEntryId: string;
 	externalReferenceCode: string;
@@ -37,9 +42,14 @@ type FragmentField = {
 		text?: {
 			mapping?: {
 				fieldKey: string;
-				itemReference: {
-					contextSource: string;
-				};
+				itemReference:
+					| {
+							className: string;
+							classPK: string;
+					  }
+					| {
+							contextSource: string;
+					  };
 			};
 			value_i18n?: {
 				en_US: string;
@@ -128,6 +138,7 @@ type PageElement = {
 		size?: number;
 		widgetInstance?: {
 			widgetConfig?: Record<string, any>;
+			widgetInstanceId?: string;
 			widgetName: string;
 		};
 		widgetInstances?: Array<{

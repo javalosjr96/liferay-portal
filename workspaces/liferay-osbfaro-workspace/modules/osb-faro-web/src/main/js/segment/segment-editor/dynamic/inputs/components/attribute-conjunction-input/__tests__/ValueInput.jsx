@@ -13,17 +13,6 @@ import {MockedProvider} from '@apollo/client/testing';
 import {mockPreferenceReq} from 'test/graphql-data';
 import {Provider} from 'react-redux';
 
-jest.mock('react-router-dom', () => ({
-	...jest.requireActual('react-router-dom'),
-	useParams: () => ({
-		channelId: '456',
-		groupId: '2000',
-		query: {
-			rangeKey: '30'
-		}
-	})
-}));
-
 jest.mock('shared/hooks/useTimeZone', () => ({
 	useTimeZone: () => ({
 		timeZoneId: 'UTC'
@@ -57,7 +46,7 @@ describe('ValueInput', () => {
 		fireEvent.click(getByText(/^true$/i));
 
 		expect(getAllByText(/^true$/i)[1]).toBeTruthy();
-		expect(getByText(/^false$/i)).toBeTruthy();
+		expect(getByText(/^false$/i)).toBeInTheDocument();
 
 		expect(container).toMatchSnapshot();
 	});
@@ -73,7 +62,7 @@ describe('ValueInput', () => {
 	`(
 		'should find $testId if dataType is $dataType and operatorName is $operatorName',
 		({dataType, operatorName, testId, value}) => {
-			const {queryByTestId} = render(
+			const {getByTestId} = render(
 				<WrapperComponent>
 					<ValueInput
 						dataType={dataType}
@@ -86,7 +75,7 @@ describe('ValueInput', () => {
 				</WrapperComponent>
 			);
 
-			expect(queryByTestId(testId)).toBeTruthy();
+			expect(getByTestId(testId)).toBeInTheDocument();
 		}
 	);
 });

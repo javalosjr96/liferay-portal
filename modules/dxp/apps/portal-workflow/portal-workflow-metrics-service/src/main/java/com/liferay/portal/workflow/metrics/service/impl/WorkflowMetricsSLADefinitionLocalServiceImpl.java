@@ -28,6 +28,7 @@ import com.liferay.portal.search.aggregation.bucket.FilterAggregationResult;
 import com.liferay.portal.search.aggregation.bucket.TermsAggregationResult;
 import com.liferay.portal.search.document.Document;
 import com.liferay.portal.search.engine.adapter.SearchEngineAdapter;
+import com.liferay.portal.search.engine.adapter.index.RefreshIndexRequest;
 import com.liferay.portal.search.engine.adapter.search.SearchSearchRequest;
 import com.liferay.portal.search.engine.adapter.search.SearchSearchResponse;
 import com.liferay.portal.search.hits.SearchHit;
@@ -44,6 +45,7 @@ import com.liferay.portal.workflow.metrics.exception.WorkflowMetricsSLADefinitio
 import com.liferay.portal.workflow.metrics.exception.WorkflowMetricsSLADefinitionTimeframeException;
 import com.liferay.portal.workflow.metrics.internal.petra.executor.WorkflowMetricsPortalExecutor;
 import com.liferay.portal.workflow.metrics.internal.search.index.SLAInstanceResultWorkflowMetricsIndexer;
+import com.liferay.portal.workflow.metrics.internal.search.index.SLAKaleoTaskInstanceTokenReindexer;
 import com.liferay.portal.workflow.metrics.internal.search.index.SLATaskResultWorkflowMetricsIndexer;
 import com.liferay.portal.workflow.metrics.model.WorkflowMetricsSLADefinition;
 import com.liferay.portal.workflow.metrics.model.WorkflowMetricsSLADefinitionVersion;
@@ -164,8 +166,19 @@ public class WorkflowMetricsSLADefinitionLocalServiceImpl
 				companyId, processId, workflowMetricsSLADefinitionId));
 
 		_workflowMetricsPortalExecutor.execute(
-			() -> _slaTaskResultWorkflowMetricsIndexer.deleteDocuments(
-				companyId, processId, workflowMetricsSLADefinitionId));
+			() -> {
+				_slaTaskResultWorkflowMetricsIndexer.deleteDocuments(
+					companyId, processId, workflowMetricsSLADefinitionId);
+
+				_searchEngineAdapter.execute(
+					new RefreshIndexRequest(
+						_indexNameBuilder.getIndexName(companyId) +
+							WorkflowMetricsIndexNameConstants.
+								SUFFIX_SLA_TASK_RESULT));
+
+				_slaKaleoTaskInstanceTokenReindexer.reindex(
+					companyId, processId);
+			});
 	}
 
 	@Override
@@ -306,8 +319,19 @@ public class WorkflowMetricsSLADefinitionLocalServiceImpl
 		}
 
 		_workflowMetricsPortalExecutor.execute(
-			() -> _slaTaskResultWorkflowMetricsIndexer.deleteDocuments(
-				companyId, processId, workflowMetricsSLADefinitionId));
+			() -> {
+				_slaTaskResultWorkflowMetricsIndexer.deleteDocuments(
+					companyId, processId, workflowMetricsSLADefinitionId);
+
+				_searchEngineAdapter.execute(
+					new RefreshIndexRequest(
+						_indexNameBuilder.getIndexName(companyId) +
+							WorkflowMetricsIndexNameConstants.
+								SUFFIX_SLA_TASK_RESULT));
+
+				_slaKaleoTaskInstanceTokenReindexer.reindex(
+					companyId, processId);
+			});
 
 		return workflowMetricsSLADefinition;
 	}
@@ -590,6 +614,10 @@ public class WorkflowMetricsSLADefinitionLocalServiceImpl
 	@Reference
 	private SLAInstanceResultWorkflowMetricsIndexer
 		_slaInstanceResultWorkflowMetricsIndexer;
+
+	@Reference
+	private SLAKaleoTaskInstanceTokenReindexer
+		_slaKaleoTaskInstanceTokenReindexer;
 
 	@Reference
 	private SLATaskResultWorkflowMetricsIndexer

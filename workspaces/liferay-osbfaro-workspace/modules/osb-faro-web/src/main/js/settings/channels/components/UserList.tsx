@@ -12,7 +12,7 @@ import RowActions from 'shared/components/RowActions';
 import SearchableTableModal from 'shared/components/modals/SearchableTableModal';
 import Table from 'shared/components/table';
 import {ActionTypes} from 'shared/context/selection';
-import {addAlert} from 'shared/actions/alerts';
+import {addAlert} from 'shared/util/alerts';
 import {Alert} from 'shared/types';
 import {compose, withPaginationBar, withToolbar} from 'shared/hoc';
 import {connect, ConnectedProps} from 'react-redux';
@@ -72,18 +72,15 @@ const UserListNav: React.FC<{
 		</Nav.Item>
 	</Nav>
 );
-const connector = connect(
-	(store: RootState, {groupId}: {groupId: string}) => ({
-		timeZoneId: store.getIn([
-			'projects',
-			groupId,
-			'data',
-			'timeZone',
-			'timeZoneId',
-		]),
-	}),
-	{addAlert}
-);
+const connector = connect((store: RootState, {groupId}: {groupId: string}) => ({
+	timeZoneId: store.getIn([
+		'projects',
+		groupId,
+		'data',
+		'timeZone',
+		'timeZoneId',
+	]),
+}));
 
 type PropsFromRedux = ConnectedProps<typeof connector>;
 
@@ -95,7 +92,6 @@ interface IUserListProps extends PropsFromRedux, IPaginationUnsorted {
 }
 
 const UserList: React.FC<IUserListProps> = ({
-	addAlert,
 	authorized,
 	groupId,
 	id,

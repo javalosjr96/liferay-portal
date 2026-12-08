@@ -3,12 +3,12 @@
  * SPDX-License-Identifier: LGPL-2.1-or-later OR LicenseRef-Liferay-DXP-EULA-2.0.0-2023-06
  */
 
-import ClayAlert from '@clayui/alert';
 import React, {useContext, useEffect, useMemo, useRef, useState} from 'react';
 
 import FrontendDataSetContext, {
 	IFrontendDataSetContext,
 } from '../../FrontendDataSetContext';
+import ViewErrorAlert from '../ViewErrorAlert';
 
 import type {
 	FDSVisualizationMode,
@@ -20,12 +20,48 @@ import type {
 
 interface IClientExtensionViewProps {
 	items: Array<FDSVisualizationModeItem>;
+	moduleURL?: string;
 	onItemSelectionChange: (
 		item: FDSVisualizationModeItem,
 		forceSingleSelection: boolean
 	) => void;
 	schema?: FDSVisualizationModeSchema;
 	visualizationMode?: FDSVisualizationMode;
+}
+
+export function getModuleURL(contentRendererModuleURL?: string) {
+	return contentRendererModuleURL?.replace(/^\S+ from /, '');
+}
+
+function getModuleScope(moduleURL: string) {
+	try {
+		const {origin, pathname} = new URL(moduleURL, window.location.href);
+
+		const directory = pathname.slice(0, pathname.lastIndexOf('/') + 1);
+
+		return directory.length > 1 ? origin + directory : moduleURL;
+	}
+	catch {
+		return moduleURL;
+	}
+}
+
+function isModuleFile(moduleURL: string | undefined, filename?: string) {
+	return (
+		!!moduleURL &&
+		!!filename &&
+		(filename === moduleURL ||
+			filename.startsWith(getModuleScope(moduleURL)))
+	);
+}
+
+function isFromModule(moduleURL: string | undefined, error: unknown) {
+	return (
+		!!moduleURL &&
+		error instanceof Error &&
+		typeof error.stack === 'string' &&
+		error.stack.includes(getModuleScope(moduleURL))
+	);
 }
 
 function logError(
@@ -43,6 +79,7 @@ function logError(
 
 export default function ClientExtensionView({
 	items,
+	moduleURL,
 	onItemSelectionChange,
 	schema,
 	visualizationMode,
@@ -65,6 +102,10 @@ export default function ClientExtensionView({
 		loadDataRef.current = loadData;
 		onItemSelectionChangeRef.current = onItemSelectionChange;
 	});
+
+	useEffect(() => {
+		setError(false);
+	}, [items]);
 
 	const args = useMemo<FDSVisualizationModeArgs>(
 		() => ({
@@ -128,6 +169,40 @@ export default function ClientExtensionView({
 	}, [args, error, visualizationMode]);
 
 	useEffect(() => {
+
+		// Errors thrown from async callbacks, unhandled promise rejections and
+		// DOM event listeners do not reach the try/catch blocks above, so
+		// listen globally and only react to those originating in this module.
+
+		const handleError = (event: ErrorEvent) => {
+			if (
+				isModuleFile(moduleURL, event.filename) ||
+				isFromModule(moduleURL, event.error)
+			) {
+				logError(visualizationMode, event.error ?? event.message);
+
+				setError(true);
+			}
+		};
+
+		const handleRejection = (event: PromiseRejectionEvent) => {
+			if (isFromModule(moduleURL, event.reason)) {
+				logError(visualizationMode, event.reason);
+
+				setError(true);
+			}
+		};
+
+		window.addEventListener('error', handleError);
+		window.addEventListener('unhandledrejection', handleRejection);
+
+		return () => {
+			window.removeEventListener('error', handleError);
+			window.removeEventListener('unhandledrejection', handleRejection);
+		};
+	}, [moduleURL, visualizationMode]);
+
+	useEffect(() => {
 		const {current: container} = containerRef;
 
 		return () => {
@@ -148,17 +223,7 @@ export default function ClientExtensionView({
 
 	return (
 		<>
-			{error && (
-				<ClayAlert
-					className="m-3"
-					displayType="danger"
-					title={Liferay.Language.get('error')}
-				>
-					{Liferay.Language.get(
-						'this-visualization-mode-could-not-be-displayed'
-					)}
-				</ClayAlert>
-			)}
+			{error && <ViewErrorAlert />}
 
 			<div hidden={error} ref={containerRef} />
 		</>
@@ -166,14 +231,21 @@ export default function ClientExtensionView({
 }
 
 export function getClientExtensionViewComponent(
-	visualizationMode?: FDSVisualizationMode
+	visualizationMode: FDSVisualizationMode,
+	contentRendererModuleURL: string
 ) {
+	const moduleURL = getModuleURL(contentRendererModuleURL);
+
 	return function VisualizationModeClientExtensionView(
-		props: Omit<IClientExtensionViewProps, 'visualizationMode'>
+		props: Omit<
+			IClientExtensionViewProps,
+			'moduleURL' | 'visualizationMode'
+		>
 	) {
 		return (
 			<ClientExtensionView
 				{...props}
+				moduleURL={moduleURL}
 				visualizationMode={visualizationMode}
 			/>
 		);

@@ -11,6 +11,7 @@ import com.liferay.object.exception.NoSuchObjectDefinitionException;
 import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.security.auth.PrincipalException;
 import com.liferay.portal.kernel.test.ReflectionTestUtil;
+import com.liferay.portal.kernel.test.util.ServiceTrackerListTestUtil;
 import com.liferay.portal.kernel.theme.ThemeDisplay;
 import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.kernel.util.WebKeys;
@@ -83,7 +84,8 @@ public class StructureBuilderDisplayContextTest {
 
 		StructureBuilderDisplayContext structureBuilderDisplayContext =
 			new StructureBuilderDisplayContext(
-				List.of(_cmsStructureObjectFolderContributor),
+				ServiceTrackerListTestUtil.create(
+					List.of(_cmsStructureObjectFolderContributor)),
 				mockHttpServletRequest, null, _objectDefinitionResourceFactory,
 				null);
 

@@ -42,20 +42,28 @@ const SEGMENTS_LANGUAGE_MAP = {
 	)
 };
 
-const SegmentProfile = ({renderContent}) => {
+export const DISTRIBUTION_TAB_ID = 'distribution';
+
+export const INTEREST_TAB_ID = 'interest';
+
+export const INTERESTS_TAB_ID = 'interests';
+
+export const MEMBERSHIP_TAB_ID = 'membership';
+
+export const OVERVIEW_TAB_ID = 'overview';
+
+const SegmentProfile = ({renderContent, tabId}) => {
 	const {selectedChannel} = useContext(ChannelContext);
+
+	const config = usePageConfig();
 
 	const {
 		channelId,
 		editSegmentURL,
-		friendlyURL,
 		groupId,
-		params,
-		segmentsURL
-	} = usePageConfig();
-
-	const {id} = params;
-
+		params: {id},
+		segmentsURL,
+	} = config;
 
 	const {deleteSegments, deleteSegmentsModal} = useDeleteSegments(groupId);
 	const notificationsModal = useModal();
@@ -123,7 +131,7 @@ const SegmentProfile = ({renderContent}) => {
 		deleteSegments({
 			ids: [id],
 			name: segmentDetails.name,
-			onSuccess: () => window.location.assign(segmentsURL)
+			onSuccess: () => Liferay.Util.navigate(segmentsURL)
 		});
 	};
 
@@ -144,7 +152,7 @@ const SegmentProfile = ({renderContent}) => {
 						channelId,
 						groupId,
 						label: selectedChannel && selectedChannel.name
-					}),
+					}, config),
 					breadcrumbs.getSegments(segmentsURL),
 					breadcrumbs.getEntityName({label: segmentDetails.name})
 				]}
@@ -170,7 +178,7 @@ const SegmentProfile = ({renderContent}) => {
 										'edit-segment'
 									)
 								},
-								...(isBatch && friendlyURL === '/segment'
+								...(isBatch && tabId === OVERVIEW_TAB_ID
 									? [
 											{
 												icon: {symbol: 'download'},
@@ -192,9 +200,7 @@ const SegmentProfile = ({renderContent}) => {
 											}
 										]
 									: []),
-								...(isBatch &&
-								friendlyURL ===
-									'/segment-membership'
+								...(isBatch && tabId === MEMBERSHIP_TAB_ID
 									? [
 											{
 												icon: {symbol: 'download'},
@@ -265,7 +271,8 @@ const SegmentProfile = ({renderContent}) => {
 };
 
 SegmentProfile.propTypes = {
-	renderContent: PropTypes.func.isRequired
+	renderContent: PropTypes.func.isRequired,
+	tabId: PropTypes.string.isRequired
 };
 
 export default SegmentProfile;

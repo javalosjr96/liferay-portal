@@ -5,13 +5,15 @@
 
 package com.liferay.osb.faro.web.internal.events;
 
+import com.liferay.petra.string.StringPool;
 import com.liferay.portal.kernel.events.Action;
 import com.liferay.portal.kernel.events.ActionException;
 import com.liferay.portal.kernel.events.LifecycleAction;
 import com.liferay.portal.kernel.log.Log;
 import com.liferay.portal.kernel.log.LogFactoryUtil;
 import com.liferay.portal.kernel.theme.ThemeDisplay;
-import com.liferay.portal.kernel.util.GetterUtil;
+import com.liferay.portal.kernel.util.ParamUtil;
+import com.liferay.portal.kernel.util.Portal;
 import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.kernel.util.Validator;
 import com.liferay.portal.kernel.util.WebKeys;
@@ -20,6 +22,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import org.osgi.service.component.annotations.Component;
+import org.osgi.service.component.annotations.Reference;
 
 /**
  * @author Leilany Ulisses
@@ -45,17 +48,14 @@ public class FaroLoginPreAction extends Action {
 					httpServletRequest.getRequestURI(), "/c/portal/login") &&
 				themeDisplay.isSignedIn()) {
 
-				String redirect = GetterUtil.getString(
-					httpServletRequest.getParameter("redirect"));
+				String redirect = _portal.escapeRedirect(
+					ParamUtil.getString(httpServletRequest, "redirect"));
 
-				if (Validator.isNotNull(redirect) &&
-					redirect.contains("/workspace")) {
+				if (Validator.isNull(redirect)) {
+					redirect = StringPool.SLASH;
+				}
 
-					httpServletResponse.sendRedirect(redirect);
-				}
-				else {
-					httpServletResponse.sendRedirect("/");
-				}
+				httpServletResponse.sendRedirect(redirect);
 			}
 		}
 		catch (Exception exception) {
@@ -65,5 +65,8 @@ public class FaroLoginPreAction extends Action {
 
 	private static final Log _log = LogFactoryUtil.getLog(
 		FaroLoginPreAction.class);
+
+	@Reference
+	private Portal _portal;
 
 }

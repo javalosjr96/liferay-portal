@@ -20,7 +20,7 @@ import com.liferay.commerce.exception.DuplicateCommerceOrderItemException;
 import com.liferay.commerce.exception.GuestCartItemMaxAllowedException;
 import com.liferay.commerce.exception.NoSuchOrderItemException;
 import com.liferay.commerce.exception.ProductBundleException;
-import com.liferay.commerce.helper.CommerceShippingHelper;
+import com.liferay.commerce.internal.util.CommerceAddressUtil;
 import com.liferay.commerce.internal.util.CommercePriceConverterUtil;
 import com.liferay.commerce.inventory.constants.CommerceInventoryConstants;
 import com.liferay.commerce.inventory.exception.CommerceInventoryWarehouseItemUnitOfMeasureKeyException;
@@ -67,6 +67,7 @@ import com.liferay.commerce.service.base.CommerceOrderItemLocalServiceBaseImpl;
 import com.liferay.commerce.service.persistence.CommerceOrderPersistence;
 import com.liferay.commerce.tax.CommerceTaxCalculation;
 import com.liferay.commerce.util.CommerceOrderItemThreadLocal;
+import com.liferay.commerce.util.CommerceShippingUtil;
 import com.liferay.expando.kernel.service.ExpandoRowLocalService;
 import com.liferay.exportimport.kernel.lar.ExportImportThreadLocal;
 import com.liferay.petra.function.transform.TransformUtil;
@@ -350,7 +351,7 @@ public class CommerceOrderItemLocalServiceImpl
 
 		CommerceOrder commerceOrder = commerceOrderItem.getCommerceOrder();
 
-		if (_commerceShippingHelper.isFreeShipping(commerceOrder)) {
+		if (CommerceShippingUtil.isFreeShipping(commerceOrder)) {
 			commerceOrderLocalService.updateCommerceShippingMethod(
 				commerceOrder.getCommerceOrderId(), 0, null, BigDecimal.ZERO,
 				commerceContext);
@@ -981,6 +982,8 @@ public class CommerceOrderItemLocalServiceImpl
 		CommerceOrderItem commerceOrderItem =
 			commerceOrderItemPersistence.findByPrimaryKey(commerceOrderItemId);
 
+		_validateShippingAddress(commerceOrderItem, shippingAddressId);
+
 		commerceOrderItem.setShippingAddressId(shippingAddressId);
 		commerceOrderItem.setDeliveryGroupName(deliveryGroupName);
 		commerceOrderItem.setPrintedNote(printedNote);
@@ -1003,6 +1006,8 @@ public class CommerceOrderItemLocalServiceImpl
 
 		CommerceOrderItem commerceOrderItem =
 			commerceOrderItemPersistence.findByPrimaryKey(commerceOrderItemId);
+
+		_validateShippingAddress(commerceOrderItem, shippingAddressId);
 
 		commerceOrderItem.setShippingAddressId(shippingAddressId);
 		commerceOrderItem.setDeliveryGroupName(deliveryGroupName);
@@ -3102,6 +3107,21 @@ public class CommerceOrderItemLocalServiceImpl
 		}
 	}
 
+	private void _validateShippingAddress(
+			CommerceOrderItem commerceOrderItem, long shippingAddressId)
+		throws PortalException {
+
+		if (shippingAddressId == commerceOrderItem.getShippingAddressId()) {
+			return;
+		}
+
+		CommerceOrder commerceOrder = commerceOrderItem.getCommerceOrder();
+
+		CommerceAddressUtil.validateCommerceAddress(
+			commerceOrder.getCommerceAccountId(), shippingAddressId,
+			commerceOrder.getCommerceOrderId());
+	}
+
 	private static final String[] _SELECTED_FIELD_NAMES = {
 		Field.ENTRY_CLASS_PK, Field.COMPANY_ID, Field.UID
 	};
@@ -3149,9 +3169,6 @@ public class CommerceOrderItemLocalServiceImpl
 
 	@Reference
 	private CommerceProductPriceCalculation _commerceProductPriceCalculation;
-
-	@Reference
-	private CommerceShippingHelper _commerceShippingHelper;
 
 	@Reference
 	private CommerceTaxCalculation _commerceTaxCalculation;

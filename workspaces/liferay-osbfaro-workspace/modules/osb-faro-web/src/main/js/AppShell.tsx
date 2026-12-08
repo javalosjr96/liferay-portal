@@ -1,4 +1,3 @@
-import AlertFeed from 'shared/components/AlertFeed';
 import Loading from 'shared/components/Loading';
 import React, {Suspense, useEffect, useState} from 'react';
 import TrackingConsentBanner from 'shared/components/TrackingConsentBanner';
@@ -6,8 +5,9 @@ import {FaroEnv} from 'shared/util/constants';
 import {Pendo, TrackingConsentValues} from 'shared/util/pendo';
 import {Project} from 'shared/util/records';
 import {syncAIHubChatbot} from 'shared/util/ai-hub-chatbot';
-import {useFetchCurrentUser} from 'shared/hooks/useCurrentUser';
+import {resolveLocale, setLocale} from 'shared/util/locale';
 import {useSelector} from 'react-redux';
+import {usePageConfig} from 'shared/context/pageConfig';
 
 interface IAppShellProps {
 	children: React.ReactNode;
@@ -15,22 +15,31 @@ interface IAppShellProps {
 }
 
 const AppShell: React.FC<IAppShellProps> = ({children, groupId}) => {
+	const {currentUser} = usePageConfig();
+
 	const projectGroupId = groupId ?? '0';
 
 	const project: Project = useSelector<any, any>((state) =>
 		state.getIn(['projects', projectGroupId, 'data'])
 	);
 
-	const {data: currentUser, loading} = useFetchCurrentUser(projectGroupId);
-
 	const [trackingConsent, setTrackingConsent] =
 		useState<TrackingConsentValues | null>(null);
 
-	// The chatbot is provisioned per workspace, so it follows the route.
+	useEffect(() => {
+		setLocale(resolveLocale(currentUser.languageId));
+	}, [currentUser.languageId]);
+
+	// The chatbot is provisioned per workspace, so it follows the workspace
+	// of the page.
+
+	const workspace = project?.friendlyURL
+		? project.friendlyURL.substring(1)
+		: groupId;
 
 	useEffect(() => {
-		syncAIHubChatbot(groupId);
-	}, [groupId]);
+		syncAIHubChatbot(workspace);
+	}, [workspace]);
 
 	// The stored cookie decides whether Pendo may start. `trackingConsent` is
 	// not read here: it only re-runs the effect once the banner stores a
@@ -50,14 +59,8 @@ const AppShell: React.FC<IAppShellProps> = ({children, groupId}) => {
 		}
 	}, [currentUser?.id, project?.groupId, trackingConsent]);
 
-	if (loading) {
-		return <Loading />;
-	}
-
 	return (
 		<>
-			<AlertFeed />
-
 			<Suspense fallback={<Loading />}>{children}</Suspense>
 
 			{!!currentUser?.id && FARO_ENV === FaroEnv.Production && (

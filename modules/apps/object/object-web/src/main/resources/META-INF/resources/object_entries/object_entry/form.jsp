@@ -406,7 +406,9 @@ if (ParamUtil.getBoolean(request, "showHeader", true)) {
 								}
 							)
 								.then((response) => {
-									Liferay.fire('submitButtonClicked');
+									Liferay.fire(
+										'<portlet:namespace />submitButtonClicked'
+									);
 
 									if (response.status === 401) {
 										window.location.reload();
@@ -508,10 +510,10 @@ if (ParamUtil.getBoolean(request, "showHeader", true)) {
 
 											alertElement.insertAdjacentHTML(
 												'afterbegin',
-												"<span class='alert-indicator'><svg class='lexicon-icon lexicon-icon-exclamation-full' focusable='false' role='presentation'><use xlink:href='/o/admin-theme/images/clay/icons.svg#exclamation-full'/></svg> <strong class='lead'>Error:</strong></span>"
+												"<span class='alert-indicator'><svg class='lexicon-icon lexicon-icon-times-circle-full' focusable='false' role='presentation'><use xlink:href='/o/admin-theme/images/clay/icons.svg#times-circle-full'/></svg> <strong class='lead'>Error:</strong></span>"
 											);
 
-											alertElement.insertAdjacentHTML(
+											alertElement.insertAdjacentText(
 												'beforeend',
 												error.errorMessage
 											);

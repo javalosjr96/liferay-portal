@@ -13,7 +13,7 @@ import com.liferay.change.tracking.service.CTCollectionLocalService;
 import com.liferay.change.tracking.service.CTEntryLocalService;
 import com.liferay.change.tracking.spi.display.CTDisplayRenderer;
 import com.liferay.change.tracking.spi.display.CTDisplayRendererRegistry;
-import com.liferay.diff.DiffHtml;
+import com.liferay.diff.util.DiffHtmlUtil;
 import com.liferay.fragment.contributor.FragmentCollectionContributorRegistry;
 import com.liferay.fragment.entry.processor.constants.FragmentEntryProcessorConstants;
 import com.liferay.fragment.model.FragmentEntry;
@@ -145,9 +145,6 @@ public class GetLayoutContentChangesMVCResourceCommandTest {
 
 		JSONArray jsonArray = jsonObject.getJSONArray("layoutContentChanges");
 
-		Assert.assertEquals(
-			fragmentEntryLinkCTEntryIds.length, jsonArray.length());
-
 		for (int i = 0; i < jsonArray.length(); i++) {
 			JSONObject jsonArrayJSONObject = jsonArray.getJSONObject(i);
 
@@ -167,6 +164,9 @@ public class GetLayoutContentChangesMVCResourceCommandTest {
 				_getTitle(ctEntryId, locale),
 				jsonArrayJSONObject.getString("title"));
 		}
+
+		Assert.assertEquals(
+			fragmentEntryLinkCTEntryIds.length, jsonArray.length());
 	}
 
 	private FragmentEntryLink _addFragmentEntryLinkToLayout(Layout layout)
@@ -291,7 +291,7 @@ public class GetLayoutContentChangesMVCResourceCommandTest {
 					ctEntry.getModelClassPK());
 		}
 
-		return _diffHtml.diff(
+		return DiffHtmlUtil.diff(
 			new UnsyncStringReader(
 				_getFragmentEntryLinkPreview(
 					productionFragmentEntryLink, mockLiferayResourceRequest,
@@ -372,9 +372,6 @@ public class GetLayoutContentChangesMVCResourceCommandTest {
 	private CTEntryLocalService _ctEntryLocalService;
 
 	private FragmentEntryLink _deletedFragmentEntryLink;
-
-	@Inject
-	private DiffHtml _diffHtml;
 
 	@Inject
 	private FragmentCollectionContributorRegistry

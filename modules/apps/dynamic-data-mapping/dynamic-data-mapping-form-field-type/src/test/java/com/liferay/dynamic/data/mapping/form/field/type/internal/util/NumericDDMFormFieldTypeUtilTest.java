@@ -81,9 +81,9 @@ public class NumericDDMFormFieldTypeUtilTest
 			NumericDDMFormFieldTypeUtil.getParameters(
 				"integer", ddmFormField, new DDMFormFieldRenderingContext());
 
-		Assert.assertEquals(parameters.toString(), 2, parameters.size());
 		Assert.assertTrue(parameters.containsKey("inputMask"));
 		Assert.assertTrue(parameters.containsKey("inputMaskFormat"));
+		Assert.assertEquals(parameters.toString(), 2, parameters.size());
 	}
 
 	@Test
@@ -98,7 +98,6 @@ public class NumericDDMFormFieldTypeUtilTest
 				"double", new DDMFormField("field", "numeric"),
 				ddmFormFieldRenderingContext);
 
-		Assert.assertEquals(parameters.toString(), 2, parameters.size());
 		Assert.assertEquals(
 			HashMapBuilder.put(
 				"en_US",
@@ -123,6 +122,8 @@ public class NumericDDMFormFieldTypeUtilTest
 				"thousandsSeparator", ","
 			).build(),
 			parameters.get("symbols"));
+
+		Assert.assertEquals(parameters.toString(), 2, parameters.size());
 	}
 
 	@Test
@@ -138,14 +139,13 @@ public class NumericDDMFormFieldTypeUtilTest
 	private void _assertInputMaskParametersDouble(
 		Map<String, Object> parameters) {
 
-		Assert.assertEquals(parameters.toString(), 6, parameters.size());
-
 		Assert.assertTrue(parameters.containsKey("append"));
 		Assert.assertTrue(parameters.containsKey("appendType"));
 		Assert.assertTrue(parameters.containsKey("decimalPlaces"));
 		Assert.assertTrue(parameters.containsKey("inputMask"));
 		Assert.assertTrue(parameters.containsKey("numericInputMask"));
 		Assert.assertTrue(parameters.containsKey("symbols"));
+		Assert.assertEquals(parameters.toString(), 6, parameters.size());
 	}
 
 }

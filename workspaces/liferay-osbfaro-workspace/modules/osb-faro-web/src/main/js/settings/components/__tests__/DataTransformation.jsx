@@ -4,12 +4,12 @@ import React from 'react';
 import {DataTransformation, processFieldMappings} from '../DataTransformation';
 import {fromJS} from 'immutable';
 import {InMemoryCache} from '@apollo/client';
-import {MemoryRouter, Route, Routes as RouterRoutes} from 'react-router-dom';
 import {MockedProvider} from '@apollo/client/testing';
 import {mockFieldMapping, mockMapping} from 'test/data';
 import {Provider} from 'react-redux';
-import {render} from '@testing-library/react';
+import {render, screen} from '@testing-library/react';
 import {waitForLoadingToBeRemoved} from 'test/helpers';
+import {mockPageConfig, WorkspacePage} from 'test/mock-page-context';
 
 const defaultProps = {
 	groupId: '23',
@@ -17,29 +17,24 @@ const defaultProps = {
 	onSubmit: jest.fn()
 };
 
-const WrappedComponent = props => (
+const WrappedComponent = ({ldpEnabled, ...props}) => (
 	<Provider store={mockStore()}>
-		<MemoryRouter
-			initialEntries={['/workspace/23/settings/data-source/123']}
-		>
-			<RouterRoutes>
-				<Route
-					element={
-						<MockedProvider
-							cache={
-								new InMemoryCache({
-									addTypename: false,
-									freezeResults: false
-								})
-							}
-						>
-							<DataTransformation {...defaultProps} {...props} />
-						</MockedProvider>
-					}
-					path='/workspace/:groupId/settings/data-source/:id/*'
+		<WorkspacePage ldpEnabled={ldpEnabled} params={{id: '123'}}>
+			<MockedProvider
+				cache={
+					new InMemoryCache({
+						addTypename: false,
+						freezeResults: false
+					})
+				}
+			>
+				<DataTransformation
+					{...defaultProps}
+					pageConfig={mockPageConfig({ldpEnabled})}
+					{...props}
 				/>
-			</RouterRoutes>
-		</MemoryRouter>
+			</MockedProvider>
+		</WorkspacePage>
 	</Provider>
 );
 
@@ -114,5 +109,27 @@ describe('DataTransformation', () => {
 		await waitForLoadingToBeRemoved(document.body);
 
 		expect(getByText(/^done$/i)).toBeDisabled();
+	});
+
+	it('names Liferay Data Platform in the mapping instructions, column and field placeholder for an LDP workspace', async () => {
+		API.dataSource.fetchMappings.mockReturnValue(
+			Promise.resolve([mockMapping('No default match')])
+		);
+
+		render(<WrappedComponent ldpEnabled />);
+
+		await waitForLoadingToBeRemoved(document.body);
+
+		expect(
+			screen.getByText(
+				/you may only map one source data field to a single liferay data platform field\.$/i
+			)
+		).toBeInTheDocument();
+		expect(
+			screen.getByText(/^liferay data platform field$/i)
+		).toBeInTheDocument();
+		expect(
+			screen.getByText(/^select liferay data platform field$/i)
+		).toBeInTheDocument();
 	});
 });

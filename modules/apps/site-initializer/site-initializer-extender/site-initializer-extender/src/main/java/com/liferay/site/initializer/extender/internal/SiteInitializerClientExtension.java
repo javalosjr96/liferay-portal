@@ -24,7 +24,6 @@ import com.liferay.portal.kernel.service.CompanyLocalService;
 import com.liferay.portal.kernel.service.ServiceContext;
 import com.liferay.portal.kernel.service.ServiceContextThreadLocal;
 import com.liferay.portal.kernel.service.UserLocalService;
-import com.liferay.portal.kernel.theme.ThemeDisplay;
 import com.liferay.portal.kernel.transaction.Propagation;
 import com.liferay.portal.kernel.transaction.TransactionConfig;
 import com.liferay.portal.kernel.transaction.TransactionInvokerUtil;
@@ -34,13 +33,10 @@ import com.liferay.portal.kernel.util.PropsKeys;
 import com.liferay.portal.kernel.util.PropsUtil;
 import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.kernel.util.Validator;
-import com.liferay.portal.kernel.util.WebKeys;
 import com.liferay.portal.security.permission.PermissionCacheUtil;
 import com.liferay.portal.vulcan.multipart.BinaryFile;
 import com.liferay.portal.vulcan.multipart.MultipartBody;
 import com.liferay.site.initializer.extender.SiteInitializerUtil;
-
-import jakarta.servlet.http.HttpServletRequest;
 
 import java.io.File;
 import java.io.IOException;
@@ -81,7 +77,7 @@ public class SiteInitializerClientExtension
 
 		if (Validator.isNull(
 				headers.get("Liferay-Client-Extension-Site-Initializer")) ||
-			_isAlreadyProcessed(bundle)) {
+			_isProcessed(bundle)) {
 
 			return null;
 		}
@@ -92,6 +88,8 @@ public class SiteInitializerClientExtension
 
 		try {
 			_initialize(bundle, headers);
+
+			_markProcessed(bundle);
 		}
 		catch (Throwable throwable) {
 			throw new RuntimeException(throwable);
@@ -132,31 +130,14 @@ public class SiteInitializerClientExtension
 			User user)
 		throws Exception {
 
+		SiteResource.Builder builder = _siteResourceFactory.create();
 		ServiceContext serviceContext =
 			ServiceContextThreadLocal.getServiceContext();
-
-		HttpServletRequest httpServletRequest = serviceContext.getRequest();
-
-		ThemeDisplay themeDisplay =
-			(ThemeDisplay)httpServletRequest.getAttribute(
-				WebKeys.THEME_DISPLAY);
-
-		// LayoutServiceContextHelper#getServiceContextAutoCloseable ensures
-		// the wrapped HTTP servlet request has an attribute for WebKeys#LAYOUT
-		// and WebKeys#THEME_DISPLAY. However, fragments are processed with
-		// com.liferay.taglib.portletext.RuntimeTag which grabs the original
-		// HTTP servlet request.
-
-		httpServletRequest.setAttribute(
-			WebKeys.LAYOUT, themeDisplay.getLayout());
-		httpServletRequest.setAttribute(WebKeys.THEME_DISPLAY, themeDisplay);
-
-		SiteResource.Builder builder = _siteResourceFactory.create();
 
 		SiteResource siteResource = builder.user(
 			user
 		).httpServletRequest(
-			httpServletRequest
+			serviceContext.getRequest()
 		).build();
 
 		return siteResource.putSiteSiteInitializer(
@@ -229,30 +210,35 @@ public class SiteInitializerClientExtension
 		}
 	}
 
-	private boolean _isAlreadyProcessed(Bundle bundle) {
-		String lastModifiedString = String.valueOf(bundle.getLastModified());
-
+	private boolean _isProcessed(Bundle bundle) {
 		File file = bundle.getDataFile(
 			".liferay-client-extension-site-initializer");
 
 		try {
 			if ((file != null) && file.exists() &&
-				Objects.equals(FileUtil.read(file), lastModifiedString)) {
+				Objects.equals(
+					FileUtil.read(file),
+					String.valueOf(bundle.getLastModified()))) {
 
 				return true;
 			}
-
-			if (!file.exists()) {
-				file.createNewFile();
-			}
-
-			FileUtil.write(file, lastModifiedString, true);
 		}
 		catch (IOException ioException) {
 			ReflectionUtil.throwException(ioException);
 		}
 
 		return false;
+	}
+
+	private void _markProcessed(Bundle bundle) throws IOException {
+		File file = bundle.getDataFile(
+			".liferay-client-extension-site-initializer");
+
+		if (!file.exists()) {
+			file.createNewFile();
+		}
+
+		FileUtil.write(file, String.valueOf(bundle.getLastModified()), true);
 	}
 
 	private static final ObjectMapper _objectMapper = new ObjectMapper();

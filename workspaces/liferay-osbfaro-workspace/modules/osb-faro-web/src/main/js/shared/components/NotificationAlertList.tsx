@@ -3,19 +3,17 @@ import ClayLink from '@clayui/link';
 import EmbeddedAlertList from 'shared/components/EmbeddedAlertList';
 import React from 'react';
 import TimeZoneAlert from './TimeZoneAlert';
-import {addAlert} from 'shared/actions/alerts';
+import {addAlert} from 'shared/util/alerts';
 import {Alert} from 'shared/types';
-import {connect, ConnectedProps} from 'react-redux';
 import {
 	NotificationSubtypes,
 	NotificationTypes,
 } from 'shared/util/records/Notification';
-import {Routes, toRoute} from 'shared/util/router';
 import {useRequest} from 'shared/hooks/useRequest';
+import {setUriQueryValues} from 'shared/util/url';
+import {usePageConfig} from 'shared/context/pageConfig';
 
-type PropsFromRedux = ConnectedProps<typeof connector>;
-
-interface INotificationAlertListProps extends PropsFromRedux {
+interface INotificationAlertListProps {
 	data: {
 		id: string;
 		modifiedTime: string;
@@ -29,6 +27,7 @@ interface INotificationAlertListProps extends PropsFromRedux {
 }
 
 type NotificationStrategyParams = {
+	eventDefinitionsURL: string;
 	groupId: string;
 	modifiedTime: number;
 	notificationId: string;
@@ -58,7 +57,7 @@ const notificationStrategies = new Map<string, Function>([
 	[
 		NotificationSubtypes.BlockedEventsLimit,
 		({
-			groupId,
+			eventDefinitionsURL,
 			notificationId,
 			onClose,
 			stripe,
@@ -77,9 +76,11 @@ const notificationStrategies = new Map<string, Function>([
 
 					<ClayLink
 						className="button-root py-0"
-						href={toRoute(
-							Routes.SETTINGS_DEFINITIONS_EVENTS_BLOCK_LIST,
-							{groupId}
+						href={setUriQueryValues(
+							{
+								tab: 'block-list',
+							},
+							eventDefinitionsURL
 						)}
 						small
 					>
@@ -93,8 +94,6 @@ const notificationStrategies = new Map<string, Function>([
 		}),
 	],
 ]);
-
-const connector = connect(null, {addAlert});
 
 export const useNotificationsAPI = (groupId: string) => {
 	const response = useRequest({
@@ -110,7 +109,6 @@ export const useNotificationsAPI = (groupId: string) => {
 };
 
 const NotificationAlertList: React.FC<INotificationAlertListProps> = ({
-	addAlert,
 	data = [],
 	groupId,
 	loading,
@@ -118,6 +116,8 @@ const NotificationAlertList: React.FC<INotificationAlertListProps> = ({
 	stripe = false,
 	subtypes = [NotificationSubtypes.TimeZoneChanged],
 }) => {
+	const {eventDefinitionsURL} = usePageConfig();
+
 	if (loading || !data?.length) return null;
 
 	const removeNotification = (notificationId: string) => {
@@ -152,6 +152,7 @@ const NotificationAlertList: React.FC<INotificationAlertListProps> = ({
 
 		if (transformer) {
 			return transformer({
+				eventDefinitionsURL,
 				groupId,
 				modifiedTime: Number(modifiedTime),
 				notificationId: id,
@@ -169,4 +170,4 @@ const NotificationAlertList: React.FC<INotificationAlertListProps> = ({
 	);
 };
 
-export default connector(NotificationAlertList);
+export default NotificationAlertList;

@@ -19,8 +19,10 @@ import com.liferay.layout.page.template.model.LayoutPageTemplateEntry;
 import com.liferay.layout.page.template.test.util.DisplayPageTemplateTestUtil;
 import com.liferay.layout.test.util.ContentLayoutTestUtil;
 import com.liferay.layout.test.util.LayoutTestUtil;
+import com.liferay.petra.lang.SafeCloseable;
 import com.liferay.petra.string.StringBundler;
 import com.liferay.petra.string.StringPool;
+import com.liferay.portal.kernel.language.Language;
 import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.model.Layout;
 import com.liferay.portal.kernel.portlet.constants.FriendlyURLResolverConstants;
@@ -30,7 +32,9 @@ import com.liferay.portal.kernel.service.ServiceContext;
 import com.liferay.portal.kernel.service.ServiceContextThreadLocal;
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.rule.DeleteAfterTestRun;
+import com.liferay.portal.kernel.test.util.CompanyTestUtil;
 import com.liferay.portal.kernel.test.util.GroupTestUtil;
+import com.liferay.portal.kernel.test.util.PrefsPropsTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
@@ -38,9 +42,15 @@ import com.liferay.portal.kernel.theme.ThemeDisplay;
 import com.liferay.portal.kernel.util.LocaleUtil;
 import com.liferay.portal.kernel.util.Portal;
 import com.liferay.portal.kernel.util.PortalUtil;
+import com.liferay.portal.kernel.util.PropsKeys;
 import com.liferay.portal.kernel.workflow.WorkflowConstants;
 import com.liferay.portal.test.rule.Inject;
 import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
+
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Locale;
+import java.util.Set;
 
 import org.junit.After;
 import org.junit.Assert;
@@ -103,6 +113,55 @@ public class AssetDisplayPageFriendlyURLProviderImplTest {
 
 	@Test
 	public void testGetFriendlyURL() throws Exception {
+		_testGetFriendlyURL();
+		_testGetFriendlyURLPreventsCrossSiteCircularCall();
+		_testGetFriendlyURLWithLayoutUUIDBasedAssetDisplayPage();
+		_testGetFriendlyURLWithSiteLocale();
+		_testGetFriendlyURLWithUnavailableLocale();
+	}
+
+	private void _assertGetFriendlyURL(String urlSeparator) throws Exception {
+		Assert.assertEquals(
+			StringBundler.concat(
+				_portal.getGroupFriendlyURL(
+					_group.getPublicLayoutSet(), _themeDisplay, false, false),
+				urlSeparator,
+				_journalArticle.getUrlTitle(LocaleUtil.getSiteDefault())),
+			_assetDisplayPageFriendlyURLProvider.getFriendlyURL(
+				new InfoItemReference(
+					JournalArticle.class.getName(),
+					_journalArticle.getResourcePrimKey()),
+				LocaleUtil.getSiteDefault(), _themeDisplay));
+	}
+
+	private void _assertGetFriendlyURL(String i18nPath, Locale locale)
+		throws Exception {
+
+		Assert.assertEquals(
+			StringBundler.concat(
+				_themeDisplay.getPortalURL(), i18nPath, "/web",
+				_group.getFriendlyURL(),
+				FriendlyURLResolverConstants.URL_SEPARATOR_JOURNAL_ARTICLE,
+				_journalArticle.getUrlTitle(locale)),
+			_assetDisplayPageFriendlyURLProvider.getFriendlyURL(
+				new InfoItemReference(
+					JournalArticle.class.getName(),
+					_journalArticle.getResourcePrimKey()),
+				locale, _themeDisplay));
+	}
+
+	private void _setUpThemeDisplay(Layout layout) throws Exception {
+		_themeDisplay = ContentLayoutTestUtil.getThemeDisplay(
+			_companyLocalService.getCompany(_group.getCompanyId()), _group,
+			layout);
+
+		_themeDisplay.setPortalURL(
+			"http://localhost:" + PortalUtil.getPortalServerPort(false));
+		_themeDisplay.setServerName("localhost");
+		_themeDisplay.setServerPort(PortalUtil.getPortalServerPort(false));
+	}
+
+	private void _testGetFriendlyURL() throws Exception {
 		_setUpThemeDisplay(
 			_layoutLocalService.getLayout(_assetDisplayPageEntry.getPlid()));
 
@@ -110,8 +169,7 @@ public class AssetDisplayPageFriendlyURLProviderImplTest {
 			FriendlyURLResolverConstants.URL_SEPARATOR_JOURNAL_ARTICLE);
 	}
 
-	@Test
-	public void testGetFriendlyURLPreventsCrossSiteCircularCall()
+	private void _testGetFriendlyURLPreventsCrossSiteCircularCall()
 		throws Exception {
 
 		Group group = GroupTestUtil.addGroup();
@@ -137,8 +195,7 @@ public class AssetDisplayPageFriendlyURLProviderImplTest {
 				LocaleUtil.getSiteDefault(), _themeDisplay));
 	}
 
-	@Test
-	public void testGetFriendlyURLWithLayoutUUIDBasedAssetDisplayPage()
+	private void _testGetFriendlyURLWithLayoutUUIDBasedAssetDisplayPage()
 		throws Exception {
 
 		Layout layout = LayoutTestUtil.addTypePortletLayout(
@@ -164,29 +221,55 @@ public class AssetDisplayPageFriendlyURLProviderImplTest {
 				LocaleUtil.getSiteDefault(), _themeDisplay));
 	}
 
-	private void _assertGetFriendlyURL(String urlSeparator) throws Exception {
-		Assert.assertEquals(
-			StringBundler.concat(
-				_portal.getGroupFriendlyURL(
-					_group.getPublicLayoutSet(), _themeDisplay, false, false),
-				urlSeparator,
-				_journalArticle.getUrlTitle(LocaleUtil.getSiteDefault())),
-			_assetDisplayPageFriendlyURLProvider.getFriendlyURL(
-				new InfoItemReference(
-					JournalArticle.class.getName(),
-					_journalArticle.getResourcePrimKey()),
-				LocaleUtil.getSiteDefault(), _themeDisplay));
+	private void _testGetFriendlyURLWithSiteLocale() throws Exception {
+		Set<Locale> availableLocales = _language.getCompanyAvailableLocales(
+			_group.getCompanyId());
+		Locale defaultLocale = LocaleUtil.getDefault();
+
+		try (SafeCloseable safeCloseable =
+				PrefsPropsTestUtil.swapWithSafeCloseable(
+					_group.getCompanyId(),
+					PropsKeys.LOCALE_PREPEND_FRIENDLY_URL_STYLE, 2)) {
+
+			CompanyTestUtil.resetCompanyLocales(
+				_group.getCompanyId(),
+				Arrays.asList(
+					LocaleUtil.US, LocaleUtil.FRANCE, LocaleUtil.CANADA_FRENCH),
+				LocaleUtil.US);
+
+			GroupTestUtil.updateDisplaySettings(
+				_group.getGroupId(),
+				Arrays.asList(LocaleUtil.CANADA_FRENCH, LocaleUtil.US),
+				LocaleUtil.US);
+
+			_setUpThemeDisplay(
+				_layoutLocalService.getLayout(
+					_assetDisplayPageEntry.getPlid()));
+
+			_assertGetFriendlyURL("/fr", LocaleUtil.CANADA_FRENCH);
+		}
+		finally {
+			CompanyTestUtil.resetCompanyLocales(
+				_group.getCompanyId(), availableLocales, defaultLocale);
+		}
 	}
 
-	private void _setUpThemeDisplay(Layout layout) throws Exception {
-		_themeDisplay = ContentLayoutTestUtil.getThemeDisplay(
-			_companyLocalService.getCompany(_group.getCompanyId()), _group,
-			layout);
+	private void _testGetFriendlyURLWithUnavailableLocale() throws Exception {
+		try (SafeCloseable safeCloseable =
+				PrefsPropsTestUtil.swapWithSafeCloseable(
+					_group.getCompanyId(),
+					PropsKeys.LOCALE_PREPEND_FRIENDLY_URL_STYLE, 2)) {
 
-		_themeDisplay.setPortalURL(
-			"http://localhost:" + PortalUtil.getPortalServerPort(false));
-		_themeDisplay.setServerName("localhost");
-		_themeDisplay.setServerPort(PortalUtil.getPortalServerPort(false));
+			GroupTestUtil.updateDisplaySettings(
+				_group.getGroupId(),
+				Collections.singletonList(LocaleUtil.SPAIN), LocaleUtil.SPAIN);
+
+			_setUpThemeDisplay(
+				_layoutLocalService.getLayout(
+					_assetDisplayPageEntry.getPlid()));
+
+			_assertGetFriendlyURL(StringPool.BLANK, LocaleUtil.US);
+		}
 	}
 
 	private AssetDisplayPageEntry _assetDisplayPageEntry;
@@ -208,6 +291,9 @@ public class AssetDisplayPageFriendlyURLProviderImplTest {
 	private Group _group;
 
 	private JournalArticle _journalArticle;
+
+	@Inject
+	private Language _language;
 
 	@Inject
 	private LayoutLocalService _layoutLocalService;

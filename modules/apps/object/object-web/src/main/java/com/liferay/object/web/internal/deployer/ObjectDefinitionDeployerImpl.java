@@ -14,6 +14,7 @@ import com.liferay.asset.kernel.service.AssetEntryLocalService;
 import com.liferay.asset.kernel.service.AssetTagLocalService;
 import com.liferay.asset.kernel.service.AssetVocabularyLocalService;
 import com.liferay.asset.util.AssetHelper;
+import com.liferay.cdn.info.item.provider.InfoItemCDNCacheTagProvider;
 import com.liferay.document.library.helper.DLURLHelper;
 import com.liferay.document.library.kernel.exception.FileExtensionException;
 import com.liferay.document.library.kernel.exception.FileSizeException;
@@ -48,7 +49,6 @@ import com.liferay.info.item.renderer.InfoItemRendererRegistry;
 import com.liferay.info.item.updater.InfoItemFieldValuesUpdater;
 import com.liferay.info.list.renderer.InfoListRenderer;
 import com.liferay.info.permission.provider.InfoPermissionProvider;
-import com.liferay.info.staging.InfoStagingClassMapper;
 import com.liferay.item.selector.ItemSelectorView;
 import com.liferay.item.selector.ItemSelectorViewDescriptorRenderer;
 import com.liferay.item.selector.criteria.info.item.criterion.InfoItemItemSelectorCriterion;
@@ -93,6 +93,7 @@ import com.liferay.object.web.internal.info.collection.provider.ObjectEntrySingl
 import com.liferay.object.web.internal.info.item.action.ObjectEntryInfoItemActionExecutor;
 import com.liferay.object.web.internal.info.item.creator.ObjectEntryInfoItemCreator;
 import com.liferay.object.web.internal.info.item.provider.ObjectEntryInfoItemActionDetailsProvider;
+import com.liferay.object.web.internal.info.item.provider.ObjectEntryInfoItemCDNCacheTagProvider;
 import com.liferay.object.web.internal.info.item.provider.ObjectEntryInfoItemCapabilitiesProvider;
 import com.liferay.object.web.internal.info.item.provider.ObjectEntryInfoItemCategorizationProvider;
 import com.liferay.object.web.internal.info.item.provider.ObjectEntryInfoItemDetailsProvider;
@@ -110,7 +111,6 @@ import com.liferay.object.web.internal.info.item.updater.ObjectEntryInfoItemFiel
 import com.liferay.object.web.internal.info.item.updater.ObjectEntryInfoItemFriendlyURLUpdater;
 import com.liferay.object.web.internal.info.list.renderer.ObjectEntryTableInfoListRenderer;
 import com.liferay.object.web.internal.info.permission.provider.ObjectEntryInfoPermissionProvider;
-import com.liferay.object.web.internal.info.staging.ObjectEntryInfoStagingClassMapper;
 import com.liferay.object.web.internal.item.selector.ObjectEntryItemSelectorView;
 import com.liferay.object.web.internal.layout.display.page.ObjectEntryLayoutDisplayPageProvider;
 import com.liferay.object.web.internal.notifications.ObjectUserNotificationsDefinition;
@@ -336,6 +336,14 @@ public class ObjectDefinitionDeployerImpl implements ObjectDefinitionDeployer {
 					"item.class.name", objectDefinition.getClassName()
 				).build()),
 			_bundleContext.registerService(
+				InfoItemCDNCacheTagProvider.class,
+				new ObjectEntryInfoItemCDNCacheTagProvider(),
+				HashMapDictionaryBuilder.<String, Object>put(
+					"company.id", objectDefinition.getCompanyId()
+				).put(
+					"item.class.name", objectDefinition.getClassName()
+				).build()),
+			_bundleContext.registerService(
 				InfoItemStatusProvider.class,
 				new ObjectEntryInfoItemStatusProvider(objectDefinition),
 				HashMapDictionaryBuilder.<String, Object>put(
@@ -349,7 +357,8 @@ public class ObjectDefinitionDeployerImpl implements ObjectDefinitionDeployer {
 					infoItemFormProvider,
 					objectDefinition.getObjectDefinitionId(),
 					_objectDefinitionLocalService, _objectEntryLocalService,
-					_objectEntryManagerRegistry, _objectScopeProviderRegistry),
+					_objectEntryManagerRegistry, _objectScopeProviderRegistry,
+					_systemObjectDefinitionManagerRegistry),
 				HashMapDictionaryBuilder.<String, Object>put(
 					"company.id", objectDefinition.getCompanyId()
 				).put(
@@ -390,7 +399,8 @@ public class ObjectDefinitionDeployerImpl implements ObjectDefinitionDeployer {
 				InfoItemFieldValuesUpdater.class,
 				new ObjectEntryInfoItemFieldValuesUpdater(
 					infoItemFormProvider, _objectEntryManagerRegistry,
-					_objectScopeProviderRegistry),
+					_objectScopeProviderRegistry,
+					_systemObjectDefinitionManagerRegistry),
 				HashMapDictionaryBuilder.<String, Object>put(
 					"company.id", objectDefinition.getCompanyId()
 				).put(
@@ -483,14 +493,6 @@ public class ObjectDefinitionDeployerImpl implements ObjectDefinitionDeployer {
 				).build()),
 			_bundleContext.registerService(
 				InfoPermissionProvider.class, infoPermissionProvider,
-				HashMapDictionaryBuilder.<String, Object>put(
-					"company.id", objectDefinition.getCompanyId()
-				).put(
-					"item.class.name", objectDefinition.getClassName()
-				).build()),
-			_bundleContext.registerService(
-				InfoStagingClassMapper.class,
-				new ObjectEntryInfoStagingClassMapper(objectDefinition),
 				HashMapDictionaryBuilder.<String, Object>put(
 					"company.id", objectDefinition.getCompanyId()
 				).put(

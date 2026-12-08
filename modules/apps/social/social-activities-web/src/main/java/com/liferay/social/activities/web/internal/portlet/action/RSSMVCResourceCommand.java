@@ -26,7 +26,6 @@ import com.liferay.rss.model.SyndContent;
 import com.liferay.rss.model.SyndEntry;
 import com.liferay.rss.model.SyndFeed;
 import com.liferay.rss.model.SyndLink;
-import com.liferay.rss.model.SyndModelFactory;
 import com.liferay.rss.util.RSSUtil;
 import com.liferay.social.activities.constants.SocialActivitiesPortletKeys;
 import com.liferay.social.activities.web.internal.helper.SocialActivitiesQueryHelper;
@@ -38,6 +37,8 @@ import jakarta.portlet.PortletPreferences;
 import jakarta.portlet.ResourceRequest;
 import jakarta.portlet.ResourceResponse;
 import jakarta.portlet.ResourceURL;
+
+import java.nio.charset.StandardCharsets;
 
 import java.util.ArrayList;
 import java.util.Date;
@@ -98,7 +99,7 @@ public class RSSMVCResourceCommand extends BaseRSSMVCResourceCommand {
 			resourceRequest, resourceResponse, feedTitle, null, format, version,
 			displayStyle, socialActivitySets, serviceContext);
 
-		return rss.getBytes(StringPool.UTF8);
+		return rss.getBytes(StandardCharsets.UTF_8);
 	}
 
 	@Override
@@ -124,7 +125,7 @@ public class RSSMVCResourceCommand extends BaseRSSMVCResourceCommand {
 		ThemeDisplay themeDisplay = (ThemeDisplay)resourceRequest.getAttribute(
 			WebKeys.THEME_DISPLAY);
 
-		SyndFeed syndFeed = _syndModelFactory.createSyndFeed();
+		SyndFeed syndFeed = new SyndFeed();
 
 		syndFeed.setDescription(GetterUtil.getString(description, title));
 
@@ -141,9 +142,9 @@ public class RSSMVCResourceCommand extends BaseRSSMVCResourceCommand {
 				continue;
 			}
 
-			SyndEntry syndEntry = _syndModelFactory.createSyndEntry();
+			SyndEntry syndEntry = new SyndEntry();
 
-			SyndContent syndContent = _syndModelFactory.createSyndContent();
+			SyndContent syndContent = new SyndContent();
 
 			syndContent.setType(RSSUtil.ENTRY_TYPE_DEFAULT);
 
@@ -181,7 +182,7 @@ public class RSSMVCResourceCommand extends BaseRSSMVCResourceCommand {
 
 		syndFeed.setLinks(syndLinks);
 
-		SyndLink selfSyndLink = _syndModelFactory.createSyndLink();
+		SyndLink selfSyndLink = new SyndLink();
 
 		syndLinks.add(selfSyndLink);
 
@@ -197,7 +198,7 @@ public class RSSMVCResourceCommand extends BaseRSSMVCResourceCommand {
 
 		selfSyndLink.setRel("self");
 
-		SyndLink alternateSyndLink = _syndModelFactory.createSyndLink();
+		SyndLink alternateSyndLink = new SyndLink();
 
 		syndLinks.add(alternateSyndLink);
 
@@ -229,8 +230,5 @@ public class RSSMVCResourceCommand extends BaseRSSMVCResourceCommand {
 	@Reference
 	private SocialActivityInterpreterLocalService
 		_socialActivityInterpreterLocalService;
-
-	@Reference
-	private SyndModelFactory _syndModelFactory;
 
 }

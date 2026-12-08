@@ -285,6 +285,8 @@ public class DynamicRegistrationServiceTest extends BaseClientTestCase {
 
 		Assert.assertEquals(
 			clientName, responseJSONObject.getString("client_name"));
+		Assert.assertFalse(
+			responseJSONObject.has(OAuthConstants.CLIENT_SECRET));
 
 		Assert.assertNull(
 			response.getHeaderString("Access-Control-Allow-Origin"));
@@ -305,10 +307,11 @@ public class DynamicRegistrationServiceTest extends BaseClientTestCase {
 		JSONArray grantTypesJSONArray =
 			addAdditionalInfoJSONObject.getJSONArray("grantTypes");
 
-		Assert.assertEquals(1, grantTypesJSONArray.length());
 		Assert.assertEquals(
 			OAuthConstants.AUTHORIZATION_CODE_GRANT,
 			grantTypesJSONArray.getString(0));
+
+		Assert.assertEquals(1, grantTypesJSONArray.length());
 
 		Assert.assertEquals(
 			"authenticated", addAdditionalInfoJSONObject.getString("mode"));
@@ -810,6 +813,7 @@ public class DynamicRegistrationServiceTest extends BaseClientTestCase {
 		}
 	}
 
+	@FeatureFlag("LPD-96921")
 	@Test
 	public void testRegisterSetsResourceAction() throws Exception {
 		WebTarget registerWebTarget = getRegisterWebTarget();
@@ -1423,6 +1427,7 @@ public class DynamicRegistrationServiceTest extends BaseClientTestCase {
 		jsonObject = parseJSONObject(response);
 
 		Assert.assertEquals(clientName, jsonObject.getString("client_name"));
+		Assert.assertFalse(jsonObject.has(OAuthConstants.CLIENT_SECRET));
 	}
 
 	private void _testUpdateClientRegistrationWithClientCredentialsGrant()

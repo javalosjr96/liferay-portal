@@ -42,7 +42,6 @@ $gridGap: 24px;
 $gridMaxPageWidth: map-get($cadmin-grid-breakpoints, xl);
 $listPadding: 24px;
 $pagePadding: 48px;
-$sidebarGutter: 16px;
 $sidebarOpenWidth: 280px;
 $toolbarHeight: 56px;
 
@@ -178,7 +177,6 @@ $fontWeightSemiBold: 600;
 /**
  * Z-Index
  */
-$alertZIndex: 6000;
 $helpWidgetZIndex: 100;
 $menuZIndex: 5000;
 $overlayZIndex: 1000;
@@ -197,13 +195,6 @@ $font-size-sm-2x: 0.625rem; //10px
 $font-size-md: 1rem; //16px
 
 $font-size-lg-2x: 2rem; //32px
-
-/**
- * Font family
- */
-$font-family: -apple-system, blinkmacsystemfont, 'Segoe UI', roboto,
-	'Helvetica Neue', arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-	'Segoe UI Symbol';
 
 /**
  * Tooltip

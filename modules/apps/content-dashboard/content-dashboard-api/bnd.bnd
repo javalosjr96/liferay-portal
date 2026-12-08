@@ -1,6 +1,6 @@
 Bundle-Name: Liferay Content Dashboard API
 Bundle-SymbolicName: com.liferay.content.dashboard.api
-Bundle-Version: 10.0.2
+Bundle-Version: 11.0.0
 Export-Package:\
 	com.liferay.content.dashboard.info.item,\
 	com.liferay.content.dashboard.item,\
@@ -8,6 +8,5 @@ Export-Package:\
 	com.liferay.content.dashboard.item.action.exception,\
 	com.liferay.content.dashboard.item.action.provider,\
 	com.liferay.content.dashboard.item.filter,\
-	com.liferay.content.dashboard.item.filter.exception,\
 	com.liferay.content.dashboard.item.filter.provider,\
 	com.liferay.content.dashboard.item.type

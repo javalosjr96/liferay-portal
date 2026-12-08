@@ -35,25 +35,29 @@ public interface ImportTaskResource {
 	}
 
 	public ImportTask deleteFormDataImportTask(
-			String className, String callbackURL, String externalReferenceCode,
-			String importStrategy, String taskItemDelegateName,
-			ImportTask importTask, Map<String, File> multipartFiles)
+			String className, String callbackURL, String deleteStrategy,
+			String externalReferenceCode, String importStrategy,
+			String taskItemDelegateName, ImportTask importTask,
+			Map<String, File> multipartFiles)
 		throws Exception;
 
 	public HttpInvoker.HttpResponse deleteFormDataImportTaskHttpResponse(
-			String className, String callbackURL, String externalReferenceCode,
-			String importStrategy, String taskItemDelegateName,
-			ImportTask importTask, Map<String, File> multipartFiles)
+			String className, String callbackURL, String deleteStrategy,
+			String externalReferenceCode, String importStrategy,
+			String taskItemDelegateName, ImportTask importTask,
+			Map<String, File> multipartFiles)
 		throws Exception;
 
 	public ImportTask deleteImportTask(
-			String className, String callbackURL, String externalReferenceCode,
-			String importStrategy, String taskItemDelegateName, Object object)
+			String className, String callbackURL, String deleteStrategy,
+			String externalReferenceCode, String importStrategy,
+			String taskItemDelegateName, Object object)
 		throws Exception;
 
 	public HttpInvoker.HttpResponse deleteImportTaskHttpResponse(
-			String className, String callbackURL, String externalReferenceCode,
-			String importStrategy, String taskItemDelegateName, Object object)
+			String className, String callbackURL, String deleteStrategy,
+			String externalReferenceCode, String importStrategy,
+			String taskItemDelegateName, Object object)
 		throws Exception;
 
 	public ImportTask getImportTask(Long importTaskId) throws Exception;
@@ -252,6 +256,12 @@ public interface ImportTaskResource {
 			return this;
 		}
 
+		public Builder timeout(int timeout) {
+			_timeout = timeout;
+
+			return this;
+		}
+
 		private Builder() {
 		}
 
@@ -264,13 +274,14 @@ public interface ImportTaskResource {
 		private Map<String, String> _parameters = new LinkedHashMap<>();
 		private int _port = 8080;
 		private String _scheme = "http";
+		private int _timeout;
 
 	}
 
 	public static class ImportTaskResourceImpl implements ImportTaskResource {
 
 		public ImportTask deleteFormDataImportTask(
-				String className, String callbackURL,
+				String className, String callbackURL, String deleteStrategy,
 				String externalReferenceCode, String importStrategy,
 				String taskItemDelegateName, ImportTask importTask,
 				Map<String, File> multipartFiles)
@@ -278,9 +289,9 @@ public interface ImportTaskResource {
 
 			HttpInvoker.HttpResponse httpResponse =
 				deleteFormDataImportTaskHttpResponse(
-					className, callbackURL, externalReferenceCode,
-					importStrategy, taskItemDelegateName, importTask,
-					multipartFiles);
+					className, callbackURL, deleteStrategy,
+					externalReferenceCode, importStrategy, taskItemDelegateName,
+					importTask, multipartFiles);
 
 			String content = httpResponse.getContent();
 
@@ -342,7 +353,7 @@ public interface ImportTaskResource {
 		}
 
 		public HttpInvoker.HttpResponse deleteFormDataImportTaskHttpResponse(
-				String className, String callbackURL,
+				String className, String callbackURL, String deleteStrategy,
 				String externalReferenceCode, String importStrategy,
 				String taskItemDelegateName, ImportTask importTask,
 				Map<String, File> multipartFiles)
@@ -369,17 +380,24 @@ public interface ImportTaskResource {
 				httpInvoker.header(entry.getKey(), entry.getValue());
 			}
 
+			httpInvoker.httpMethod(HttpInvoker.HttpMethod.DELETE);
+
 			for (Map.Entry<String, String> entry :
 					_builder._parameters.entrySet()) {
 
 				httpInvoker.parameter(entry.getKey(), entry.getValue());
 			}
 
-			httpInvoker.httpMethod(HttpInvoker.HttpMethod.DELETE);
+			httpInvoker.timeout(_builder._timeout);
 
 			if (callbackURL != null) {
 				httpInvoker.parameter(
 					"callbackURL", String.valueOf(callbackURL));
+			}
+
+			if (deleteStrategy != null) {
+				httpInvoker.parameter(
+					"deleteStrategy", String.valueOf(deleteStrategy));
 			}
 
 			if (externalReferenceCode != null) {
@@ -415,15 +433,16 @@ public interface ImportTaskResource {
 		}
 
 		public ImportTask deleteImportTask(
-				String className, String callbackURL,
+				String className, String callbackURL, String deleteStrategy,
 				String externalReferenceCode, String importStrategy,
 				String taskItemDelegateName, Object object)
 			throws Exception {
 
 			HttpInvoker.HttpResponse httpResponse =
 				deleteImportTaskHttpResponse(
-					className, callbackURL, externalReferenceCode,
-					importStrategy, taskItemDelegateName, object);
+					className, callbackURL, deleteStrategy,
+					externalReferenceCode, importStrategy, taskItemDelegateName,
+					object);
 
 			String content = httpResponse.getContent();
 
@@ -485,7 +504,7 @@ public interface ImportTaskResource {
 		}
 
 		public HttpInvoker.HttpResponse deleteImportTaskHttpResponse(
-				String className, String callbackURL,
+				String className, String callbackURL, String deleteStrategy,
 				String externalReferenceCode, String importStrategy,
 				String taskItemDelegateName, Object object)
 			throws Exception {
@@ -505,17 +524,24 @@ public interface ImportTaskResource {
 				httpInvoker.header(entry.getKey(), entry.getValue());
 			}
 
+			httpInvoker.httpMethod(HttpInvoker.HttpMethod.DELETE);
+
 			for (Map.Entry<String, String> entry :
 					_builder._parameters.entrySet()) {
 
 				httpInvoker.parameter(entry.getKey(), entry.getValue());
 			}
 
-			httpInvoker.httpMethod(HttpInvoker.HttpMethod.DELETE);
+			httpInvoker.timeout(_builder._timeout);
 
 			if (callbackURL != null) {
 				httpInvoker.parameter(
 					"callbackURL", String.valueOf(callbackURL));
+			}
+
+			if (deleteStrategy != null) {
+				httpInvoker.parameter(
+					"deleteStrategy", String.valueOf(deleteStrategy));
 			}
 
 			if (externalReferenceCode != null) {
@@ -630,13 +656,15 @@ public interface ImportTaskResource {
 				httpInvoker.header(entry.getKey(), entry.getValue());
 			}
 
+			httpInvoker.httpMethod(HttpInvoker.HttpMethod.GET);
+
 			for (Map.Entry<String, String> entry :
 					_builder._parameters.entrySet()) {
 
 				httpInvoker.parameter(entry.getKey(), entry.getValue());
 			}
 
-			httpInvoker.httpMethod(HttpInvoker.HttpMethod.GET);
+			httpInvoker.timeout(_builder._timeout);
 
 			httpInvoker.path(
 				_builder._scheme + "://" + _builder._host + ":" +
@@ -738,13 +766,15 @@ public interface ImportTaskResource {
 				httpInvoker.header(entry.getKey(), entry.getValue());
 			}
 
+			httpInvoker.httpMethod(HttpInvoker.HttpMethod.GET);
+
 			for (Map.Entry<String, String> entry :
 					_builder._parameters.entrySet()) {
 
 				httpInvoker.parameter(entry.getKey(), entry.getValue());
 			}
 
-			httpInvoker.httpMethod(HttpInvoker.HttpMethod.GET);
+			httpInvoker.timeout(_builder._timeout);
 
 			httpInvoker.path(
 				_builder._scheme + "://" + _builder._host + ":" +
@@ -835,13 +865,15 @@ public interface ImportTaskResource {
 				httpInvoker.header(entry.getKey(), entry.getValue());
 			}
 
+			httpInvoker.httpMethod(HttpInvoker.HttpMethod.GET);
+
 			for (Map.Entry<String, String> entry :
 					_builder._parameters.entrySet()) {
 
 				httpInvoker.parameter(entry.getKey(), entry.getValue());
 			}
 
-			httpInvoker.httpMethod(HttpInvoker.HttpMethod.GET);
+			httpInvoker.timeout(_builder._timeout);
 
 			httpInvoker.path(
 				_builder._scheme + "://" + _builder._host + ":" +
@@ -932,13 +964,15 @@ public interface ImportTaskResource {
 				httpInvoker.header(entry.getKey(), entry.getValue());
 			}
 
+			httpInvoker.httpMethod(HttpInvoker.HttpMethod.GET);
+
 			for (Map.Entry<String, String> entry :
 					_builder._parameters.entrySet()) {
 
 				httpInvoker.parameter(entry.getKey(), entry.getValue());
 			}
 
-			httpInvoker.httpMethod(HttpInvoker.HttpMethod.GET);
+			httpInvoker.timeout(_builder._timeout);
 
 			httpInvoker.path(
 				_builder._scheme + "://" + _builder._host + ":" +
@@ -1024,13 +1058,15 @@ public interface ImportTaskResource {
 				httpInvoker.header(entry.getKey(), entry.getValue());
 			}
 
+			httpInvoker.httpMethod(HttpInvoker.HttpMethod.GET);
+
 			for (Map.Entry<String, String> entry :
 					_builder._parameters.entrySet()) {
 
 				httpInvoker.parameter(entry.getKey(), entry.getValue());
 			}
 
-			httpInvoker.httpMethod(HttpInvoker.HttpMethod.GET);
+			httpInvoker.timeout(_builder._timeout);
 
 			httpInvoker.path(
 				_builder._scheme + "://" + _builder._host + ":" +
@@ -1118,13 +1154,15 @@ public interface ImportTaskResource {
 				httpInvoker.header(entry.getKey(), entry.getValue());
 			}
 
+			httpInvoker.httpMethod(HttpInvoker.HttpMethod.GET);
+
 			for (Map.Entry<String, String> entry :
 					_builder._parameters.entrySet()) {
 
 				httpInvoker.parameter(entry.getKey(), entry.getValue());
 			}
 
-			httpInvoker.httpMethod(HttpInvoker.HttpMethod.GET);
+			httpInvoker.timeout(_builder._timeout);
 
 			httpInvoker.path(
 				_builder._scheme + "://" + _builder._host + ":" +
@@ -1246,13 +1284,15 @@ public interface ImportTaskResource {
 				httpInvoker.header(entry.getKey(), entry.getValue());
 			}
 
+			httpInvoker.httpMethod(HttpInvoker.HttpMethod.POST);
+
 			for (Map.Entry<String, String> entry :
 					_builder._parameters.entrySet()) {
 
 				httpInvoker.parameter(entry.getKey(), entry.getValue());
 			}
 
-			httpInvoker.httpMethod(HttpInvoker.HttpMethod.POST);
+			httpInvoker.timeout(_builder._timeout);
 
 			if (batchExternalReferenceCode != null) {
 				httpInvoker.parameter(
@@ -1407,13 +1447,15 @@ public interface ImportTaskResource {
 				httpInvoker.header(entry.getKey(), entry.getValue());
 			}
 
+			httpInvoker.httpMethod(HttpInvoker.HttpMethod.POST);
+
 			for (Map.Entry<String, String> entry :
 					_builder._parameters.entrySet()) {
 
 				httpInvoker.parameter(entry.getKey(), entry.getValue());
 			}
 
-			httpInvoker.httpMethod(HttpInvoker.HttpMethod.POST);
+			httpInvoker.timeout(_builder._timeout);
 
 			if (batchExternalReferenceCode != null) {
 				httpInvoker.parameter(
@@ -1573,13 +1615,15 @@ public interface ImportTaskResource {
 				httpInvoker.header(entry.getKey(), entry.getValue());
 			}
 
+			httpInvoker.httpMethod(HttpInvoker.HttpMethod.PUT);
+
 			for (Map.Entry<String, String> entry :
 					_builder._parameters.entrySet()) {
 
 				httpInvoker.parameter(entry.getKey(), entry.getValue());
 			}
 
-			httpInvoker.httpMethod(HttpInvoker.HttpMethod.PUT);
+			httpInvoker.timeout(_builder._timeout);
 
 			if (callbackURL != null) {
 				httpInvoker.parameter(
@@ -1715,13 +1759,15 @@ public interface ImportTaskResource {
 				httpInvoker.header(entry.getKey(), entry.getValue());
 			}
 
+			httpInvoker.httpMethod(HttpInvoker.HttpMethod.PUT);
+
 			for (Map.Entry<String, String> entry :
 					_builder._parameters.entrySet()) {
 
 				httpInvoker.parameter(entry.getKey(), entry.getValue());
 			}
 
-			httpInvoker.httpMethod(HttpInvoker.HttpMethod.PUT);
+			httpInvoker.timeout(_builder._timeout);
 
 			if (callbackURL != null) {
 				httpInvoker.parameter(
@@ -1777,4 +1823,4 @@ public interface ImportTaskResource {
 	}
 
 }
-// LIFERAY-REST-BUILDER-HASH:695419205
+// LIFERAY-REST-BUILDER-HASH:620377370

@@ -13,6 +13,8 @@ const renderOperator = ({conjunctionName = Conjunctions.And, onChange} = {}) =>
 		/>
 	);
 
+const PICKER_NAME = /^(all|any) of these criteria are met\.$/i;
+
 describe('GroupOperator', () => {
 	afterEach(cleanup);
 
@@ -20,10 +22,10 @@ describe('GroupOperator', () => {
 		const {container} = renderOperator();
 
 		expect(
-			screen.getByRole('combobox', {name: /^match logic$/i})
+			screen.getByRole('combobox', {name: PICKER_NAME})
 		).toHaveTextContent(/^all/i);
 		expect(container).toHaveTextContent(
-			/of these criteria must be met\./i
+			/of these criteria are met\./i
 		);
 	});
 
@@ -31,7 +33,7 @@ describe('GroupOperator', () => {
 		renderOperator({conjunctionName: Conjunctions.Or});
 
 		expect(
-			screen.getByRole('combobox', {name: /^match logic$/i})
+			screen.getByRole('combobox', {name: PICKER_NAME})
 		).toHaveTextContent(/^any/i);
 	});
 
@@ -46,7 +48,7 @@ describe('GroupOperator', () => {
 
 			renderOperator({conjunctionName: from, onChange});
 
-			selectPickerOption(/^match logic$/i, option);
+			selectPickerOption(PICKER_NAME, option);
 
 			expect(onChange).toHaveBeenCalledWith(expected);
 		}

@@ -16,6 +16,7 @@ import com.liferay.portal.kernel.util.OrderByComparator;
 import java.io.Serializable;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * Provides the local service utility for AssetEntryAssetCategoryRel. This utility wraps
@@ -349,6 +350,13 @@ public class AssetEntryAssetCategoryRelLocalServiceUtil {
 			assetCategoryId, classNameId);
 	}
 
+	public static Map<Long, List<AssetEntryAssetCategoryRel>>
+		getAssetEntryAssetCategoryRelsMapByAssetEntryIds(long[] assetEntryIds) {
+
+		return getService().getAssetEntryAssetCategoryRelsMapByAssetEntryIds(
+			assetEntryIds);
+	}
+
 	public static
 		com.liferay.portal.kernel.dao.orm.IndexableActionableDynamicQuery
 			getIndexableActionableDynamicQuery() {
@@ -401,4 +409,4 @@ public class AssetEntryAssetCategoryRelLocalServiceUtil {
 			AssetEntryAssetCategoryRelLocalService.class);
 
 }
-// LIFERAY-SERVICE-BUILDER-HASH:-830423819
+// LIFERAY-SERVICE-BUILDER-HASH:1779895567

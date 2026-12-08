@@ -9,10 +9,17 @@ import com.liferay.fragment.constants.FragmentEntryLinkConstants;
 import com.liferay.fragment.entry.processor.helper.FragmentEntryProcessorHelper;
 import com.liferay.fragment.processor.DefaultFragmentEntryProcessorContext;
 import com.liferay.fragment.processor.FragmentEntryProcessorContext;
+import com.liferay.info.item.ClassPKInfoItemIdentifier;
+import com.liferay.info.item.ERCInfoItemIdentifier;
+import com.liferay.info.item.InfoItemIdentifier;
+import com.liferay.info.item.InfoItemReference;
+import com.liferay.info.item.InfoItemServiceRegistry;
 import com.liferay.layout.content.page.editor.constants.ContentPageEditorPortletKeys;
+import com.liferay.layout.content.page.editor.web.internal.util.InfoItemPermissionUtil;
 import com.liferay.portal.kernel.json.JSONFactory;
 import com.liferay.portal.kernel.json.JSONObject;
 import com.liferay.portal.kernel.json.JSONUtil;
+import com.liferay.portal.kernel.language.Language;
 import com.liferay.portal.kernel.log.Log;
 import com.liferay.portal.kernel.log.LogFactoryUtil;
 import com.liferay.portal.kernel.portlet.JSONPortletResponseUtil;
@@ -51,10 +58,13 @@ public class GetInfoItemFieldValueMVCResourceCommand
 			ResourceRequest resourceRequest, ResourceResponse resourceResponse)
 		throws Exception {
 
+		long classNameId = ParamUtil.getLong(resourceRequest, "classNameId");
+		long classPK = ParamUtil.getLong(resourceRequest, "classPK");
+
 		JSONObject jsonObject = JSONUtil.put(
-			"classNameId", ParamUtil.getLong(resourceRequest, "classNameId")
+			"classNameId", classNameId
 		).put(
-			"classPK", ParamUtil.getLong(resourceRequest, "classPK")
+			"classPK", classPK
 		).put(
 			"config",
 			() -> {
@@ -85,6 +95,30 @@ public class GetInfoItemFieldValueMVCResourceCommand
 		ThemeDisplay themeDisplay = (ThemeDisplay)resourceRequest.getAttribute(
 			WebKeys.THEME_DISPLAY);
 
+		Object fieldValue = _getFieldValue(
+			classNameId, classPK, jsonObject, resourceRequest, resourceResponse,
+			themeDisplay);
+
+		jsonObject.put("fieldValue", fieldValue);
+
+		if (fieldValue == null) {
+			JSONPortletResponseUtil.writeJSON(
+				resourceRequest, resourceResponse,
+				_jsonFactory.createJSONObject());
+
+			return;
+		}
+
+		JSONPortletResponseUtil.writeJSON(
+			resourceRequest, resourceResponse, jsonObject);
+	}
+
+	private Object _getFieldValue(
+			long classNameId, long classPK, JSONObject jsonObject,
+			ResourceRequest resourceRequest, ResourceResponse resourceResponse,
+			ThemeDisplay themeDisplay)
+		throws Exception {
+
 		String languageId = ParamUtil.getString(
 			resourceRequest, "languageId", themeDisplay.getLanguageId());
 
@@ -97,21 +131,33 @@ public class GetInfoItemFieldValueMVCResourceCommand
 				FragmentEntryLinkConstants.EDIT,
 				themeDisplay.getScopeGroupId());
 
-		Object value = _fragmentEntryProcessorHelper.getFieldValue(
+		Object fieldValue = _fragmentEntryProcessorHelper.getFieldValue(
 			jsonObject, new HashMap<>(), fragmentEntryProcessorContext);
 
-		jsonObject.put("fieldValue", value);
+		if ((fieldValue == null) ||
+			InfoItemPermissionUtil.hasViewPermission(
+				new InfoItemReference(
+					_portal.getClassName(classNameId),
+					_getInfoItemIdentifier(
+						classPK,
+						jsonObject.getString("externalReferenceCode"))),
+				_infoItemServiceRegistry,
+				themeDisplay.getPermissionChecker())) {
 
-		if (value == null) {
-			JSONPortletResponseUtil.writeJSON(
-				resourceRequest, resourceResponse,
-				_jsonFactory.createJSONObject());
-
-			return;
+			return fieldValue;
 		}
 
-		JSONPortletResponseUtil.writeJSON(
-			resourceRequest, resourceResponse, jsonObject);
+		return _language.get(themeDisplay.getLocale(), "restricted-content");
+	}
+
+	private InfoItemIdentifier _getInfoItemIdentifier(
+		long classPK, String externalReferenceCode) {
+
+		if ((classPK <= 0) && Validator.isNotNull(externalReferenceCode)) {
+			return new ERCInfoItemIdentifier(externalReferenceCode, null);
+		}
+
+		return new ClassPKInfoItemIdentifier(classPK);
 	}
 
 	private static final Log _log = LogFactoryUtil.getLog(
@@ -121,7 +167,13 @@ public class GetInfoItemFieldValueMVCResourceCommand
 	private FragmentEntryProcessorHelper _fragmentEntryProcessorHelper;
 
 	@Reference
+	private InfoItemServiceRegistry _infoItemServiceRegistry;
+
+	@Reference
 	private JSONFactory _jsonFactory;
+
+	@Reference
+	private Language _language;
 
 	@Reference
 	private Portal _portal;

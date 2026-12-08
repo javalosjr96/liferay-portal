@@ -7,8 +7,6 @@ package com.liferay.object.storage.salesforce.internal.odata.filter.expression;
 
 import com.liferay.object.service.ObjectFieldLocalService;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
-import com.liferay.portal.odata.filter.expression.ExpressionVisitException;
-import com.liferay.portal.odata.filter.expression.ExpressionVisitor;
 import com.liferay.portal.odata.filter.expression.LiteralExpression;
 import com.liferay.portal.test.rule.LiferayUnitTestRule;
 
@@ -42,26 +40,7 @@ public class SOSQLExpressionVisitorImplTest {
 		Assert.assertEquals(
 			expectedText,
 			_sosqlExpressionVisitorImpl.visitLiteralExpression(
-				new LiteralExpression() {
-
-					@Override
-					public <T> T accept(ExpressionVisitor<T> expressionVisitor)
-						throws ExpressionVisitException {
-
-						return expressionVisitor.visitLiteralExpression(this);
-					}
-
-					@Override
-					public String getText() {
-						return text;
-					}
-
-					@Override
-					public Type getType() {
-						return Type.STRING;
-					}
-
-				}));
+				new LiteralExpression(text, LiteralExpression.Type.STRING)));
 	}
 
 	private final SOSQLExpressionVisitorImpl _sosqlExpressionVisitorImpl =

@@ -63,6 +63,7 @@ export {default as EditVocabulary} from './main_view/categorization/vocabularies
 export {default as Dashboards} from './main_view/dashboard/Dashboards';
 
 export {default as EditFolder} from './main_view/folders/EditFolder';
+export {default as EditFolderDefaultValues} from './main_view/folders/default_values/EditFolderDefaultValues';
 export {default as QuickActions} from './main_view/home/QuickActions';
 export {default as SearchBar} from './main_view/home/SearchBar';
 
@@ -75,6 +76,7 @@ export {default as TransitionWorkflowStateModalContent} from './main_view/home/m
 export {default as UpdateDueDateModalContent} from './main_view/home/modal/UpdateDueDateModalContent';
 export {default as AssetTypeInfoPanelContent} from './main_view/info_panel/AssetTypeInfoPanelContent';
 export {default as AssetTags} from './main_view/info_panel/components/AssetTags';
+export {default as Permissions} from './main_view/permissions/Permissions';
 export {default as AllRelatedAssetsFDSPropsTransformer} from './main_view/props_transformer/AllRelatedAssetsFDSPropsTransformer';
 export {default as AllSpacesFDSPropsTransformer} from './main_view/props_transformer/AllSpacesFDSPropsTransformer';
 export {
@@ -126,6 +128,7 @@ export {default as SpaceSummaryHeader} from './main_view/spaces/SpaceSummaryHead
 export {default as SpacesNavigation} from './main_view/spaces_navigation/SpacesNavigation';
 export {default as CMPMarketplaceBanner} from './main_view/tasks/CMPMarketplaceBanner';
 export {default as TasksQuickFilters} from './main_view/tasks/TasksQuickFilters';
+export {default as TasksTabs} from './main_view/tasks/TasksTabs';
 export {default as VersionHistoryToolbar} from './main_view/version_history/VersionHistoryToolbar';
 export {default as ViewAsset} from './main_view/view_asset/ViewAsset';
 

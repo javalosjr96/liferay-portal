@@ -35,6 +35,8 @@ import com.liferay.segments.asah.connector.internal.client.util.OrderByField;
 import java.net.HttpURLConnection;
 import java.net.URLDecoder;
 
+import java.nio.charset.StandardCharsets;
+
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -283,16 +285,10 @@ public class AsahFaroBackendClientTest {
 
 		List<Individual> individuals = individualResults.getItems();
 
-		Assert.assertEquals(individuals.toString(), 1, individuals.size());
-
 		Individual individual = individuals.get(0);
 
 		List<Individual.DataSourceIndividualPK> dataSourceIndividualPKs =
 			individual.getDataSourceIndividualPKs();
-
-		Assert.assertEquals(
-			dataSourceIndividualPKs.toString(), 1,
-			dataSourceIndividualPKs.size());
 
 		Individual.DataSourceIndividualPK dataSourceIndividualPK =
 			dataSourceIndividualPKs.get(0);
@@ -302,6 +298,12 @@ public class AsahFaroBackendClientTest {
 		Assert.assertEquals(
 			Collections.singletonList("userUuid"),
 			dataSourceIndividualPK.getIndividualPKs());
+
+		Assert.assertEquals(
+			dataSourceIndividualPKs.toString(), 1,
+			dataSourceIndividualPKs.size());
+
+		Assert.assertEquals(individuals.toString(), 1, individuals.size());
 	}
 
 	@Test
@@ -345,13 +347,13 @@ public class AsahFaroBackendClientTest {
 		List<IndividualSegment> individualSegments =
 			individualSegmentResults.getItems();
 
-		Assert.assertEquals(
-			individualSegments.toString(), 1, individualSegments.size());
-
 		IndividualSegment individualSegment = individualSegments.get(0);
 
 		Assert.assertEquals("1234567", individualSegment.getId());
 		Assert.assertEquals("Test segment", individualSegment.getName());
+
+		Assert.assertEquals(
+			individualSegments.toString(), 1, individualSegments.size());
 	}
 
 	@Test
@@ -396,7 +398,7 @@ public class AsahFaroBackendClientTest {
 		Http.Options httpOptions = argumentCaptor.getValue();
 
 		String location = URLDecoder.decode(
-			httpOptions.getLocation(), StringPool.UTF8);
+			httpOptions.getLocation(), StandardCharsets.UTF_8);
 
 		Assert.assertTrue(
 			location,

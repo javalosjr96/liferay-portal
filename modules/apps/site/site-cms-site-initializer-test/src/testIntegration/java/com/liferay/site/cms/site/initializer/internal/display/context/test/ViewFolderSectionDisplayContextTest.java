@@ -16,6 +16,9 @@ import com.liferay.object.constants.ObjectEntryFolderConstants;
 import com.liferay.object.constants.ObjectFolderConstants;
 import com.liferay.object.model.ObjectEntryFolder;
 import com.liferay.object.service.ObjectEntryFolderLocalService;
+import com.liferay.petra.lang.SafeCloseable;
+import com.liferay.petra.string.StringBundler;
+import com.liferay.petra.string.StringPool;
 import com.liferay.portal.kernel.json.JSONArray;
 import com.liferay.portal.kernel.json.JSONObject;
 import com.liferay.portal.kernel.model.Group;
@@ -26,6 +29,7 @@ import com.liferay.portal.kernel.service.UserLocalService;
 import com.liferay.portal.kernel.test.ReflectionTestUtil;
 import com.liferay.portal.kernel.test.context.ContextUserReplace;
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
+import com.liferay.portal.kernel.test.util.FeatureFlagTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
@@ -34,6 +38,7 @@ import com.liferay.portal.kernel.util.HashMapBuilder;
 import com.liferay.portal.kernel.util.LocaleUtil;
 import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.kernel.util.UnicodeProperties;
+import com.liferay.portal.test.rule.FeatureFlag;
 import com.liferay.portal.test.rule.Inject;
 import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
 import com.liferay.portal.test.rule.PermissionCheckerMethodTestRule;
@@ -187,6 +192,7 @@ public class ViewFolderSectionDisplayContextTest
 		Assert.assertEquals(Boolean.FALSE, additionalProps.get("trashEnabled"));
 	}
 
+	@FeatureFlag("LPD-112761")
 	@Test
 	public void testGetBreadcrumbProps() throws Exception {
 		DepotEntry depotEntry = _depotEntryLocalService.addDepotEntry(
@@ -225,6 +231,24 @@ public class ViewFolderSectionDisplayContextTest
 			parentObjectEntryFolder.getLabel(LocaleUtil.getDefault()),
 			sharedObjectEntryFolder.getLabel(LocaleUtil.getDefault()),
 			childObjectEntryFolder.getLabel(LocaleUtil.getDefault()));
+		_assertActionItems(breadcrumbProps, childObjectEntryFolder);
+
+		breadcrumbProps = _getBreadcrumbProps(
+			getMockHttpServletRequest(rootObjectEntryFolder));
+
+		Assert.assertNull(
+			breadcrumbProps.toString(), breadcrumbProps.get("actionItems"));
+
+		try (SafeCloseable safeCloseable =
+				FeatureFlagTestUtil.setFeatureFlagsWithSafeCloseable(
+					false, "LPD-112761")) {
+
+			breadcrumbProps = _getBreadcrumbProps(
+				getMockHttpServletRequest(childObjectEntryFolder));
+
+			Assert.assertNull(
+				breadcrumbProps.toString(), breadcrumbProps.get("actionItems"));
+		}
 
 		User memberUser = UserTestUtil.addUser();
 
@@ -247,6 +271,9 @@ public class ViewFolderSectionDisplayContextTest
 				parentObjectEntryFolder.getLabel(LocaleUtil.getDefault()),
 				sharedObjectEntryFolder.getLabel(LocaleUtil.getDefault()),
 				childObjectEntryFolder.getLabel(LocaleUtil.getDefault()));
+
+			Assert.assertNull(
+				breadcrumbProps.toString(), breadcrumbProps.get("actionItems"));
 		}
 
 		User user = UserTestUtil.addUser();
@@ -284,6 +311,9 @@ public class ViewFolderSectionDisplayContextTest
 			_assertBreadcrumbLabels(
 				breadcrumbProps,
 				sharedObjectEntryFolder.getLabel(LocaleUtil.getDefault()));
+
+			Assert.assertNull(
+				breadcrumbProps.toString(), breadcrumbProps.get("actionItems"));
 		}
 
 		_sharingEntryService.addSharingEntry(
@@ -332,6 +362,7 @@ public class ViewFolderSectionDisplayContextTest
 				parentObjectEntryFolder.getLabel(LocaleUtil.getDefault()),
 				sharedObjectEntryFolder.getLabel(LocaleUtil.getDefault()),
 				childObjectEntryFolder.getLabel(LocaleUtil.getDefault()));
+			_assertActionItems(breadcrumbProps, childObjectEntryFolder);
 		}
 	}
 
@@ -439,13 +470,34 @@ public class ViewFolderSectionDisplayContextTest
 			ServiceContextTestUtil.getServiceContext(depotEntry.getGroupId()));
 	}
 
+	private void _assertActionItems(
+		Map<String, Object> breadcrumbProps,
+		ObjectEntryFolder objectEntryFolder) {
+
+		JSONArray jsonArray = (JSONArray)breadcrumbProps.get("actionItems");
+
+		JSONObject jsonObject = jsonArray.getJSONObject(0);
+
+		String href = jsonObject.getString("href");
+
+		Assert.assertTrue(
+			href.contains(
+				StringBundler.concat(
+					"/e/edit-folder/",
+					portal.getClassNameId(ObjectEntryFolder.class),
+					StringPool.SLASH,
+					objectEntryFolder.getObjectEntryFolderId(), "?redirect=")));
+
+		Assert.assertEquals("Edit", jsonObject.getString("label"));
+		Assert.assertEquals("pencil", jsonObject.getString("symbolLeft"));
+
+		Assert.assertEquals(breadcrumbProps.toString(), 1, jsonArray.length());
+	}
+
 	private void _assertBreadcrumbLabels(
 		Map<String, Object> breadcrumbProps, String... expectedLabels) {
 
 		JSONArray jsonArray = (JSONArray)breadcrumbProps.get("breadcrumbItems");
-
-		Assert.assertEquals(
-			jsonArray.toString(), expectedLabels.length, jsonArray.length());
 
 		for (int i = 0; i < expectedLabels.length; i++) {
 			JSONObject jsonObject = jsonArray.getJSONObject(i);
@@ -460,6 +512,9 @@ public class ViewFolderSectionDisplayContextTest
 
 		Assert.assertTrue(
 			jsonArray.toString(), lastJSONObject.getBoolean("active"));
+
+		Assert.assertEquals(
+			jsonArray.toString(), expectedLabels.length, jsonArray.length());
 	}
 
 	private Map<String, Object> _getAdditionalProps(

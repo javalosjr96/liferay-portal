@@ -14,7 +14,7 @@ import SelectPageAssetInput, {
 import {act, cleanup, fireEvent, render, waitFor} from '@testing-library/react';
 import {OrderedMap} from 'immutable';
 import {Provider} from 'react-redux';
-import {useLDPEnabled} from 'shared/hooks/useLDPEnabled';
+import {WorkspacePage} from 'test/mock-page-context';
 
 jest.mock('shared/api', () => ({
 	activities: {
@@ -41,19 +41,17 @@ jest.mock('shared/api', () => ({
 // Object-definition types come only from LDP plans, so the component gates the
 // asset-summary-types request on it; default to enabled and override per test.
 
-jest.mock('shared/hooks/useLDPEnabled', () => ({
-	useLDPEnabled: jest.fn(() => true)
-}));
-
 const defaultProps = {
 	channelId: 'ch-1',
 	groupId: 'gp-1'
 };
 
-const DefaultComponent = props => (
-	<Provider store={mockStore()}>
-		<SelectPageAssetInput {...defaultProps} {...props} />
-	</Provider>
+const DefaultComponent = ({ldpEnabled = true, ...props}) => (
+	<WorkspacePage ldpEnabled={ldpEnabled}>
+		<Provider store={mockStore()}>
+			<SelectPageAssetInput {...defaultProps} {...props} />
+		</Provider>
+	</WorkspacePage>
 );
 
 describe('getAssetTypeLabel', () => {
@@ -143,7 +141,6 @@ describe('SelectPageAssetInput', () => {
 		resetModalProps();
 		API.activities.searchAssets.mockClear();
 		API.assets.searchTypes.mockClear();
-		useLDPEnabled.mockReturnValue(true);
 	});
 
 	const openPicker = (getByRole, name) =>
@@ -165,7 +162,7 @@ describe('SelectPageAssetInput', () => {
 			);
 
 			expect(getAllByRole('combobox')).toHaveLength(2);
-			expect(getByText(/^select a type$/i)).toBeTruthy();
+			expect(getByText(/^select a type$/i)).toBeInTheDocument();
 			expect(getByRole('button', {name: /add assets/i})).toBeDisabled();
 		});
 
@@ -197,7 +194,7 @@ describe('SelectPageAssetInput', () => {
 			openPicker(getByRole, 'Page or Asset Type');
 			fireEvent.click(getByText(/^page$/i));
 
-			expect(getByText(/add pages/i)).toBeTruthy();
+			expect(getByText(/add pages/i)).toBeInTheDocument();
 			expect(onSelectionsChange).toHaveBeenCalledWith({
 				applicationId: 'Page',
 				eventId: 'pageViewed',
@@ -295,8 +292,8 @@ describe('SelectPageAssetInput', () => {
 				/>
 			);
 
-			expect(getByText(/^home$/i)).toBeTruthy();
-			expect(getByText(/^about$/i)).toBeTruthy();
+			expect(getByText(/^home$/i)).toBeInTheDocument();
+			expect(getByText(/^about$/i)).toBeInTheDocument();
 		});
 
 		it('should keep the add asset copy on the button once assets are selected', () => {
@@ -307,7 +304,9 @@ describe('SelectPageAssetInput', () => {
 				/>
 			);
 
-			expect(getByRole('button', {name: '+ Add Asset'})).toBeTruthy();
+			expect(
+				getByRole('button', {name: '+ Add Asset'})
+			).toBeInTheDocument();
 		});
 
 		it('should keep the add page copy on the button once pages are selected', () => {
@@ -321,7 +320,9 @@ describe('SelectPageAssetInput', () => {
 			openPicker(getByRole, 'Page or Asset Type');
 			fireEvent.click(getByText(/^page$/i));
 
-			expect(getByRole('button', {name: '+ Add Page'})).toBeTruthy();
+			expect(
+				getByRole('button', {name: '+ Add Page'})
+			).toBeInTheDocument();
 		});
 
 		it('should emit every selected item as a selection on modal submit', async () => {
@@ -438,7 +439,7 @@ describe('SelectPageAssetInput', () => {
 			// Asset-only actions show the "Asset Type" label as static text and
 			// offer no page option; only the asset-type picker is a dropdown.
 
-			expect(getByText(/^asset type$/i)).toBeTruthy();
+			expect(getByText(/^asset type$/i)).toBeInTheDocument();
 			expect(queryByText(/add pages/i)).toBeNull();
 			expect(getAllByRole('combobox')).toHaveLength(1);
 		});
@@ -457,7 +458,7 @@ describe('SelectPageAssetInput', () => {
 				).toBeEnabled()
 			);
 
-			expect(getByText(/^select a type$/i)).toBeTruthy();
+			expect(getByText(/^select a type$/i)).toBeInTheDocument();
 			expect(getByRole('button', {name: /add assets/i})).toBeDisabled();
 		});
 
@@ -522,7 +523,7 @@ describe('SelectPageAssetInput', () => {
 			);
 
 			expect(getAllByRole('combobox')).toHaveLength(2);
-			expect(getByText(/^select a type$/i)).toBeTruthy();
+			expect(getByText(/^select a type$/i)).toBeInTheDocument();
 		});
 
 		it('should use the page selector for a Page applicationId', () => {
@@ -584,16 +585,14 @@ describe('SelectPageAssetInput', () => {
 			// Reloading an ObjectEntry criterion defaults the picker to the
 			// matching object-definition type (CMSBasicWebContent, from the mock).
 
-			const {getByText} = render(
+			const {findByText, getByText} = render(
 				<DefaultComponent
 					action='download'
 					applicationId='ObjectEntry'
 				/>
 			);
 
-			await waitFor(() =>
-				expect(getByText('CMSBasicWebContent')).toBeTruthy()
-			);
+			expect(await findByText('CMSBasicWebContent')).toBeInTheDocument();
 
 			fireEvent.click(getByText(/add assets/i));
 
@@ -674,12 +673,10 @@ describe('SelectPageAssetInput', () => {
 		};
 
 		it('should not request asset-summary-types when the plan is not LDP', () => {
-			useLDPEnabled.mockReturnValue(false);
-
 			// A non-LDP plan has no object-definition types, so the request is
 			// skipped and only the fixed DXP types are offered.
 
-			renderAndFlush({action: 'download'});
+			renderAndFlush({action: 'download', ldpEnabled: false});
 
 			expect(API.assets.searchTypes).not.toHaveBeenCalled();
 		});
@@ -752,17 +749,17 @@ describe('SelectPageAssetInput', () => {
 		});
 
 		it('should render the asset types immediately without loading on a non-LDP plan', () => {
-			useLDPEnabled.mockReturnValue(false);
-
 			const {container, getByRole} = render(
-				<DefaultComponent action='view' />
+				<DefaultComponent action='view' ldpEnabled={false} />
 			);
 
 			// No request is made, so there is no loading — the fixed DXP types
 			// are available at once.
 
 			expect(container.querySelector('.loading-root')).toBeNull();
-			expect(getByRole('combobox', {name: /^asset type$/i})).toBeTruthy();
+			expect(
+				getByRole('combobox', {name: /^asset type$/i})
+			).toBeInTheDocument();
 		});
 	});
 

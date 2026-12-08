@@ -9,7 +9,7 @@ import Form from 'shared/components/form';
 import LoadingModal from 'shared/components/modals/LoadingModal';
 import NavigationWarning from 'shared/components/NavigationWarning';
 import React, {useMemo, useState} from 'react';
-import {addAlert} from 'shared/actions/alerts';
+import {addAlert} from 'shared/util/alerts';
 import {Alert, RangeSelectors} from 'shared/types';
 import {
 	Breakdowns,
@@ -27,19 +27,15 @@ import {DEFAULT_RANGE_SELECTORS} from 'shared/hooks/useQueryRangeSelectors';
 import {getSafeRangeSelectors} from 'shared/util/util';
 import {hasChanges} from 'shared/util/react';
 import {omit} from 'lodash';
-import {Routes, toRoute} from 'shared/util/router';
 import {SortableChipTypes} from '../components/event-analysis-editor/event-analysis-builder/SortableChipTypes';
 import {useAttributes} from '../components/event-analysis-editor/context/attributes';
 import {useChannelContext} from 'shared/context/channel';
-import {useCurrentUser} from 'shared/hooks/useCurrentUser';
 import {useDataSources} from 'shared/context/dataSources';
-import {useDispatch} from 'react-redux';
 import {useModal} from '@clayui/modal';
 import {useField} from 'formik';
-import {useHistoryAdapter} from 'shared/hooks/useHistoryAdapter';
 import {useMutation} from '@apollo/client';
-import {useParams} from 'react-router-dom';
 import {useReportContainer} from 'shared/components/download-report/DownloadReportContext';
+import {usePageConfig} from 'shared/context/pageConfig';
 
 enum MessageKeys {
 	NameCannotBeBlank = 'name-cannot-be-blank',
@@ -99,7 +95,12 @@ const BaseEventAnalysisPage: React.FC<IBaseEventAnalysisPageProps> = ({
 	name: initialName = '',
 	rangeSelectors: rangeSelectorsProp,
 }) => {
-	const dispatch = useDispatch();
+	const {
+		channelId = '',
+		currentUser,
+		eventsURL,
+		params: {id: eventAnalysisId},
+	} = usePageConfig();
 
 	const loadingModal = useModal();
 
@@ -107,15 +108,7 @@ const BaseEventAnalysisPage: React.FC<IBaseEventAnalysisPageProps> = ({
 
 	const dataSourceStates = useDataSources();
 
-	const history = useHistoryAdapter();
-
 	const {selectedChannel} = useChannelContext();
-
-	const {
-		channelId = '',
-		groupId = '',
-		id: eventAnalysisId,
-	} = useParams<{channelId: string; groupId: string; id: string}>();
 
 	const [compareToPrevious, setCompareToPrevious] = useState<boolean>(
 		initialCompareToPrevious ?? false
@@ -130,8 +123,6 @@ const BaseEventAnalysisPage: React.FC<IBaseEventAnalysisPageProps> = ({
 	>(initialRangeSelectors);
 	const [submitted, setSubmitted] = useState<boolean>(false);
 	const [type, setType] = useState<CalculationTypes>(CalculationTypes.Total);
-
-	const currentUser = useCurrentUser();
 
 	const {
 		breakdownOrder,
@@ -181,21 +172,14 @@ const BaseEventAnalysisPage: React.FC<IBaseEventAnalysisPageProps> = ({
 
 				loadingModal.onOpenChange(false);
 
-				history.push(
-					toRoute(Routes.EVENT_ANALYSIS, {
-						channelId,
-						groupId,
-					})
-				);
+				Liferay.Util.navigate(eventsURL);
 
-				dispatch(
-					addAlert({
-						alertType: Alert.Types.Success,
-						message: Liferay.Language.get(
-							'the-analysis-was-saved-successfully'
-						),
-					})
-				);
+				addAlert({
+					alertType: Alert.Types.Success,
+					message: Liferay.Language.get(
+						'the-analysis-was-saved-successfully'
+					),
+				});
 			})
 			.catch(
 				({
@@ -211,13 +195,11 @@ const BaseEventAnalysisPage: React.FC<IBaseEventAnalysisPageProps> = ({
 					const {alertType, message} =
 						ERRORS[graphQLErrors[0].messageKey];
 
-					dispatch(
-						addAlert({
-							alertType,
-							message,
-							timeout: false,
-						})
-					);
+					addAlert({
+						alertType,
+						message,
+						timeout: false,
+					});
 				}
 			);
 	};
@@ -318,10 +300,7 @@ const BaseEventAnalysisPage: React.FC<IBaseEventAnalysisPageProps> = ({
 								eventChanged ||
 								rangeSelectorsChanged;
 
-							const listURL = toRoute(Routes.EVENT_ANALYSIS, {
-								channelId,
-								groupId,
-							});
+							const listURL = eventsURL;
 
 							return (
 								<>

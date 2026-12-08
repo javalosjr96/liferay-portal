@@ -29,10 +29,9 @@ import com.liferay.portal.kernel.service.UserLocalServiceUtil;
 import com.liferay.portal.kernel.service.UserNotificationEventLocalService;
 import com.liferay.portal.kernel.service.WorkflowDefinitionLinkLocalService;
 import com.liferay.portal.kernel.service.WorkflowInstanceLinkLocalService;
-import com.liferay.portal.kernel.test.rule.AggregateTestRule;
+import com.liferay.portal.kernel.test.TestInfo;
 import com.liferay.portal.kernel.test.rule.DeleteAfterTestRun;
 import com.liferay.portal.kernel.test.rule.Sync;
-import com.liferay.portal.kernel.test.rule.SynchronousDestinationTestRule;
 import com.liferay.portal.kernel.test.util.GroupTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
@@ -77,10 +76,8 @@ public class CheckKBArticleSchedulerJobConfigurationTest {
 
 	@ClassRule
 	@Rule
-	public static final AggregateTestRule aggregateTestRule =
-		new AggregateTestRule(
-			new LiferayIntegrationTestRule(),
-			SynchronousDestinationTestRule.INSTANCE);
+	public static final LiferayIntegrationTestRule liferayIntegrationTestRule =
+		new LiferayIntegrationTestRule();
 
 	@Before
 	public void setUp() throws Exception {
@@ -91,86 +88,13 @@ public class CheckKBArticleSchedulerJobConfigurationTest {
 	}
 
 	@Test
-	public void testDoNotExpireKBArticleIfKBArticleIsPending()
-		throws Exception {
-
-		_workflowDefinitionLinkLocalService.updateWorkflowDefinitionLink(
-			_user.getUserId(), _group.getCompanyId(), _group.getGroupId(),
-			KBArticle.class.getName(), 0, 0, "Single Approver", 1);
-
-		KBArticle kbArticle = _addKBArticle(
-			new Date(System.currentTimeMillis() + (Time.MINUTE * 5)), null,
-			_getServiceContext(_user));
-
-		Assert.assertEquals(
-			WorkflowConstants.STATUS_PENDING, kbArticle.getStatus());
-
-		kbArticle = _updateExpirationDate(kbArticle);
-
-		_kbArticleLocalService.checkKBArticles(_group.getCompanyId());
-
-		_assertStatus(kbArticle, WorkflowConstants.STATUS_PENDING);
-
-		WorkflowInstanceLink workflowInstanceLink =
-			_workflowInstanceLinkLocalService.getWorkflowInstanceLink(
-				kbArticle.getCompanyId(), kbArticle.getGroupId(),
-				KBArticle.class.getName(), kbArticle.getResourcePrimKey());
-
-		for (WorkflowTask workflowTask :
-				_workflowTaskManager.getWorkflowTasksByWorkflowInstance(
-					kbArticle.getCompanyId(), null,
-					workflowInstanceLink.getWorkflowInstanceId(), false,
-					QueryUtil.ALL_POS, QueryUtil.ALL_POS, null)) {
-
-			_workflowTaskManager.assignWorkflowTaskToUser(
-				kbArticle.getCompanyId(), _user.getUserId(),
-				workflowTask.getWorkflowTaskId(), _user.getUserId(),
-				StringPool.BLANK, null, null);
-
-			_workflowTaskManager.completeWorkflowTask(
-				kbArticle.getCompanyId(), _user.getUserId(),
-				workflowTask.getWorkflowTaskId(), Constants.APPROVE,
-				StringPool.BLANK, null);
-		}
-
-		_assertStatus(kbArticle, WorkflowConstants.STATUS_APPROVED);
-
-		_kbArticleLocalService.checkKBArticles(_group.getCompanyId());
-
-		_assertStatus(kbArticle, WorkflowConstants.STATUS_EXPIRED);
+	public void testDoNotExpireKBArticle() throws Exception {
+		_testDoNotExpireKBArticleWhenStatusIsPending();
+		_testDoNotExpireKBArticleWhenStatusIsScheduled();
 	}
 
 	@Test
-	public void testDoNotExpireKBArticleIfKBArticleIsScheduled()
-		throws Exception {
-
-		Date displayDate = new Date(
-			System.currentTimeMillis() + (1 * Time.DAY));
-
-		Date expirationDate = new Date(displayDate.getTime() + (1 * Time.DAY));
-
-		KBArticle kbArticle = _kbArticleLocalService.addKBArticle(
-			null, UserLocalServiceUtil.getGuestUserId(_group.getCompanyId()),
-			PortalUtil.getClassNameId(KBFolder.class.getName()), 0,
-			RandomTestUtil.randomString(), RandomTestUtil.randomString(),
-			RandomTestUtil.randomString(), RandomTestUtil.randomString(), null,
-			null, displayDate, expirationDate, null, null,
-			ServiceContextTestUtil.getServiceContext(
-				_group, _user.getUserId()));
-
-		kbArticle = _updateExpirationDate(kbArticle);
-
-		_kbArticleLocalService.checkKBArticles(_group.getCompanyId());
-
-		kbArticle = _kbArticleLocalService.getLatestKBArticle(
-			kbArticle.getResourcePrimKey(), WorkflowConstants.STATUS_ANY);
-
-		Assert.assertNotEquals(
-			WorkflowConstants.STATUS_EXPIRED, kbArticle.getStatus());
-	}
-
-	@Test
-	public void testDoNotPublishKBArticleIfKBArticleIsDraft() throws Exception {
+	public void testDoNotPublishKBArticle() throws Exception {
 		ServiceContext serviceContext =
 			ServiceContextTestUtil.getServiceContext(_group, _user.getUserId());
 
@@ -263,7 +187,7 @@ public class CheckKBArticleSchedulerJobConfigurationTest {
 	}
 
 	@Test
-	public void testPublishKBArticleIfKBArticleIsScheduled() throws Exception {
+	public void testPublishKBArticle() throws Exception {
 		Date displayDate = new Date(
 			System.currentTimeMillis() + (Time.MINUTE * 10));
 
@@ -290,28 +214,10 @@ public class CheckKBArticleSchedulerJobConfigurationTest {
 	}
 
 	@Test
+	@TestInfo("LPD-117548")
 	public void testReviewKBArticle() throws Exception {
-		User user = _addUser();
-
-		KBArticle kbArticle = _addKBArticle(
-			null, new Date(System.currentTimeMillis() + (Time.MINUTE * 10)),
-			_getServiceContext(user));
-
-		_kbArticleLocalService.checkKBArticles(_group.getCompanyId());
-
-		Assert.assertEquals(
-			0,
-			_userNotificationEventLocalService.getUserNotificationEventsCount(
-				user.getUserId()));
-
-		kbArticle.setReviewDate(new Date());
-
-		kbArticle = _kbArticleLocalService.updateKBArticle(kbArticle);
-
-		_kbArticleLocalService.checkKBArticles(_group.getCompanyId());
-
-		_assertUserNotificationEvent(
-			kbArticle, "A knowledge base article needs review.", user);
+		_testReviewKBArticle();
+		_testReviewKBArticleWhenKBArticleIsInTrash();
 	}
 
 	@Test
@@ -392,10 +298,6 @@ public class CheckKBArticleSchedulerJobConfigurationTest {
 			UserNotificationEventTestUtil.getUserNotificationEvents(
 				user.getUserId());
 
-		Assert.assertEquals(
-			userNotificationEvents.toString(), 1,
-			userNotificationEvents.size());
-
 		UserNotificationEvent userNotificationEvent =
 			userNotificationEvents.get(0);
 
@@ -411,6 +313,10 @@ public class CheckKBArticleSchedulerJobConfigurationTest {
 				ServiceContextTestUtil.getServiceContext(_group.getGroupId()));
 
 		Assert.assertEquals(title, userNotificationFeedEntry.getTitle());
+
+		Assert.assertEquals(
+			userNotificationEvents.toString(), 1,
+			userNotificationEvents.size());
 	}
 
 	private int _getExpiredKBArticlesCount(List<KBArticle> kbArticles)
@@ -439,6 +345,87 @@ public class CheckKBArticleSchedulerJobConfigurationTest {
 		serviceContext.setPortletId(KBPortletKeys.KNOWLEDGE_BASE_ADMIN);
 
 		return serviceContext;
+	}
+
+	private void _testDoNotExpireKBArticleWhenStatusIsPending()
+		throws Exception {
+
+		_workflowDefinitionLinkLocalService.updateWorkflowDefinitionLink(
+			_user.getUserId(), _group.getCompanyId(), _group.getGroupId(),
+			KBArticle.class.getName(), 0, 0, "Single Approver", 1);
+
+		KBArticle kbArticle = _addKBArticle(
+			new Date(System.currentTimeMillis() + (Time.MINUTE * 5)), null,
+			_getServiceContext(_user));
+
+		Assert.assertEquals(
+			WorkflowConstants.STATUS_PENDING, kbArticle.getStatus());
+
+		kbArticle = _updateExpirationDate(kbArticle);
+
+		_kbArticleLocalService.checkKBArticles(_group.getCompanyId());
+
+		_assertStatus(kbArticle, WorkflowConstants.STATUS_PENDING);
+
+		WorkflowInstanceLink workflowInstanceLink =
+			_workflowInstanceLinkLocalService.getWorkflowInstanceLink(
+				kbArticle.getCompanyId(), kbArticle.getGroupId(),
+				KBArticle.class.getName(), kbArticle.getResourcePrimKey());
+
+		for (WorkflowTask workflowTask :
+				_workflowTaskManager.getWorkflowTasksByWorkflowInstance(
+					kbArticle.getCompanyId(), null,
+					workflowInstanceLink.getWorkflowInstanceId(), false,
+					QueryUtil.ALL_POS, QueryUtil.ALL_POS, null)) {
+
+			_workflowTaskManager.assignWorkflowTaskToUser(
+				kbArticle.getCompanyId(), _user.getUserId(),
+				workflowTask.getWorkflowTaskId(), _user.getUserId(),
+				StringPool.BLANK, null, null);
+
+			_workflowTaskManager.completeWorkflowTask(
+				kbArticle.getCompanyId(), _user.getUserId(),
+				workflowTask.getWorkflowTaskId(), Constants.APPROVE,
+				StringPool.BLANK, null);
+		}
+
+		_assertStatus(kbArticle, WorkflowConstants.STATUS_APPROVED);
+
+		_kbArticleLocalService.checkKBArticles(_group.getCompanyId());
+
+		_assertStatus(kbArticle, WorkflowConstants.STATUS_EXPIRED);
+
+		_workflowDefinitionLinkLocalService.deleteWorkflowDefinitionLink(
+			_group.getCompanyId(), _group.getGroupId(),
+			KBArticle.class.getName(), 0, 0);
+	}
+
+	private void _testDoNotExpireKBArticleWhenStatusIsScheduled()
+		throws Exception {
+
+		Date displayDate = new Date(
+			System.currentTimeMillis() + (1 * Time.DAY));
+
+		Date expirationDate = new Date(displayDate.getTime() + (1 * Time.DAY));
+
+		KBArticle kbArticle = _kbArticleLocalService.addKBArticle(
+			null, UserLocalServiceUtil.getGuestUserId(_group.getCompanyId()),
+			PortalUtil.getClassNameId(KBFolder.class.getName()), 0,
+			RandomTestUtil.randomString(), RandomTestUtil.randomString(),
+			RandomTestUtil.randomString(), RandomTestUtil.randomString(), null,
+			null, displayDate, expirationDate, null, null,
+			ServiceContextTestUtil.getServiceContext(
+				_group, _user.getUserId()));
+
+		kbArticle = _updateExpirationDate(kbArticle);
+
+		_kbArticleLocalService.checkKBArticles(_group.getCompanyId());
+
+		kbArticle = _kbArticleLocalService.getLatestKBArticle(
+			kbArticle.getResourcePrimKey(), WorkflowConstants.STATUS_ANY);
+
+		Assert.assertNotEquals(
+			WorkflowConstants.STATUS_EXPIRED, kbArticle.getStatus());
 	}
 
 	private void _testExpireKBArticle() throws Exception {
@@ -539,14 +526,14 @@ public class CheckKBArticleSchedulerJobConfigurationTest {
 
 			List<LogEntry> logEntries = logCapture.getLogEntries();
 
-			Assert.assertEquals(logEntries.toString(), 1, logEntries.size());
-
 			LogEntry logEntry = logEntries.get(0);
 
 			Assert.assertEquals(
 				"Unable to expire knowledge base article " +
 					failingKBArticle.getKbArticleId(),
 				logEntry.getMessage());
+
+			Assert.assertEquals(logEntries.toString(), 1, logEntries.size());
 		}
 		finally {
 			serviceRegistration.unregister();
@@ -582,6 +569,67 @@ public class CheckKBArticleSchedulerJobConfigurationTest {
 
 		_assertStatus(approvedKBArticle, WorkflowConstants.STATUS_IN_TRASH);
 		_assertStatus(draftKBArticle, WorkflowConstants.STATUS_IN_TRASH);
+	}
+
+	private void _testReviewKBArticle() throws Exception {
+		User user = _addUser();
+
+		KBArticle kbArticle = _addKBArticle(
+			null, new Date(System.currentTimeMillis() + (Time.MINUTE * 10)),
+			_getServiceContext(user));
+
+		_kbArticleLocalService.checkKBArticles(_group.getCompanyId());
+
+		Assert.assertEquals(
+			0,
+			_userNotificationEventLocalService.getUserNotificationEventsCount(
+				user.getUserId()));
+
+		kbArticle.setReviewDate(new Date());
+
+		kbArticle = _kbArticleLocalService.updateKBArticle(kbArticle);
+
+		_kbArticleLocalService.checkKBArticles(_group.getCompanyId());
+
+		_assertUserNotificationEvent(
+			kbArticle, "A knowledge base article needs review.", user);
+	}
+
+	private void _testReviewKBArticleWhenKBArticleIsInTrash() throws Exception {
+		User user1 = _addUser();
+
+		KBArticle kbArticle1 = _addKBArticle(
+			null, new Date(System.currentTimeMillis() + (Time.MINUTE * 10)),
+			_getServiceContext(user1));
+
+		User user2 = _addUser();
+
+		KBArticle kbArticle2 = _addKBArticle(
+			null, new Date(System.currentTimeMillis() + (Time.MINUTE * 10)),
+			_getServiceContext(user2));
+
+		Date reviewDate = new Date();
+
+		kbArticle1.setReviewDate(reviewDate);
+
+		kbArticle1 = _kbArticleLocalService.updateKBArticle(kbArticle1);
+
+		kbArticle2.setReviewDate(reviewDate);
+
+		kbArticle2 = _kbArticleLocalService.updateKBArticle(kbArticle2);
+
+		_kbArticleLocalService.moveKBArticleToTrash(
+			user1.getUserId(), kbArticle1.getResourcePrimKey());
+
+		_kbArticleLocalService.checkKBArticles(_group.getCompanyId());
+
+		Assert.assertEquals(
+			0,
+			_userNotificationEventLocalService.getUserNotificationEventsCount(
+				user1.getUserId()));
+
+		_assertUserNotificationEvent(
+			kbArticle2, "A knowledge base article needs review.", user2);
 	}
 
 	private KBArticle _updateExpirationDate(KBArticle kbArticle) {

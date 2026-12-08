@@ -21,19 +21,18 @@ import ClearPropertyDataModal from 'shared/components/modals/ClearPropertyDataMo
 import DeletePropertyModal from 'shared/components/modals/DeletePropertyModal';
 import UnableDeletePropertyModal from 'shared/components/modals/UnableDeletePropertyModal';
 import UserList from '../components/UserList';
-import {addAlert} from 'shared/actions/alerts';
+import {addAlert} from 'shared/util/alerts';
 import {Alert, IPaginationUnsorted} from 'shared/types';
 import {compose} from 'shared/hoc';
 import {connect, ConnectedProps} from 'react-redux';
 import {RootState} from 'shared/store';
-import {Routes, toRoute} from 'shared/util/router';
 import {SafeResults} from 'shared/hoc/util';
 import {sequence} from 'shared/util/promise';
 import {sub} from 'shared/util/lang';
 import {updateDefaultChannelId} from 'shared/actions/preferences';
-import {useCurrentUser} from 'shared/hooks/useCurrentUser';
 import {useModal} from '@clayui/modal';
 import {useRequest} from 'shared/hooks/useRequest';
+import {usePageConfig} from 'shared/context/pageConfig';
 
 const {channelPermissionTypes} = Constants;
 
@@ -50,6 +49,8 @@ export const ViewContainer: React.FC<Omit<IViewProps, 'channel'>> = ({
 	id,
 	...otherProps
 }) => {
+	const {propertiesURL} = usePageConfig();
+
 	const {data, error, loading, refetch} = useRequest({
 		dataSourceFn: API.channels.fetch,
 		variables: {
@@ -63,7 +64,7 @@ export const ViewContainer: React.FC<Omit<IViewProps, 'channel'>> = ({
 			data={data}
 			error={error}
 			errorProps={{
-				href: toRoute(Routes.SETTINGS_CHANNELS, {groupId}),
+				href: propertiesURL,
 				linkLabel: Liferay.Language.get('go-to-properties'),
 				message: Liferay.Language.get(
 					'the-property-you-are-looking-for-does-not-exist'
@@ -96,7 +97,7 @@ const connector = connect(
 			'data',
 		]),
 	}),
-	{addAlert, updateDefaultChannelId}
+	{updateDefaultChannelId}
 );
 
 type PropsFromRedux = ConnectedProps<typeof connector>;
@@ -107,23 +108,20 @@ interface IViewProps
 		IPaginationUnsorted {
 	channel: Channel;
 	groupId: string;
-	history: {
-		push: (value: string) => void;
-	};
 	id: string;
 }
 
 const View: React.FC<IViewProps> = ({
-	addAlert,
 	channel,
 	defaultChannelId,
 	groupId,
-	history,
 	id,
 	updateDefaultChannelId,
 	...otherProps
 }) => {
-	const currentUser = useCurrentUser();
+	const config = usePageConfig();
+
+	const {currentUser, propertiesURL} = config;
 
 	const [name, setName] = useState(channel.name);
 	const [permissionType, setPermissionType] = useState(
@@ -163,11 +161,14 @@ const View: React.FC<IViewProps> = ({
 	return (
 		<BasePage
 			breadcrumbItems={[
-				breadcrumbs.getChannels({groupId}),
-				breadcrumbs.getChannelName({
-					active: true,
-					label: name,
-				}),
+				breadcrumbs.getChannels(config),
+				breadcrumbs.getChannelName(
+					{
+						active: true,
+						label: name,
+					},
+					config
+				),
 			]}
 			documentTitle={`${name} - ${Liferay.Language.get('properties')}`}
 		>
@@ -331,7 +332,6 @@ const View: React.FC<IViewProps> = ({
 			</Card>
 			{clearDataModal.open && (
 				<ClearPropertyDataModal
-					addAlert={addAlert}
 					name={name}
 					observer={clearDataModal.observer}
 					onClose={() => clearDataModal.onOpenChange(false)}
@@ -361,7 +361,6 @@ const View: React.FC<IViewProps> = ({
 
 			{deleteModal.open && (
 				<DeletePropertyModal
-					addAlert={addAlert}
 					name={name}
 					observer={deleteModal.observer}
 					onClose={() => deleteModal.onOpenChange(false)}
@@ -377,12 +376,7 @@ const View: React.FC<IViewProps> = ({
 
 								deleteModal.onOpenChange(false);
 
-								history.push(
-									toRoute(Routes.SETTINGS_CHANNELS, {
-										groupId,
-										id,
-									})
-								);
+								Liferay.Util.navigate(propertiesURL);
 
 								addAlert({
 									alertType: Alert.Types.Success,

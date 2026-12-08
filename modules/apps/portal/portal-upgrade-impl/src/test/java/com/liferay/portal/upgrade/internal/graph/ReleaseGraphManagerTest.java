@@ -43,11 +43,12 @@ public class ReleaseGraphManagerTest {
 			releaseGraphManager.getUpgradeInfosList("0.0.0");
 
 		Assert.assertEquals(
-			upgradeInfosList.toString(), 1, upgradeInfosList.size());
-		Assert.assertEquals(
 			Arrays.asList(
 				upgradeInfo1, upgradeInfo2, upgradeInfo3, upgradeInfo4),
 			upgradeInfosList.get(0));
+
+		Assert.assertEquals(
+			upgradeInfosList.toString(), 1, upgradeInfosList.size());
 	}
 
 	@Test
@@ -68,11 +69,12 @@ public class ReleaseGraphManagerTest {
 			releaseGraphManager.getUpgradeInfosList("0.1.0.1");
 
 		Assert.assertEquals(
-			upgradeInfosList.toString(), 1, upgradeInfosList.size());
-		Assert.assertEquals(
 			Arrays.asList(
 				upgradeInfo6, upgradeInfo2, upgradeInfo3, upgradeInfo4),
 			upgradeInfosList.get(0));
+
+		Assert.assertEquals(
+			upgradeInfosList.toString(), 1, upgradeInfosList.size());
 	}
 
 	@Test
@@ -129,6 +131,44 @@ public class ReleaseGraphManagerTest {
 		List<String> sinkNodes = releaseGraphManager.getEndVertices();
 
 		Assert.assertTrue(sinkNodes.toString(), sinkNodes.contains("2.0.0"));
+	}
+
+	@Test
+	public void testGetUpgradeInfos() {
+		UpgradeInfo upgradeInfo1 = _createUpgradeInfo("0.0.0", "1.0.0");
+		UpgradeInfo upgradeInfo2 = _createUpgradeInfo("1.0.0", "2.0.0");
+		UpgradeInfo upgradeInfo3 = _createUpgradeInfo("2.0.0", "3.0.0");
+
+		ReleaseGraphManager releaseGraphManager = new ReleaseGraphManager(
+			Arrays.asList(upgradeInfo1, upgradeInfo2, upgradeInfo3));
+
+		Assert.assertEquals(
+			Arrays.asList(upgradeInfo2, upgradeInfo3),
+			releaseGraphManager.getUpgradeInfos("1.0.0"));
+
+		List<UpgradeInfo> upgradeInfos = releaseGraphManager.getUpgradeInfos(
+			"3.0.0");
+
+		Assert.assertTrue(upgradeInfos.isEmpty());
+	}
+
+	@Test
+	public void testGetUpgradeInfosWithMultipleEndNodes() {
+		ReleaseGraphManager releaseGraphManager = new ReleaseGraphManager(
+			Arrays.asList(
+				_createUpgradeInfo("1.0.0", "2.0.0"),
+				_createUpgradeInfo("1.0.0", "3.0.0")));
+
+		try {
+			releaseGraphManager.getUpgradeInfos("1.0.0");
+
+			Assert.fail();
+		}
+		catch (IllegalStateException illegalStateException) {
+			Assert.assertEquals(
+				"There are 2 possible end nodes for 1.0.0",
+				illegalStateException.getMessage());
+		}
 	}
 
 	@Test

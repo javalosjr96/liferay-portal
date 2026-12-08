@@ -7,9 +7,7 @@ package com.liferay.commerce.inventory.internal.method;
 
 import com.liferay.commerce.inventory.constants.CommerceInventoryAvailabilityConstants;
 import com.liferay.commerce.inventory.constants.CommerceInventoryConstants;
-import com.liferay.commerce.inventory.engine.contributor.CommerceInventoryEngineContributor;
 import com.liferay.commerce.inventory.exception.MVCCException;
-import com.liferay.commerce.inventory.internal.engine.contributor.comparator.CommerceInventoryEngineContributorServiceReferenceComparator;
 import com.liferay.commerce.inventory.method.CommerceInventoryMethod;
 import com.liferay.commerce.inventory.model.CommerceInventoryWarehouseItem;
 import com.liferay.commerce.inventory.service.CommerceInventoryAuditLocalService;
@@ -18,8 +16,6 @@ import com.liferay.commerce.inventory.service.CommerceInventoryWarehouseItemLoca
 import com.liferay.commerce.inventory.service.CommerceInventoryWarehouseItemService;
 import com.liferay.commerce.inventory.type.CommerceInventoryAuditType;
 import com.liferay.commerce.inventory.type.CommerceInventoryAuditTypeRegistry;
-import com.liferay.osgi.service.tracker.collections.list.ServiceTrackerList;
-import com.liferay.osgi.service.tracker.collections.list.ServiceTrackerListFactory;
 import com.liferay.portal.kernel.exception.PortalException;
 import com.liferay.portal.kernel.language.Language;
 import com.liferay.portal.kernel.log.Log;
@@ -35,22 +31,13 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.ResourceBundle;
 
-import org.osgi.framework.BundleContext;
-import org.osgi.service.component.annotations.Activate;
 import org.osgi.service.component.annotations.Component;
-import org.osgi.service.component.annotations.Deactivate;
 import org.osgi.service.component.annotations.Reference;
 
 /**
  * @author Alessio Antonio Rendina
  */
-@Component(
-	property = {
-		"commerce.inventory.method.key=" + CommerceInventoryConstants.DEFAULT_METHOD_KEY,
-		"commerce.inventory.method.order:Integer=100"
-	},
-	service = CommerceInventoryMethod.class
-)
+@Component(service = CommerceInventoryMethod.class)
 public class DefaultCommerceInventoryMethodImpl
 	implements CommerceInventoryMethod {
 
@@ -82,15 +69,6 @@ public class DefaultCommerceInventoryMethodImpl
 			userId, commerceInventoryAuditType.getType(),
 			commerceInventoryAuditType.getLog(context), quantity, sku,
 			unitOfMeasureKey);
-
-		for (CommerceInventoryEngineContributor
-				commerceInventoryEngineContributor : _serviceTrackerList) {
-
-			commerceInventoryEngineContributor.consumeQuantityContribute(
-				userId, commerceInventoryBookedQuantityId,
-				commerceInventoryWarehouseId, quantity, sku, unitOfMeasureKey,
-				context);
-		}
 	}
 
 	@Override
@@ -119,14 +97,6 @@ public class DefaultCommerceInventoryMethodImpl
 				commerceInventoryWarehouseItem.getReservedQuantity(),
 				commerceInventoryWarehouseItem.getUnitOfMeasureKey(),
 				commerceInventoryWarehouseItem.getMvccVersion());
-
-		for (CommerceInventoryEngineContributor
-				commerceInventoryEngineContributor : _serviceTrackerList) {
-
-			commerceInventoryEngineContributor.decreaseStockQuantityContribute(
-				userId, commerceInventoryWarehouseId, quantity, sku,
-				unitOfMeasureKey);
-		}
 	}
 
 	@Override
@@ -185,15 +155,6 @@ public class DefaultCommerceInventoryMethodImpl
 	}
 
 	@Override
-	public boolean hasStockQuantity(
-		long companyId, BigDecimal quantity, String sku,
-		String unitOfMeasureKey) {
-
-		return BigDecimalUtil.lte(
-			quantity, getStockQuantity(companyId, sku, unitOfMeasureKey));
-	}
-
-	@Override
 	@Transactional(
 		propagation = Propagation.REQUIRED, rollbackFor = Exception.class
 	)
@@ -239,26 +200,6 @@ public class DefaultCommerceInventoryMethodImpl
 			userId, commerceInventoryAuditType.getType(),
 			commerceInventoryAuditType.getLog(null), quantity, sku,
 			unitOfMeasureKey);
-
-		for (CommerceInventoryEngineContributor
-				commerceInventoryEngineContributor : _serviceTrackerList) {
-
-			commerceInventoryEngineContributor.increaseStockQuantityContribute(
-				userId, commerceInventoryWarehouseId, quantity, sku,
-				unitOfMeasureKey);
-		}
-	}
-
-	@Activate
-	protected void activate(BundleContext bundleContext) {
-		_serviceTrackerList = ServiceTrackerListFactory.open(
-			bundleContext, CommerceInventoryEngineContributor.class,
-			new CommerceInventoryEngineContributorServiceReferenceComparator());
-	}
-
-	@Deactivate
-	protected void deactivate() {
-		_serviceTrackerList.close();
 	}
 
 	private String _getAvailabilityStatus(
@@ -306,8 +247,5 @@ public class DefaultCommerceInventoryMethodImpl
 
 	@Reference
 	private Language _language;
-
-	private ServiceTrackerList<CommerceInventoryEngineContributor>
-		_serviceTrackerList;
 
 }

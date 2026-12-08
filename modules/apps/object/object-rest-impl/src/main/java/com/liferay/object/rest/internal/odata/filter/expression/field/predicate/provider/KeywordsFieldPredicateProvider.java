@@ -9,9 +9,7 @@ import com.liferay.asset.kernel.model.AssetEntries_AssetTagsTable;
 import com.liferay.asset.kernel.model.AssetEntryTable;
 import com.liferay.asset.kernel.model.AssetTagTable;
 import com.liferay.object.model.ObjectDefinition;
-import com.liferay.object.odata.filter.expression.field.predicate.provider.FieldPredicateProvider;
 import com.liferay.object.rest.internal.util.BinaryExpressionConverterUtil;
-import com.liferay.object.service.ObjectDefinitionLocalService;
 import com.liferay.petra.function.transform.TransformUtil;
 import com.liferay.petra.sql.dsl.Column;
 import com.liferay.petra.sql.dsl.DSLFunctionFactoryUtil;
@@ -26,27 +24,25 @@ import com.liferay.portal.odata.filter.expression.BinaryExpression;
 import java.util.List;
 import java.util.function.Function;
 
-import org.osgi.service.component.annotations.Component;
-import org.osgi.service.component.annotations.Reference;
-
 /**
  * @author Alejandro Tardín
  */
-@Component(
-	property = "field.predicate.provider.key=keywords",
-	service = FieldPredicateProvider.class
-)
 public class KeywordsFieldPredicateProvider implements FieldPredicateProvider {
+
+	public KeywordsFieldPredicateProvider(
+		ClassNameLocalService classNameLocalService) {
+
+		_classNameLocalService = classNameLocalService;
+	}
 
 	@Override
 	public Predicate getBinaryExpressionPredicate(
-		Object left,
+		Object left, ObjectDefinition objectDefinition,
 		Function<String, Column<?, ?>> objectDefinitionColumnSupplier,
-		long objectDefinitionId, BinaryExpression.Operation operation,
-		Object right) {
+		BinaryExpression.Operation operation, Object right) {
 
 		return _getKeywordsPredicate(
-			objectDefinitionColumnSupplier, objectDefinitionId,
+			objectDefinition, objectDefinitionColumnSupplier,
 			BinaryExpressionConverterUtil.getExpressionPredicate(
 				DSLFunctionFactoryUtil.lower(AssetTagTable.INSTANCE.name),
 				operation, StringUtil.toLowerCase((String)right)));
@@ -54,12 +50,11 @@ public class KeywordsFieldPredicateProvider implements FieldPredicateProvider {
 
 	@Override
 	public Predicate getContainsPredicate(
-		String fieldName, Object fieldValue,
-		Function<String, Column<?, ?>> objectDefinitionColumnSupplier,
-		long objectDefinitionId) {
+		String fieldName, Object fieldValue, ObjectDefinition objectDefinition,
+		Function<String, Column<?, ?>> objectDefinitionColumnSupplier) {
 
 		return _getKeywordsPredicate(
-			objectDefinitionColumnSupplier, objectDefinitionId,
+			objectDefinition, objectDefinitionColumnSupplier,
 			DSLFunctionFactoryUtil.lower(
 				AssetTagTable.INSTANCE.name
 			).like(
@@ -70,12 +65,12 @@ public class KeywordsFieldPredicateProvider implements FieldPredicateProvider {
 
 	@Override
 	public Predicate getInPredicate(
-		Object left,
+		Object left, ObjectDefinition objectDefinition,
 		Function<String, Column<?, ?>> objectDefinitionColumnSupplier,
-		long objectDefinitionId, List<Object> rights) {
+		List<Object> rights) {
 
 		return _getKeywordsPredicate(
-			objectDefinitionColumnSupplier, objectDefinitionId,
+			objectDefinition, objectDefinitionColumnSupplier,
 			DSLFunctionFactoryUtil.lower(
 				AssetTagTable.INSTANCE.name
 			).in(
@@ -88,22 +83,20 @@ public class KeywordsFieldPredicateProvider implements FieldPredicateProvider {
 
 	@Override
 	public Predicate getIsNotEmptyPredicate(
-		String fieldName,
-		Function<String, Column<?, ?>> objectDefinitionColumnSupplier,
-		long objectDefinitionId) {
+		String fieldName, ObjectDefinition objectDefinition,
+		Function<String, Column<?, ?>> objectDefinitionColumnSupplier) {
 
 		return _getKeywordsPredicate(
-			objectDefinitionColumnSupplier, objectDefinitionId, null);
+			objectDefinition, objectDefinitionColumnSupplier, null);
 	}
 
 	@Override
 	public Predicate getStartsWithPredicate(
-		String fieldName, Object fieldValue,
-		Function<String, Column<?, ?>> objectDefinitionColumnSupplier,
-		long objectDefinitionId) {
+		String fieldName, Object fieldValue, ObjectDefinition objectDefinition,
+		Function<String, Column<?, ?>> objectDefinitionColumnSupplier) {
 
 		return _getKeywordsPredicate(
-			objectDefinitionColumnSupplier, objectDefinitionId,
+			objectDefinition, objectDefinitionColumnSupplier,
 			DSLFunctionFactoryUtil.lower(
 				AssetTagTable.INSTANCE.name
 			).like(
@@ -111,14 +104,8 @@ public class KeywordsFieldPredicateProvider implements FieldPredicateProvider {
 			));
 	}
 
-	private Predicate _getClassNameIdPredicate(long objectDefinitionId) {
-		ObjectDefinition objectDefinition =
-			_objectDefinitionLocalService.fetchObjectDefinition(
-				objectDefinitionId);
-
-		if (objectDefinition == null) {
-			return null;
-		}
+	private Predicate _getClassNameIdPredicate(
+		ObjectDefinition objectDefinition) {
 
 		return AssetEntryTable.INSTANCE.classNameId.eq(
 			_classNameLocalService.getClassNameId(
@@ -126,8 +113,9 @@ public class KeywordsFieldPredicateProvider implements FieldPredicateProvider {
 	}
 
 	private Predicate _getKeywordsPredicate(
+		ObjectDefinition objectDefinition,
 		Function<String, Column<?, ?>> objectDefinitionColumnSupplier,
-		long objectDefinitionId, Expression<Boolean> valueExpression) {
+		Expression<Boolean> valueExpression) {
 
 		Column<?, ?> column = objectDefinitionColumnSupplier.apply("id");
 
@@ -141,7 +129,7 @@ public class KeywordsFieldPredicateProvider implements FieldPredicateProvider {
 				AssetEntryTable.INSTANCE.entryId.eq(
 					AssetEntries_AssetTagsTable.INSTANCE.entryId
 				).and(
-					_getClassNameIdPredicate(objectDefinitionId)
+					_getClassNameIdPredicate(objectDefinition)
 				)
 			).innerJoinON(
 				AssetTagTable.INSTANCE,
@@ -153,10 +141,6 @@ public class KeywordsFieldPredicateProvider implements FieldPredicateProvider {
 			));
 	}
 
-	@Reference
-	private ClassNameLocalService _classNameLocalService;
-
-	@Reference
-	private ObjectDefinitionLocalService _objectDefinitionLocalService;
+	private final ClassNameLocalService _classNameLocalService;
 
 }

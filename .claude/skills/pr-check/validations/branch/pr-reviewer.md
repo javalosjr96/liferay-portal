@@ -24,8 +24,14 @@ When `${REVIEWER_HOME}/review.sh` does not exist, report **NOT VERIFIED**, name 
 Review the branch diff against the rules in `${REVIEWER_HOME}/rules`:
 
 ```bash
-LOG=$(mktemp)
-LOG_ERROR=$(mktemp)
+LOG_DIR="${REPO_ROOT}/build/pr-check/pr-reviewer"
+
+rm -fr "${LOG_DIR}"
+
+mkdir -p "${LOG_DIR}"
+
+LOG="${LOG_DIR}/review.json"
+LOG_ERROR="${LOG_DIR}/review.log"
 
 (cd "${REPO_ROOT}" && "${REVIEWER_HOME}/review.sh" --json "${MERGE_BASE}..HEAD" > "${LOG}" 2> "${LOG_ERROR}")
 ```
@@ -42,13 +48,13 @@ When a fix changed a file under `workspaces/liferay-sample-workspace`, regenerat
 
 The reviewer leaves out the copies the refresh writes, so it never flags them, and without the refresh each copy keeps the text the fix replaced and fails [Generated Workspace File](../workspaces/generated-file.md). Skip the refresh when the script does not exist, as in `liferay-portal-ee`.
 
-When at least one fix was applied, commit as the **Autocommit** section says, then review once more:
+When at least one fix was applied, commit as the **Autocommit** section says, then review once more. Review only the rule groups that reported a violation in the first review, over only the files the fix commit changed, since a full second review costs as much as the first and the rest of the diff has not changed since:
 
 ```bash
-LOG_RERUN=$(mktemp)
-LOG_RERUN_ERROR=$(mktemp)
+LOG_RERUN="${LOG_DIR}/review-rerun.json"
+LOG_RERUN_ERROR="${LOG_DIR}/review-rerun.log"
 
-(cd "${REPO_ROOT}" && "${REVIEWER_HOME}/review.sh" --json "${MERGE_BASE}..HEAD" > "${LOG_RERUN}" 2> "${LOG_RERUN_ERROR}")
+(cd "${REPO_ROOT}" && git diff --name-only -z HEAD~1 HEAD | xargs --null "${REVIEWER_HOME}/review.sh" --groups "$(jq --raw-output '[.groups | to_entries[] | select(.value.violations > 0) | .key] | join(",")' "${LOG}")" --json "${MERGE_BASE}..HEAD" -- > "${LOG_RERUN}" 2> "${LOG_RERUN_ERROR}")
 ```
 
 Report **PASS** when the rerun exits `0`. Report **NOT VERIFIED** when it exits `2`, quote `${LOG_RERUN_ERROR}`, and say in the note that the fixes in the `<TICKET> Apply pr-reviewer rules` commit were not reviewed again. Keep that commit, since each fix in it was checked against its rule before it was applied. When the rerun exits `1`, judge each violation it flags the way the first round does, by reading the rule file and the code around the line, but apply no fix. A violation you already dismissed in the same file under the same rule stays dismissed. Report **FAIL** when at least one violation still applies, and return those violations as the note below. Report **PASS** when you dismissed every one. Do not start a second round of fixes, since a violation the first round did not resolve needs the developer's judgment, and a loop of automated rounds can chase a false positive indefinitely.
@@ -91,7 +97,7 @@ When `git status --porcelain` is nonempty after the fixes and the refresh, stage
 
 Run **after** the drift validations, so the reviewer sees the regenerated tree, and **before** Source Format, Workspace Source Format, and Go Source Format, so that the formatters format the fixes. That holds in `liferay-portal-ee` too, which has no `portal-impl` to run `format-source-current-branch` from.
 
-The reviewer calls the model once per rule group, in parallel, and every group reads the rules that apply to it in full, so the cost is mostly fixed per run rather than per line.
+The reviewer calls the model once per rule group, and every group reads the rules that apply to it in full, so the cost is mostly fixed per run rather than per line. The groups share the instructions, the style guide, and the diff in the system prompt. The first group starts 10 seconds before the rest, so the others read the shared part from the prompt cache instead of writing it again.
 
 ## Time Estimate
 

@@ -1,5 +1,5 @@
 import React from 'react';
-import {addAlert} from 'shared/actions/alerts';
+import {addAlert} from 'shared/util/alerts';
 import {Alert, RangeSelectors} from 'shared/types';
 import {CSVType, formatDate, MAX_CSV_ENTRIES, useDownloadCSV} from './utils';
 import {DownloadReportButton} from './DownloadReportButton';
@@ -8,10 +8,9 @@ import {fetchCount} from 'shared/api/csv';
 import {RangeKeyTimeRanges} from 'shared/util/constants';
 import {sub} from 'shared/util/lang';
 import {toLocale} from 'shared/util/numbers';
-import {useDispatch} from 'react-redux';
 import {useModal} from '@clayui/modal';
-import {useParams} from 'react-router-dom';
 import {useUnsafeQueryRangeSelectors} from 'shared/hooks/useUnsafeQueryRangeSelectors';
+import {usePageConfig} from 'shared/context/pageConfig';
 
 export interface IDownloadReport {
 	assetId?: string;
@@ -42,7 +41,8 @@ const DownloadCSVReport: React.FC<IDownloadReport> = ({
 	type,
 	typeLang,
 }) => {
-	const dispatch = useDispatch();
+	const {channelId, groupId} = usePageConfig();
+
 	const generateURL = useDownloadCSV({
 		assetId,
 		assetType,
@@ -51,7 +51,6 @@ const DownloadCSVReport: React.FC<IDownloadReport> = ({
 	});
 	const {observer, onOpenChange, open} = useModal();
 	const rangeSelectors = useUnsafeQueryRangeSelectors();
-	const {channelId, groupId} = useParams();
 
 	return (
 		<div className="download-report">
@@ -86,17 +85,15 @@ const DownloadCSVReport: React.FC<IDownloadReport> = ({
 							a.href = url;
 							a.click();
 
-							dispatch(
-								addAlert({
-									alertType: Alert.Types.Default,
-									message: sub(
-										Liferay.Language.get(
-											'the-x-file-is-being-generated-and-your-download-will-start-soon'
-										),
-										['CSV']
-									) as string,
-								})
-							);
+							addAlert({
+								alertType: Alert.Types.Default,
+								message: sub(
+									Liferay.Language.get(
+										'the-x-file-is-being-generated-and-your-download-will-start-soon'
+									),
+									['CSV']
+								) as string,
+							});
 
 							const formattedRangeSelector =
 								formatRangeSelectors(rangeSelectors);
@@ -118,28 +115,24 @@ const DownloadCSVReport: React.FC<IDownloadReport> = ({
 							});
 
 							if (count > MAX_CSV_ENTRIES) {
-								dispatch(
-									addAlert({
-										alertType: Alert.Types.Warning,
-										message: sub(
-											Liferay.Language.get(
-												'the-csv-file-reached-x-entries'
-											),
-											[toLocale(MAX_CSV_ENTRIES)]
+								addAlert({
+									alertType: Alert.Types.Warning,
+									message: sub(
+										Liferay.Language.get(
+											'the-csv-file-reached-x-entries'
 										),
-									})
-								);
+										[toLocale(MAX_CSV_ENTRIES)]
+									),
+								});
 							}
 						}
 						catch (e) {
-							dispatch(
-								addAlert({
-									alertType: Alert.Types.Error,
-									message: Liferay.Language.get(
-										'it-was-not-possible-to-generate-a-csv-file-at-this-moment.-please-try-again-later'
-									),
-								})
-							);
+							addAlert({
+								alertType: Alert.Types.Error,
+								message: Liferay.Language.get(
+									'it-was-not-possible-to-generate-a-csv-file-at-this-moment.-please-try-again-later'
+								),
+							});
 						}
 					}}
 					rangeSelectors={rangeSelectors}

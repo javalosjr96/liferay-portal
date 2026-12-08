@@ -56,6 +56,8 @@ import com.liferay.portal.test.rule.LiferayUnitTestRule;
 
 import java.net.URLDecoder;
 
+import java.nio.charset.StandardCharsets;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
@@ -491,7 +493,8 @@ public class CustomFDSSerializerTest extends BaseFDSSerializerTestCase {
 			}
 		);
 
-		_customFDSSerializer.cetManager = cetManager;
+		ReflectionTestUtil.setFieldValue(
+			_customFDSSerializer, "_cetManager", cetManager);
 
 		_mockSerializeFilters(
 			FDS_NAMES[0],
@@ -1434,7 +1437,6 @@ public class CustomFDSSerializerTest extends BaseFDSSerializerTestCase {
 		jsonArray = _customFDSSerializer.serializeViews(
 			FDS_NAMES[0], httpServletRequest);
 
-		Assert.assertEquals(3, jsonArray.length());
 		Assert.assertEquals(
 			"cards",
 			jsonArray.getJSONObject(
@@ -1456,6 +1458,8 @@ public class CustomFDSSerializerTest extends BaseFDSSerializerTestCase {
 			).getString(
 				"name"
 			));
+
+		Assert.assertEquals(3, jsonArray.length());
 
 		_resetFDSSerializer();
 
@@ -1725,12 +1729,12 @@ public class CustomFDSSerializerTest extends BaseFDSSerializerTestCase {
 			fdsVisualizationModeCET
 		);
 
-		_customFDSSerializer.cetManager = cetManager;
+		ReflectionTestUtil.setFieldValue(
+			_customFDSSerializer, "_cetManager", cetManager);
 
 		jsonArray = _customFDSSerializer.serializeViews(
 			FDS_NAMES[0], httpServletRequest);
 
-		Assert.assertEquals(3, jsonArray.length());
 		Assert.assertEquals(
 			"table",
 			jsonArray.getJSONObject(
@@ -1767,6 +1771,8 @@ public class CustomFDSSerializerTest extends BaseFDSSerializerTestCase {
 			).getString(
 				"name"
 			));
+
+		Assert.assertEquals(3, jsonArray.length());
 
 		// Visualization mode with sections
 
@@ -1807,7 +1813,8 @@ public class CustomFDSSerializerTest extends BaseFDSSerializerTestCase {
 		_mockSerializeViewsCardsOrList(
 			FDS_NAMES[0], sectionsMap, "dataSetToDataSetListSections");
 
-		_customFDSSerializer.cetManager = cetManager;
+		ReflectionTestUtil.setFieldValue(
+			_customFDSSerializer, "_cetManager", cetManager);
 
 		_mockVisualizationModeSectionFields(
 			cetExternalReferenceCode, JSONUtil.put("removed", "name"));
@@ -1928,7 +1935,8 @@ public class CustomFDSSerializerTest extends BaseFDSSerializerTestCase {
 				String value = "";
 
 				if (keyValuePair.length > 1) {
-					value = URLDecoder.decode(keyValuePair[1], "UTF-8");
+					value = URLDecoder.decode(
+						keyValuePair[1], StandardCharsets.UTF_8);
 				}
 
 				parameterMap.put(key, value);
@@ -1951,12 +1959,6 @@ public class CustomFDSSerializerTest extends BaseFDSSerializerTestCase {
 	}
 
 	private void _mockSerializeAPIURL(String fdsName, String[] fieldNames) {
-		Mockito.when(
-			_customFDSSerializer.createFDSAPIURLBuilder(
-				httpServletRequest, REST_APPLICATION, REST_ENDPOINT,
-				REST_SCHEMA)
-		).thenCallRealMethod();
-
 		Mockito.when(
 			_customFDSSerializer.getDataSetObjectEntryProperties(
 				fdsName, httpServletRequest)
@@ -2004,12 +2006,6 @@ public class CustomFDSSerializerTest extends BaseFDSSerializerTestCase {
 
 	private void _mockSerializeAdditionalAPIURLParameters(
 		String fdsName, String additionalAPIURLParameters) {
-
-		Mockito.when(
-			_customFDSSerializer.createFDSAPIURLBuilder(
-				httpServletRequest, REST_APPLICATION, REST_ENDPOINT,
-				REST_SCHEMA)
-		).thenCallRealMethod();
 
 		Mockito.when(
 			_customFDSSerializer.getDataSetObjectEntryProperties(
@@ -2512,7 +2508,8 @@ public class CustomFDSSerializerTest extends BaseFDSSerializerTestCase {
 				}
 			);
 
-			_customFDSSerializer.cetManager = cetManager;
+			ReflectionTestUtil.setFieldValue(
+				_customFDSSerializer, "_cetManager", cetManager);
 		}
 
 		Mockito.when(
@@ -2569,8 +2566,9 @@ public class CustomFDSSerializerTest extends BaseFDSSerializerTestCase {
 
 		_resetFDSSerializer();
 
-		_customFDSSerializer.fdsAPIURLResolverRegistry =
-			fdsAPIURLResolverRegistry;
+		ReflectionTestUtil.setFieldValue(
+			_customFDSSerializer, "_fdsAPIURLResolverRegistry",
+			fdsAPIURLResolverRegistry);
 	}
 
 	private static final Log _log = LogFactoryUtil.getLog(

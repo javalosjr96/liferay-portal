@@ -9,6 +9,9 @@ import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
 import com.liferay.portal.configuration.test.util.CompanyConfigurationTemporarySwapper;
 import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.model.User;
+import com.liferay.portal.kernel.security.permission.PermissionChecker;
+import com.liferay.portal.kernel.security.permission.PermissionCheckerFactoryUtil;
+import com.liferay.portal.kernel.security.permission.PermissionThreadLocal;
 import com.liferay.portal.kernel.service.GroupLocalService;
 import com.liferay.portal.kernel.service.ServiceContext;
 import com.liferay.portal.kernel.service.ServiceContextThreadLocal;
@@ -94,12 +97,14 @@ public class SegmentsEntryRetrieverTest {
 		throws Exception {
 
 		long[] segmentsEntryIds = _getSegmentsEntryIdsInSimulationMode(
-			Constants.PREVIEW, SegmentsEntryConstants.ID_DEFAULT);
+			Constants.PREVIEW, SegmentsEntryConstants.ID_DEFAULT,
+			TestPropsValues.getUser());
+
+		Assert.assertEquals(
+			SegmentsEntryConstants.ID_DEFAULT, segmentsEntryIds[0]);
 
 		Assert.assertEquals(
 			Arrays.toString(segmentsEntryIds), 1, segmentsEntryIds.length);
-		Assert.assertEquals(
-			SegmentsEntryConstants.ID_DEFAULT, segmentsEntryIds[0]);
 	}
 
 	@Test
@@ -109,7 +114,7 @@ public class SegmentsEntryRetrieverTest {
 		long segmentsEntryId = RandomTestUtil.randomLong();
 
 		long[] segmentsEntryIds = _getSegmentsEntryIdsInSimulationMode(
-			Constants.PREVIEW, segmentsEntryId);
+			Constants.PREVIEW, segmentsEntryId, TestPropsValues.getUser());
 
 		Assert.assertEquals(
 			Arrays.toString(segmentsEntryIds), 2, segmentsEntryIds.length);
@@ -121,16 +126,32 @@ public class SegmentsEntryRetrieverTest {
 	}
 
 	@Test
+	public void testGetSegmentsEntryIdsInSimulationModeWithoutSimulatePermission()
+		throws Exception {
+
+		long[] segmentsEntryIds = _getSegmentsEntryIdsInSimulationMode(
+			Constants.PREVIEW, RandomTestUtil.randomLong(), _user);
+
+		Assert.assertEquals(
+			SegmentsEntryConstants.ID_DEFAULT, segmentsEntryIds[0]);
+
+		Assert.assertEquals(
+			Arrays.toString(segmentsEntryIds), 1, segmentsEntryIds.length);
+	}
+
+	@Test
 	public void testGetSegmentsEntryIdsWithSegmentsEntryIdParameterInViewMode()
 		throws Exception {
 
 		long[] segmentsEntryIds = _getSegmentsEntryIdsInSimulationMode(
-			Constants.VIEW, RandomTestUtil.randomLong());
+			Constants.VIEW, RandomTestUtil.randomLong(),
+			TestPropsValues.getUser());
+
+		Assert.assertEquals(
+			SegmentsEntryConstants.ID_DEFAULT, segmentsEntryIds[0]);
 
 		Assert.assertEquals(
 			Arrays.toString(segmentsEntryIds), 1, segmentsEntryIds.length);
-		Assert.assertEquals(
-			SegmentsEntryConstants.ID_DEFAULT, segmentsEntryIds[0]);
 	}
 
 	@Test
@@ -139,9 +160,10 @@ public class SegmentsEntryRetrieverTest {
 			_group.getGroupId(), _user.getUserId(), null);
 
 		Assert.assertEquals(
-			Arrays.toString(segmentsEntryIds), 1, segmentsEntryIds.length);
-		Assert.assertEquals(
 			SegmentsEntryConstants.ID_DEFAULT, segmentsEntryIds[0]);
+
+		Assert.assertEquals(
+			Arrays.toString(segmentsEntryIds), 1, segmentsEntryIds.length);
 	}
 
 	private SegmentsEntry _addSegmentsEntry(User user) throws Exception {
@@ -156,7 +178,7 @@ public class SegmentsEntryRetrieverTest {
 	}
 
 	private long[] _getSegmentsEntryIdsInSimulationMode(
-			String layoutMode, long segmentsEntryId)
+			String layoutMode, long segmentsEntryId, User user)
 		throws Exception {
 
 		ServiceContext serviceContext =
@@ -171,6 +193,12 @@ public class SegmentsEntryRetrieverTest {
 
 		serviceContext.setRequest(mockHttpServletRequest);
 
+		PermissionChecker permissionChecker =
+			PermissionThreadLocal.getPermissionChecker();
+
+		PermissionThreadLocal.setPermissionChecker(
+			PermissionCheckerFactoryUtil.create(user));
+
 		ServiceContextThreadLocal.pushServiceContext(serviceContext);
 
 		try {
@@ -178,6 +206,8 @@ public class SegmentsEntryRetrieverTest {
 				_group.getGroupId(), _user.getUserId(), null);
 		}
 		finally {
+			PermissionThreadLocal.setPermissionChecker(permissionChecker);
+
 			ServiceContextThreadLocal.popServiceContext();
 		}
 	}

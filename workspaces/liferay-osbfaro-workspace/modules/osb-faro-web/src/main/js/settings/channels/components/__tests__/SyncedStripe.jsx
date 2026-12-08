@@ -1,12 +1,17 @@
 import React from 'react';
 import SyncedStripe, {getTitle} from '../SyncedStripe';
-import {cleanup, render} from '@testing-library/react';
+import {cleanup, render, screen} from '@testing-library/react';
+import {WorkspacePage} from 'test/mock-page-context';
 
 describe('SyncedStripe', () => {
 	afterEach(cleanup);
 
 	it('should render', () => {
-		const {container} = render(<SyncedStripe sitesSyncedCount={0} />);
+		const {container} = render(
+			<WorkspacePage>
+				<SyncedStripe sitesSyncedCount={0} />
+			</WorkspacePage>
+		);
 
 		expect(container).toMatchSnapshot();
 	});
@@ -20,7 +25,9 @@ describe('SyncedStripe', () => {
 		'returns correct text if sitesSyncedCount is $sitesSyncedCount',
 		({sitesSyncedCount}) => {
 			const {queryByText} = render(
-				<SyncedStripe sitesSyncedCount={sitesSyncedCount} />
+				<WorkspacePage>
+					<SyncedStripe sitesSyncedCount={sitesSyncedCount} />
+				</WorkspacePage>
 			);
 
 			if (sitesSyncedCount === 1) {
@@ -36,6 +43,18 @@ describe('SyncedStripe', () => {
 			}
 		}
 	);
+
+	it('shows the Liferay Data Platform instance settings for an LDP workspace', () => {
+		render(
+			<WorkspacePage ldpEnabled>
+				<SyncedStripe sitesSyncedCount={1} />
+			</WorkspacePage>
+		);
+
+		expect(
+			screen.getByText(/^instance settings > liferay data platform$/i)
+		).toBeInTheDocument();
+	});
 });
 
 describe('getTitle', () => {

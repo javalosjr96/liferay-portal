@@ -1581,6 +1581,12 @@ public class LayoutLocalServiceImpl extends LayoutLocalServiceBaseImpl {
 		return LayoutConstants.DEFAULT_PLID;
 	}
 
+	@Override
+	public int getDraftLayoutsCount(long plid) {
+		return layoutPersistence.countByC_C(
+			_classNameLocalService.getClassNameId(Layout.class), plid);
+	}
+
 	/**
 	 * Returns the layout for the friendly URL.
 	 *
@@ -3036,7 +3042,8 @@ public class LayoutLocalServiceImpl extends LayoutLocalServiceBaseImpl {
 		}
 
 		PortalUtil.updateImageId(
-			layout, bytes != null, bytes, "iconImageId", 0, 0, 0);
+			layout.getCompanyId(), layout.getIconImageId(),
+			layout::setIconImageId, bytes != null, bytes, 0, 0, 0);
 
 		return layoutLocalService.updateLayout(layout);
 	}
@@ -3223,7 +3230,8 @@ public class LayoutLocalServiceImpl extends LayoutLocalServiceBaseImpl {
 		layout.setFriendlyURL(friendlyURLMap.get(LocaleUtil.getSiteDefault()));
 
 		PortalUtil.updateImageId(
-			layout, hasIconImage, iconBytes, "iconImageId", 0, 0, 0);
+			layout.getCompanyId(), layout.getIconImageId(),
+			layout::setIconImageId, hasIconImage, iconBytes, 0, 0, 0);
 
 		layout.setStyleBookEntryERC(styleBookEntryERC);
 		layout.setStyleBookEntryScopeERC(styleBookEntryScopeERC);
@@ -3352,7 +3360,8 @@ public class LayoutLocalServiceImpl extends LayoutLocalServiceBaseImpl {
 			layout, masterLayoutPageTemplateEntryERC);
 
 		PortalUtil.updateImageId(
-			layout, iconBytes != null, iconBytes, "iconImageId", 0, 0, 0);
+			layout.getCompanyId(), layout.getIconImageId(),
+			layout::setIconImageId, iconBytes != null, iconBytes, 0, 0, 0);
 
 		return layoutPersistence.update(layout);
 	}

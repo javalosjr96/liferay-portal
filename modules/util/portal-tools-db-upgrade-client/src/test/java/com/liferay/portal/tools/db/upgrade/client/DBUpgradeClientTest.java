@@ -19,10 +19,12 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.PrintStream;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -160,6 +162,14 @@ public class DBUpgradeClientTest {
 		Assert.assertTrue(jvmOpts.contains("-Duser.timezone=GMT"));
 		Assert.assertTrue(jvmOpts.contains("-Xmx4096m"));
 		Assert.assertEquals(jvmOpts.toString(), 5, jvmOpts.size());
+	}
+
+	@Test
+	public void testDescribe() throws Exception {
+		_testHelp(
+			Arrays.asList("--describe", "--shell"),
+			"The describe and shell options cannot be used together", 2,
+			Collections.emptyList(), "Usage: db_upgrade_client [parameters]");
 	}
 
 	@Test
@@ -383,6 +393,44 @@ public class DBUpgradeClientTest {
 			StringPool.BLANK, properties.getProperty("jdbc.default.username"));
 		Assert.assertEquals(
 			StringPool.BLANK, properties.getProperty("jdbc.default.password"));
+	}
+
+	@Test
+	public void testVerifyPortalUpgradeExtPropertiesDatabaseWithDescribe()
+		throws Exception {
+
+		_createPortalUpgradeExtPropertiesFile(false);
+
+		String[] answers = {
+			"postgresql", StringPool.BLANK, StringPool.BLANK, StringPool.BLANK,
+			StringPool.BLANK, StringPool.BLANK
+		};
+
+		_dbUpgradeClient = _createDBUpgradeClient(answers);
+
+		ReflectionTestUtil.setFieldValue(_dbUpgradeClient, "_describe", true);
+		ReflectionTestUtil.setFieldValue(
+			_dbUpgradeClient, "_appServer", _appServer);
+
+		try {
+			ReflectionTestUtil.invoke(
+				_dbUpgradeClient, "_verifyPortalUpgradeExtPropertiesDatabase",
+				new Class<?>[0]);
+
+			Assert.fail();
+		}
+		catch (Exception exception) {
+			Assert.assertEquals(
+				"Unable to describe the upgrade because a required property " +
+					"is not set",
+				exception.getMessage());
+		}
+
+		Properties properties = ReflectionTestUtil.getFieldValue(
+			_dbUpgradeClient, "_portalUpgradeExtProperties");
+
+		Assert.assertNull(
+			properties.getProperty("jdbc.default.driverClassName"));
 	}
 
 	@Test
@@ -695,7 +743,7 @@ public class DBUpgradeClientTest {
 		String consoleInput = sb.toString();
 
 		DBUpgradeClient dbUpgradeClient = new DBUpgradeClient(
-			new ArrayList<>(), new File(_rootDir, "test.log"), false);
+			false, new ArrayList<>(), new File(_rootDir, "test.log"), false);
 
 		ConsoleReader consoleReader = new ConsoleReader(
 			new ByteArrayInputStream(consoleInput.getBytes()),
@@ -786,12 +834,12 @@ public class DBUpgradeClientTest {
 		Assert.assertEquals(exitCode, process.waitFor());
 
 		String errorFileContent = new String(
-			Files.readAllBytes(errorFile.toPath()), StringPool.UTF8);
+			Files.readAllBytes(errorFile.toPath()), StandardCharsets.UTF_8);
 
 		Assert.assertEquals(errorMessage, errorFileContent.trim());
 
 		String outputFileContent = new String(
-			Files.readAllBytes(outputFile.toPath()), StringPool.UTF8);
+			Files.readAllBytes(outputFile.toPath()), StandardCharsets.UTF_8);
 
 		for (String outputMessage : outputMessages) {
 			Assert.assertTrue(outputFileContent.contains(outputMessage));

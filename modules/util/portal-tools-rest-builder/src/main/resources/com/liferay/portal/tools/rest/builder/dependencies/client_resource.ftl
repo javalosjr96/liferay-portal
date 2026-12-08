@@ -158,6 +158,12 @@ public interface ${schemaName}Resource {
 			return this;
 		}
 
+		public Builder timeout(int timeout) {
+			_timeout = timeout;
+
+			return this;
+		}
+
 		private Builder() {
 		}
 
@@ -170,6 +176,7 @@ public interface ${schemaName}Resource {
 		private Map<String, String> _parameters = new LinkedHashMap<>();
 		private int _port = 8080;
 		private String _scheme = "http";
+		private int _timeout;
 
 	}
 
@@ -313,11 +320,13 @@ public interface ${schemaName}Resource {
 					httpInvoker.header(entry.getKey(), entry.getValue());
 				}
 
+				httpInvoker.httpMethod(HttpInvoker.HttpMethod.${freeMarkerTool.getHTTPMethod(javaMethodSignature.operation)?upper_case});
+
 				for (Map.Entry<String, String> entry : _builder._parameters.entrySet()) {
 					httpInvoker.parameter(entry.getKey(), entry.getValue());
 				}
 
-				httpInvoker.httpMethod(HttpInvoker.HttpMethod.${freeMarkerTool.getHTTPMethod(javaMethodSignature.operation)?upper_case});
+				httpInvoker.timeout(_builder._timeout);
 
 				<#list javaMethodSignature.javaMethodParameters as javaMethodParameter>
 					<#if stringUtil.equals(javaMethodParameter.parameterType, "java.util.Date")>

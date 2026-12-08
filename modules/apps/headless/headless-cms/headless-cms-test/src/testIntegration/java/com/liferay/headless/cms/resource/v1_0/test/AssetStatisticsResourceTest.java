@@ -31,17 +31,19 @@ import com.liferay.object.service.ObjectEntryLocalService;
 import com.liferay.object.service.ObjectFieldLocalService;
 import com.liferay.object.service.ObjectFolderLocalService;
 import com.liferay.object.test.util.ObjectDefinitionTestUtil;
+import com.liferay.portal.kernel.model.GroupConstants;
+import com.liferay.portal.kernel.model.ResourceConstants;
 import com.liferay.portal.kernel.model.Role;
 import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.model.role.RoleConstants;
+import com.liferay.portal.kernel.security.permission.ActionKeys;
 import com.liferay.portal.kernel.service.RoleLocalService;
 import com.liferay.portal.kernel.service.ServiceContext;
 import com.liferay.portal.kernel.service.UserGroupRoleLocalService;
 import com.liferay.portal.kernel.service.UserLocalService;
 import com.liferay.portal.kernel.service.WorkflowDefinitionLinkLocalService;
-import com.liferay.portal.kernel.test.rule.AggregateTestRule;
-import com.liferay.portal.kernel.test.rule.SynchronousDestinationTestRule;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
+import com.liferay.portal.kernel.test.util.RoleTestUtil;
 import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
 import com.liferay.portal.kernel.test.util.UserTestUtil;
@@ -60,7 +62,6 @@ import com.liferay.portal.search.engine.adapter.document.IndexDocumentRequest;
 import com.liferay.portal.search.index.IndexNameBuilder;
 import com.liferay.portal.test.rule.FeatureFlag;
 import com.liferay.portal.test.rule.Inject;
-import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
 import com.liferay.portal.test.rule.PermissionCheckerMethodTestRule;
 import com.liferay.portal.vulcan.util.LocalizedMapUtil;
 import com.liferay.portal.workflow.kaleo.model.KaleoTaskInstanceToken;
@@ -90,11 +91,9 @@ public class AssetStatisticsResourceTest
 
 	@ClassRule
 	@Rule
-	public static final AggregateTestRule aggregateTestRule =
-		new AggregateTestRule(
-			new LiferayIntegrationTestRule(),
-			PermissionCheckerMethodTestRule.INSTANCE,
-			SynchronousDestinationTestRule.INSTANCE);
+	public static final PermissionCheckerMethodTestRule
+		permissionCheckerMethodTestRule =
+			PermissionCheckerMethodTestRule.INSTANCE;
 
 	@Before
 	@Override
@@ -495,6 +494,10 @@ public class AssetStatisticsResourceTest
 		throws Exception {
 
 		_assertSLABreachedWorkflowTasksCount(
+			assetLibraryId,
+			_buildAssetStatisticsResource(_cmsAdministratorUser),
+			expectedSLABreachedWorkflowTasksCount);
+		_assertSLABreachedWorkflowTasksCount(
 			assetLibraryId, _buildAssetStatisticsResource(_companyAdminUser),
 			expectedSLABreachedWorkflowTasksCount);
 		_assertSLABreachedWorkflowTasksCount(
@@ -561,6 +564,11 @@ public class AssetStatisticsResourceTest
 			long expectedWorkflowTasksCount)
 		throws Exception {
 
+		_assertWorkflowTasksCounts(
+			assetLibraryId,
+			_buildAssetStatisticsResource(_cmsAdministratorUser),
+			expectedCompletedWorkflowTasksCount,
+			expectedOverdueWorkflowTasksCount, expectedWorkflowTasksCount);
 		_assertWorkflowTasksCounts(
 			assetLibraryId, _buildAssetStatisticsResource(_companyAdminUser),
 			expectedCompletedWorkflowTasksCount,
@@ -1201,6 +1209,7 @@ public class AssetStatisticsResourceTest
 		_assertWorkflowTasksCounts(depotEntry1.getDepotEntryId(), 1, 1, 1);
 		_assertWorkflowTasksCounts(depotEntry2.getGroupId(), 0, 1, 1);
 		_assertWorkflowTasksCounts(depotEntry2.getDepotEntryId(), 0, 1, 1);
+		_assertWorkflowTasksCounts(null, 1, 2, 2);
 
 		// Add object entry with workflow task due in the future
 
@@ -1234,18 +1243,27 @@ public class AssetStatisticsResourceTest
 			depotEntry.getGroupId(), objectDefinition.getClassName(), 0, 0,
 			"Single Approver", 1);
 
+		Role role = RoleTestUtil.addRole(
+			RandomTestUtil.randomString(), RoleConstants.TYPE_DEPOT,
+			DepotEntry.class.getName(), ResourceConstants.SCOPE_GROUP_TEMPLATE,
+			String.valueOf(GroupConstants.DEFAULT_PARENT_GROUP_ID),
+			ActionKeys.VIEW_SITE_ADMINISTRATION);
+
 		User user1 = UserTestUtil.addUser(
+			testCompany, RandomTestUtil.randomString());
+
+		_addGroupUserWithRole(depotEntry.getGroupId(), role.getName(), user1);
+
+		User user3 = _addUserWithRole(RoleConstants.PORTAL_CONTENT_REVIEWER);
+
+		_addGroupUserWithRole(depotEntry.getGroupId(), role.getName(), user3);
+
+		User user4 = UserTestUtil.addUser(
 			testCompany, RandomTestUtil.randomString());
 
 		_addGroupUserWithRole(
 			depotEntry.getGroupId(),
-			DepotRolesConstants.ASSET_LIBRARY_ADMINISTRATOR, user1);
-
-		User user3 = _addUserWithRole(RoleConstants.PORTAL_CONTENT_REVIEWER);
-
-		_addGroupUserWithRole(
-			depotEntry.getGroupId(),
-			DepotRolesConstants.ASSET_LIBRARY_ADMINISTRATOR, user3);
+			DepotRolesConstants.ASSET_LIBRARY_ADMINISTRATOR, user4);
 
 		ObjectEntry objectEntry1 = _addObjectEntry(
 			depotEntry, objectDefinition);
@@ -1285,29 +1303,36 @@ public class AssetStatisticsResourceTest
 
 		_assertWorkflowTasksCounts(
 			depotEntry.getGroupId(),
-			_buildAssetStatisticsResource(_cmsAdministratorUser), 0, 0, 0);
+			_buildAssetStatisticsResource(_cmsAdministratorUser), 0, 3, 3);
 		_assertWorkflowTasksCounts(
-			depotEntry.getGroupId(), _buildAssetStatisticsResource(user1), 0, 2,
-			2);
+			depotEntry.getGroupId(), _buildAssetStatisticsResource(user1), 0, 1,
+			1);
 		_assertWorkflowTasksCounts(
 			depotEntry.getGroupId(), _buildAssetStatisticsResource(user3), 0, 3,
+			3);
+		_assertWorkflowTasksCounts(
+			depotEntry.getGroupId(), _buildAssetStatisticsResource(user4), 0, 3,
 			3);
 		_assertWorkflowTasksCounts(
 			depotEntry.getGroupId(), assetStatisticsResource, 0, 3, 3);
 
 		_assertSLABreachedWorkflowTasksCount(
 			depotEntry.getGroupId(),
-			_buildAssetStatisticsResource(_cmsAdministratorUser), 0);
+			_buildAssetStatisticsResource(_cmsAdministratorUser), 3);
 		_assertSLABreachedWorkflowTasksCount(
-			depotEntry.getGroupId(), _buildAssetStatisticsResource(user1), 2);
+			depotEntry.getGroupId(), _buildAssetStatisticsResource(user1), 1);
 		_assertSLABreachedWorkflowTasksCount(
 			depotEntry.getGroupId(), _buildAssetStatisticsResource(user3), 3);
+		_assertSLABreachedWorkflowTasksCount(
+			depotEntry.getGroupId(), _buildAssetStatisticsResource(user4), 3);
 		_assertSLABreachedWorkflowTasksCount(
 			depotEntry.getGroupId(), assetStatisticsResource, 3);
 
 		_deleteSLATaskResults();
 
 		_depotEntryLocalService.deleteDepotEntry(depotEntry.getDepotEntryId());
+
+		_roleLocalService.deleteRole(role);
 	}
 
 	private void _updateKaleoTaskInstanceToken(

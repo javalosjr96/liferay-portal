@@ -1,13 +1,13 @@
 import ClayForm from '@clayui/form';
 import React, {useEffect, useState} from 'react';
 import SalesforceEntities from 'settings/components/salesforce/SalesforceEntities';
-import {addAlert} from 'shared/actions/alerts';
+import {addAlert} from 'shared/util/alerts';
 import {Alert} from 'shared/types';
 import {Text} from '@clayui/core';
 import {updateSalesforce} from 'shared/api/data-source';
-import {useParams} from 'react-router-dom';
 import {useWizardPage} from '../../base-page/WizardPageContext';
 import {WizardPageButtonGroup} from 'settings/components/base-page/WizardPageButtonGroup';
+import {usePageConfig} from 'shared/context/pageConfig';
 
 interface ISyncSalesforceDataStepProps {
 	onNext: () => void;
@@ -18,9 +18,10 @@ const SyncSalesforceDataStep = ({
 	onNext,
 	onPrev,
 }: ISyncSalesforceDataStepProps) => {
+	const {groupId = ''} = usePageConfig();
+
 	const [loading, setLoading] = useState(false);
 	const {dataSource} = useWizardPage();
-	const {groupId = ''} = useParams<{groupId: string}>();
 	const [enabledAccounts, setEnabledAccounts] = useState(false);
 	const [enabledIndividuals, setEnabledIndividuals] = useState(false);
 

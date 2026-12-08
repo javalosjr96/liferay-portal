@@ -8,10 +8,15 @@ package com.liferay.portal.search.web.internal.search.results.portlet.shared.sea
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.configuration.module.configuration.ConfigurationProvider;
 import com.liferay.portal.kernel.model.Layout;
+import com.liferay.portal.kernel.module.service.Snapshot;
+import com.liferay.portal.kernel.search.SearchContext;
 import com.liferay.portal.kernel.test.ReflectionTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.theme.ThemeDisplay;
+import com.liferay.portal.kernel.util.GetterUtil;
 import com.liferay.portal.kernel.util.PropsValues;
+import com.liferay.portal.search.constants.SearchContextAttributes;
+import com.liferay.portal.search.engine.SearchEngineInformation;
 import com.liferay.portal.search.internal.legacy.searcher.SearchRequestBuilderImpl;
 import com.liferay.portal.search.internal.searcher.SearchRequestBuilderFactoryImpl;
 import com.liferay.portal.search.searcher.SearchRequest;
@@ -24,6 +29,8 @@ import com.liferay.portal.test.rule.FeatureFlags;
 import com.liferay.portal.test.rule.LiferayUnitTestRule;
 
 import jakarta.portlet.PortletPreferences;
+
+import java.util.function.Function;
 
 import org.junit.Assert;
 import org.junit.Before;
@@ -45,6 +52,29 @@ public class SearchResultsPortletSharedSearchContributorTest {
 
 	@Before
 	public void setUp() {
+		Snapshot<SearchEngineInformation> searchEngineInformationSnapshot =
+			Mockito.mock(Snapshot.class);
+
+		SearchEngineInformation searchEngineInformation = Mockito.mock(
+			SearchEngineInformation.class);
+
+		Mockito.doAnswer(
+			invocationOnMock -> _indexMaxResultWindow
+		).when(
+			searchEngineInformation
+		).getIndexMaxResultWindow();
+
+		Mockito.doReturn(
+			searchEngineInformation
+		).when(
+			searchEngineInformationSnapshot
+		).get();
+
+		ReflectionTestUtil.setFieldValue(
+			SearchResultsPortletSharedSearchContributor.class,
+			"_searchEngineInformationSnapshot",
+			searchEngineInformationSnapshot);
+
 		_themeDisplay.setLayout(_layout);
 	}
 
@@ -57,6 +87,57 @@ public class SearchResultsPortletSharedSearchContributorTest {
 		int paginationDelta = PropsValues.SEARCH_CONTAINER_PAGE_MAX_DELTA - 1;
 
 		_testContribute(paginationDelta, String.valueOf(paginationDelta));
+	}
+
+	@FeatureFlags(
+		featureFlags = {
+			@FeatureFlag(enable = false, value = "LPD-64988"),
+			@FeatureFlag("LPD-98858")
+		}
+	)
+	@Test
+	public void testContributeFacetSampleSizeWithMultipleWidgets() {
+		_testContributeFacetSampleSizeWithMultipleWidgets(false, true);
+		_testContributeFacetSampleSizeWithMultipleWidgets(true, false);
+	}
+
+	@FeatureFlag("LPD-98858")
+	@Test
+	public void testContributeLimitResultCountAccuracyWithFederatedSearch() {
+		SearchRequestBuilder searchRequestBuilder =
+			_createSearchRequestBuilder();
+
+		PortletSharedSearchSettings portletSharedSearchSettings =
+			_createPortletSharedSearchSettings(
+				null, null, searchRequestBuilder);
+
+		String federatedSearchKey = RandomTestUtil.randomString();
+		PortletPreferences portletPreferences = Mockito.mock(
+			PortletPreferences.class);
+
+		Mockito.doReturn(
+			federatedSearchKey
+		).when(
+			portletPreferences
+		).getValue(
+			SearchResultsPortletPreferences.PREFERENCE_KEY_FEDERATED_SEARCH_KEY,
+			StringPool.BLANK
+		);
+
+		Mockito.doReturn(
+			portletPreferences
+		).when(
+			portletSharedSearchSettings
+		).getPortletPreferences();
+
+		_contribute(
+			true, RandomTestUtil.randomInt(), portletSharedSearchSettings);
+
+		Assert.assertFalse(_isLimitResultCountAccuracy(searchRequestBuilder));
+		Assert.assertTrue(
+			_isLimitResultCountAccuracy(
+				searchRequestBuilder.getFederatedSearchRequestBuilder(
+					federatedSearchKey)));
 	}
 
 	@FeatureFlag("LPD-64988")
@@ -128,6 +209,19 @@ public class SearchResultsPortletSharedSearchContributorTest {
 
 	@FeatureFlag("LPD-64988")
 	@Test
+	public void testContributeMaximumSearchDepthWithIndexMaxResultWindow() {
+		_indexMaxResultWindow = 90;
+
+		_testContributeMaximumSearchDepth(80, 10, 100, "5");
+		_testContributeMaximumSearchDepth(80, 10, 100, "6");
+
+		_indexMaxResultWindow = 100;
+
+		_testContributeMaximumSearchDepth(80, 10, 90, "5");
+	}
+
+	@FeatureFlag("LPD-64988")
+	@Test
 	public void testContributeMaximumSearchDepthWithMultipleWidgets() {
 		_testContributeMaximumSearchDepthWithMultipleWidgets(40, 10, 100, 50);
 		_testContributeMaximumSearchDepthWithMultipleWidgets(40, 10, 50, 100);
@@ -154,6 +248,22 @@ public class SearchResultsPortletSharedSearchContributorTest {
 			null, false, RandomTestUtil.randomInt());
 		_testContributeTrackTotalHitsLimit(
 			null, true, RandomTestUtil.randomInt());
+	}
+
+	@FeatureFlags(
+		featureFlags = {@FeatureFlag("LPD-64988"), @FeatureFlag("LPD-98858")}
+	)
+	@Test
+	public void testContributeTrackTotalHitsLimitWithIndexMaxResultWindow() {
+		_indexMaxResultWindow = 50;
+
+		_testContributeTrackTotalHitsLimit(50, true, 100);
+		_testContributeTrackTotalHitsLimit(50, true, Integer.MAX_VALUE);
+		_testContributeTrackTotalHitsLimit(null, false, 100);
+
+		_indexMaxResultWindow = 200;
+
+		_testContributeTrackTotalHitsLimit(100, true, 100);
 	}
 
 	@FeatureFlags(
@@ -307,6 +417,18 @@ public class SearchResultsPortletSharedSearchContributorTest {
 			new SearchRequestBuilderFactoryImpl());
 	}
 
+	private boolean _isLimitResultCountAccuracy(
+		SearchRequestBuilder searchRequestBuilder) {
+
+		SearchContext searchContext = searchRequestBuilder.withSearchContextGet(
+			Function.identity());
+
+		return GetterUtil.getBoolean(
+			searchContext.getAttribute(
+				SearchContextAttributes.
+					ATTRIBUTE_KEY_LIMIT_RESULT_COUNT_ACCURACY));
+	}
+
 	private void _testContribute(
 		int expectedPaginationDelta, String paginationDeltaParameterValue) {
 
@@ -326,6 +448,29 @@ public class SearchResultsPortletSharedSearchContributorTest {
 
 		Assert.assertEquals(
 			Integer.valueOf(expectedPaginationDelta), searchRequest.getSize());
+	}
+
+	private void _testContributeFacetSampleSizeWithMultipleWidgets(
+		boolean limitResultCountAccuracy1, boolean limitResultCountAccuracy2) {
+
+		SearchRequestBuilder searchRequestBuilder =
+			_createSearchRequestBuilder();
+
+		_contribute(
+			limitResultCountAccuracy1, RandomTestUtil.randomInt(),
+			_createPortletSharedSearchSettings(
+				null, null, searchRequestBuilder));
+		_contribute(
+			limitResultCountAccuracy2, RandomTestUtil.randomInt(),
+			_createPortletSharedSearchSettings(
+				null, null, searchRequestBuilder));
+
+		SearchRequest searchRequest = searchRequestBuilder.build();
+
+		Assert.assertEquals(
+			Integer.valueOf(10000), searchRequest.getFacetSampleSize());
+		Assert.assertEquals(
+			Integer.valueOf(10000), searchRequest.getTrackTotalHitsLimit());
 	}
 
 	private void _testContributeMaximumSearchDepth(
@@ -380,14 +525,23 @@ public class SearchResultsPortletSharedSearchContributorTest {
 		Integer expectedTrackTotalHitsLimit, boolean limitResultCountAccuracy,
 		int maximumSearchDepth) {
 
+		SearchRequestBuilder searchRequestBuilder =
+			_createSearchRequestBuilder();
+
 		SearchRequest searchRequest = _buildSearchRequest(
 			limitResultCountAccuracy, maximumSearchDepth,
 			_createPortletSharedSearchSettings(
-				null, null, _createSearchRequestBuilder()));
+				null, null, searchRequestBuilder));
 
+		Assert.assertEquals(
+			expectedTrackTotalHitsLimit, searchRequest.getFacetSampleSize());
 		Assert.assertEquals(
 			expectedTrackTotalHitsLimit,
 			searchRequest.getTrackTotalHitsLimit());
+
+		Assert.assertEquals(
+			expectedTrackTotalHitsLimit != null,
+			_isLimitResultCountAccuracy(searchRequestBuilder));
 	}
 
 	private void _testContributeTrackTotalHitsLimitWithMultipleWidgets(
@@ -408,11 +562,14 @@ public class SearchResultsPortletSharedSearchContributorTest {
 		SearchRequest searchRequest = searchRequestBuilder.build();
 
 		Assert.assertEquals(
+			Integer.valueOf(100), searchRequest.getFacetSampleSize());
+		Assert.assertEquals(
 			Integer.valueOf(100), searchRequest.getTrackTotalHitsLimit());
 	}
 
 	private static final String _PORTLET_ID = RandomTestUtil.randomString();
 
+	private int _indexMaxResultWindow = Integer.MAX_VALUE;
 	private final Layout _layout = Mockito.mock(Layout.class);
 	private final ThemeDisplay _themeDisplay = new ThemeDisplay();
 

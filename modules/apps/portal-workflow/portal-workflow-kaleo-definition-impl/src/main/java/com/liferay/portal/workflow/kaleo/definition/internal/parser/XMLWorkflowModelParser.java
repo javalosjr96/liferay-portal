@@ -87,17 +87,6 @@ import org.osgi.service.component.annotations.Reference;
 public class XMLWorkflowModelParser implements WorkflowModelParser {
 
 	@Override
-	public Definition parse(InputStream inputStream) throws WorkflowException {
-		try {
-			return parse(StringUtil.read(inputStream));
-		}
-		catch (Exception exception) {
-			throw new WorkflowDefinitionFileException(
-				"Unable to parse definition", exception);
-		}
-	}
-
-	@Override
 	public Definition parse(long companyId, InputStream inputStream)
 		throws WorkflowException {
 
@@ -106,72 +95,24 @@ public class XMLWorkflowModelParser implements WorkflowModelParser {
 		}
 
 		try {
-			Document document = SAXReaderUtil.read(
-				WorkflowDefinitionContentUtil.toXML(
-					StringUtil.read(inputStream)),
-				_validate);
+			return _parse(companyId, StringUtil.read(inputStream));
+		}
+		catch (Exception exception) {
+			throw new WorkflowDefinitionFileException(
+				"Unable to parse definition", exception);
+		}
+	}
 
-			for (Element element :
-					TransformUtil.transform(
-						document.selectNodes("//*[local-name()='role']"),
-						node -> (Element)node)) {
+	@Override
+	public Definition parse(long companyId, String content)
+		throws WorkflowException {
 
-				if (Validator.isNotNull(
-						element.elementTextTrim(
-							"role-external-reference-code"))) {
+		if (!FeatureFlagManagerUtil.isEnabled(companyId, "LPD-49856")) {
+			return parse(content);
+		}
 
-					continue;
-				}
-
-				long roleId = GetterUtil.getLong(
-					element.elementTextTrim("role-id"));
-
-				Role role = _roleLocalService.fetchRole(roleId);
-
-				if ((role == null) || (role.getCompanyId() != companyId)) {
-					continue;
-				}
-
-				element.clearContent();
-
-				_addTextElement(
-					element, "role-external-reference-code",
-					role.getExternalReferenceCode());
-				_addTextElement(element, "role-type", role.getTypeLabel());
-
-				_addTextElement(element, "role-id", String.valueOf(roleId));
-			}
-
-			for (Element element :
-					TransformUtil.transform(
-						document.selectNodes("//*[local-name()='user']"),
-						node -> (Element)node)) {
-
-				if (Validator.isNotNull(
-						element.elementTextTrim(
-							"user-external-reference-code"))) {
-
-					continue;
-				}
-
-				long userId = GetterUtil.getLong(
-					element.elementTextTrim("user-id"));
-
-				User user = _userLocalService.fetchUser(userId);
-
-				if ((user == null) || (user.getCompanyId() != companyId)) {
-					continue;
-				}
-
-				element.clearContent();
-
-				_addTextElement(
-					element, "user-external-reference-code",
-					user.getExternalReferenceCode());
-				_addTextElement(element, "user-id", String.valueOf(userId));
-			}
-
-			return _parse(document);
+		try {
+			return _parse(companyId, content);
 		}
 		catch (Exception exception) {
 			throw new WorkflowDefinitionFileException(
@@ -201,6 +142,19 @@ public class XMLWorkflowModelParser implements WorkflowModelParser {
 	@Activate
 	protected void activate(Map<String, Object> properties) {
 		_validate = GetterUtil.getBoolean(properties.get("validating"), true);
+	}
+
+	private void _addJSONArraySetting(
+			Element element, String elementName, String settingName,
+			Set<Setting> settings)
+		throws Exception {
+
+		String json = _normalizeJSONArrayJSON(
+			element.elementTextTrim(elementName));
+
+		if (json != null) {
+			settings.add(new Setting(settingName, json));
+		}
 	}
 
 	private void _addTextElement(
@@ -325,6 +279,71 @@ public class XMLWorkflowModelParser implements WorkflowModelParser {
 		return definition;
 	}
 
+	private Definition _parse(long companyId, String content) throws Exception {
+		Document document = SAXReaderUtil.read(
+			WorkflowDefinitionContentUtil.toXML(content), _validate);
+
+		for (Element element :
+				TransformUtil.transform(
+					document.selectNodes("//*[local-name()='role']"),
+					node -> (Element)node)) {
+
+			if (Validator.isNotNull(
+					element.elementTextTrim("role-external-reference-code"))) {
+
+				continue;
+			}
+
+			long roleId = GetterUtil.getLong(
+				element.elementTextTrim("role-id"));
+
+			Role role = _roleLocalService.fetchRole(roleId);
+
+			if ((role == null) || (role.getCompanyId() != companyId)) {
+				continue;
+			}
+
+			element.clearContent();
+
+			_addTextElement(
+				element, "role-external-reference-code",
+				role.getExternalReferenceCode());
+			_addTextElement(element, "role-type", role.getTypeLabel());
+
+			_addTextElement(element, "role-id", String.valueOf(roleId));
+		}
+
+		for (Element element :
+				TransformUtil.transform(
+					document.selectNodes("//*[local-name()='user']"),
+					node -> (Element)node)) {
+
+			if (Validator.isNotNull(
+					element.elementTextTrim("user-external-reference-code"))) {
+
+				continue;
+			}
+
+			long userId = GetterUtil.getLong(
+				element.elementTextTrim("user-id"));
+
+			User user = _userLocalService.fetchUser(userId);
+
+			if ((user == null) || (user.getCompanyId() != companyId)) {
+				continue;
+			}
+
+			element.clearContent();
+
+			_addTextElement(
+				element, "user-external-reference-code",
+				user.getExternalReferenceCode());
+			_addTextElement(element, "user-id", String.valueOf(userId));
+		}
+
+		return _parse(document);
+	}
+
 	private AIDecision _parseAIDecision(Element aiDecisionElement)
 		throws Exception {
 
@@ -338,12 +357,8 @@ public class XMLWorkflowModelParser implements WorkflowModelParser {
 
 		Set<Setting> settings = new HashSet<>();
 
-		String inputVariables = _normalizeJSONArrayJSON(
-			aiDecisionElement.elementTextTrim("input-variables"));
-
-		if (inputVariables != null) {
-			settings.add(new Setting("inputVariables", inputVariables));
-		}
+		_addJSONArraySetting(
+			aiDecisionElement, "input-variables", "inputVariables", settings);
 
 		String modelName = aiDecisionElement.elementTextTrim("model-name");
 
@@ -358,19 +373,10 @@ public class XMLWorkflowModelParser implements WorkflowModelParser {
 			settings.add(new Setting("modelProvider", modelProvider));
 		}
 
-		String outputVariables = _normalizeJSONArrayJSON(
-			aiDecisionElement.elementTextTrim("output-variables"));
-
-		if (outputVariables != null) {
-			settings.add(new Setting("outputVariables", outputVariables));
-		}
-
-		String parameters = _normalizeJSONArrayJSON(
-			aiDecisionElement.elementTextTrim("parameters"));
-
-		if (parameters != null) {
-			settings.add(new Setting("parameters", parameters));
-		}
+		_addJSONArraySetting(
+			aiDecisionElement, "output-variables", "outputVariables", settings);
+		_addJSONArraySetting(
+			aiDecisionElement, "parameters", "parameters", settings);
 
 		settings.add(
 			new Setting("prompt", aiDecisionElement.elementTextTrim("prompt")));
@@ -381,12 +387,7 @@ public class XMLWorkflowModelParser implements WorkflowModelParser {
 			settings.add(new Setting("rag", rag));
 		}
 
-		String tools = _normalizeJSONArrayJSON(
-			aiDecisionElement.elementTextTrim("tools"));
-
-		if (tools != null) {
-			settings.add(new Setting("tools", tools));
-		}
+		_addJSONArraySetting(aiDecisionElement, "tools", "tools", settings);
 
 		settings.add(
 			new Setting(
@@ -421,6 +422,11 @@ public class XMLWorkflowModelParser implements WorkflowModelParser {
 					"agentDefinitionExternalReferenceCode",
 					agentDefinitionExternalReferenceCode));
 		}
+
+		_addJSONArraySetting(
+			aiHubAgentElement, "input-variables", "inputVariables", settings);
+		_addJSONArraySetting(
+			aiHubAgentElement, "output-variables", "outputVariables", settings);
 
 		String timeout = aiHubAgentElement.elementTextTrim("timeout");
 
@@ -507,19 +513,10 @@ public class XMLWorkflowModelParser implements WorkflowModelParser {
 
 		Set<Setting> settings = new HashSet<>();
 
-		String inputVariables = _normalizeJSONArrayJSON(
-			askAHumanElement.elementTextTrim("input-variables"));
-
-		if (inputVariables != null) {
-			settings.add(new Setting("inputVariables", inputVariables));
-		}
-
-		String outputVariables = _normalizeJSONArrayJSON(
-			askAHumanElement.elementTextTrim("output-variables"));
-
-		if (outputVariables != null) {
-			settings.add(new Setting("outputVariables", outputVariables));
-		}
+		_addJSONArraySetting(
+			askAHumanElement, "input-variables", "inputVariables", settings);
+		_addJSONArraySetting(
+			askAHumanElement, "output-variables", "outputVariables", settings);
 
 		String question = _normalizeJSONObjectJSON(
 			askAHumanElement.elementTextTrim("question"));
@@ -725,19 +722,11 @@ public class XMLWorkflowModelParser implements WorkflowModelParser {
 			settings.add(new Setting("httpMethod", httpMethod));
 		}
 
-		String inputVariables = _normalizeJSONArrayJSON(
-			httpRequestElement.elementTextTrim("input-variables"));
-
-		if (inputVariables != null) {
-			settings.add(new Setting("inputVariables", inputVariables));
-		}
-
-		String outputVariables = _normalizeJSONArrayJSON(
-			httpRequestElement.elementTextTrim("output-variables"));
-
-		if (outputVariables != null) {
-			settings.add(new Setting("outputVariables", outputVariables));
-		}
+		_addJSONArraySetting(
+			httpRequestElement, "input-variables", "inputVariables", settings);
+		_addJSONArraySetting(
+			httpRequestElement, "output-variables", "outputVariables",
+			settings);
 
 		String requestBody = httpRequestElement.elementText("request-body");
 
@@ -815,12 +804,8 @@ public class XMLWorkflowModelParser implements WorkflowModelParser {
 
 		Set<Setting> settings = new HashSet<>();
 
-		String inputVariables = _normalizeJSONArrayJSON(
-			llmElement.elementTextTrim("input-variables"));
-
-		if (inputVariables != null) {
-			settings.add(new Setting("inputVariables", inputVariables));
-		}
+		_addJSONArraySetting(
+			llmElement, "input-variables", "inputVariables", settings);
 
 		String modelLocation = llmElement.elementTextTrim("model-location");
 
@@ -840,19 +825,9 @@ public class XMLWorkflowModelParser implements WorkflowModelParser {
 			settings.add(new Setting("modelProvider", modelProvider));
 		}
 
-		String outputVariables = _normalizeJSONArrayJSON(
-			llmElement.elementTextTrim("output-variables"));
-
-		if (outputVariables != null) {
-			settings.add(new Setting("outputVariables", outputVariables));
-		}
-
-		String parameters = _normalizeJSONArrayJSON(
-			llmElement.elementTextTrim("parameters"));
-
-		if (parameters != null) {
-			settings.add(new Setting("parameters", parameters));
-		}
+		_addJSONArraySetting(
+			llmElement, "output-variables", "outputVariables", settings);
+		_addJSONArraySetting(llmElement, "parameters", "parameters", settings);
 
 		settings.add(
 			new Setting("prompt", llmElement.elementTextTrim("prompt")));
@@ -863,12 +838,7 @@ public class XMLWorkflowModelParser implements WorkflowModelParser {
 			settings.add(new Setting("rag", rag));
 		}
 
-		String tools = _normalizeJSONArrayJSON(
-			llmElement.elementTextTrim("tools"));
-
-		if (tools != null) {
-			settings.add(new Setting("tools", tools));
-		}
+		_addJSONArraySetting(llmElement, "tools", "tools", settings);
 
 		settings.add(
 			new Setting(
@@ -1077,24 +1047,16 @@ public class XMLWorkflowModelParser implements WorkflowModelParser {
 
 		Set<Setting> settings = new HashSet<>();
 
-		String inputVariables = _normalizeJSONArrayJSON(
-			serviceElement.elementTextTrim("input-variables"));
-
-		if (inputVariables != null) {
-			settings.add(new Setting("inputVariables", inputVariables));
-		}
+		_addJSONArraySetting(
+			serviceElement, "input-variables", "inputVariables", settings);
 
 		settings.add(
 			new Setting(
 				"javaDelegate",
 				serviceElement.elementTextTrim("java-delegate")));
 
-		String outputVariables = _normalizeJSONArrayJSON(
-			serviceElement.elementTextTrim("output-variables"));
-
-		if (outputVariables != null) {
-			settings.add(new Setting("outputVariables", outputVariables));
-		}
+		_addJSONArraySetting(
+			serviceElement, "output-variables", "outputVariables", settings);
 
 		serviceNode.setSettings(settings);
 

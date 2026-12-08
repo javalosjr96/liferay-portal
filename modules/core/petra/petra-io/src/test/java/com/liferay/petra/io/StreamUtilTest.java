@@ -20,6 +20,7 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 
 import java.util.Arrays;
@@ -67,9 +68,10 @@ public class StreamUtilTest {
 
 			Throwable[] throwables = ioException3.getSuppressed();
 
+			Assert.assertSame(ioException2, throwables[0]);
+
 			Assert.assertEquals(
 				Arrays.toString(throwables), 1, throwables.length);
-			Assert.assertSame(ioException2, throwables[0]);
 		}
 	}
 
@@ -148,7 +150,7 @@ public class StreamUtilTest {
 
 		String s = "Hello World";
 
-		byte[] uft8EncodedBytes = s.getBytes(StringPool.UTF8);
+		byte[] uft8EncodedBytes = s.getBytes(StandardCharsets.UTF_8);
 
 		// Input stream with untrustable available
 

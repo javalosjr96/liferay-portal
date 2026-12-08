@@ -26,13 +26,12 @@ import {DataSourceTypes, OrderByDirections} from 'shared/util/constants';
 import {fetchDataSource} from 'shared/actions/data-sources';
 import {get, noop, upperFirst} from 'lodash';
 import {getDefaultChannel} from 'shared/components/channels-menu';
-import {Routes, toRoute} from 'shared/util/router';
 import {sub} from 'shared/util/lang';
 import {Text} from '@clayui/core';
 import {useInterval} from 'shared/hooks/useInterval';
 import {useLazyQuery} from '@apollo/client';
-import {useLDPEnabled} from 'shared/hooks/useLDPEnabled';
-import {withHistory} from 'shared/hoc';
+import {usePageConfig} from 'shared/context/pageConfig';
+import {setUriQueryValues} from 'shared/util/url';
 
 const TIMEOUT_INTERVAL = 5000;
 
@@ -75,9 +74,6 @@ interface IConnectDXPWrapperProps {
 		groupId: string;
 		id: string;
 	}) => DataSource;
-	history: {
-		push: (path: string) => void;
-	};
 	isUpgrading: boolean;
 	onDxpConnected: (dxpConnected: boolean) => void;
 	onPrevious?: () => void;
@@ -92,15 +88,16 @@ const ConnectDXP: React.FC<IConnectDXPWrapperProps & IConnectDXPProps> = ({
 	dxpConnected,
 	fetchDataSource,
 	groupId,
-	history,
 	onClose,
 	onDxpConnected,
 	onNext,
 	onboarding,
 }) => {
+	const {dataSourceURL, dataSourcesURL, ldpEnabled, sitesURL} =
+		usePageConfig();
+
 	const {channelDispatch} = useChannelContext();
 	const [token, setToken] = useState<string>('');
-	const LDPEnabled = useLDPEnabled({groupId});
 
 	const [getDataSources, {data}] = useLazyQuery<DataSourceData>(
 		DataSourceQuery,
@@ -165,7 +162,7 @@ const ConnectDXP: React.FC<IConnectDXPWrapperProps & IConnectDXPProps> = ({
 		API.channels.fetchAll({groupId}).then(({items}) => {
 			const channelId = get(items, [0, 'id']);
 
-			history.push(toRoute(Routes.SITES, {channelId, groupId}));
+			Liferay.Util.navigate(setUriQueryValues({channelId}, sitesURL));
 
 			channelDispatch?.({
 				payload: getDefaultChannel(channelId, items),
@@ -191,10 +188,10 @@ const ConnectDXP: React.FC<IConnectDXPWrapperProps & IConnectDXPProps> = ({
 		const id = get(data, ['dataSources', 0, 'id'], null);
 
 		if (id) {
-			return toRoute(Routes.SETTINGS_DATA_SOURCE, {groupId, id});
+			return setUriQueryValues({id}, dataSourceURL);
 		}
 
-		return toRoute(Routes.SETTINGS_DATA_SOURCE_LIST, {groupId});
+		return dataSourcesURL;
 	};
 
 	return (
@@ -221,16 +218,20 @@ const ConnectDXP: React.FC<IConnectDXPWrapperProps & IConnectDXPProps> = ({
 						style={
 							dxpConnected ? undefined : {filter: 'grayscale(1)'}
 						}
-						symbol={LDPEnabled ? 'ldp_logo' : 'ac_logo'}
+						symbol={ldpEnabled ? 'ldp_logo' : 'ac_logo'}
 					/>
 				</div>
 
 				<div className="text-center mb-4">
 					<Text size={6} weight="bold">
 						{dxpConnected
-							? Liferay.Language.get(
-									'your-dxp-instance-is-connected-to-analytics-cloud'
-								)
+							? ldpEnabled
+								? Liferay.Language.get(
+										'your-dxp-instance-is-connected-to-liferay-data-platform'
+									)
+								: Liferay.Language.get(
+										'your-dxp-instance-is-connected-to-analytics-cloud'
+									)
 							: Liferay.Language.get(
 									'connect-your-dxp-analytics'
 								)}
@@ -241,7 +242,7 @@ const ConnectDXP: React.FC<IConnectDXPWrapperProps & IConnectDXPProps> = ({
 					<>
 						<TokenInput token={token} />
 
-						<FixPackSelect />
+						<FixPackSelect ldpEnabled={ldpEnabled} />
 					</>
 				)}
 
@@ -380,7 +381,7 @@ const DxpSyncTable: FC<React.HTMLAttributes<HTMLElement>> = () => {
 	);
 };
 
-const FixPackSelect: FC<React.HTMLAttributes<HTMLElement>> = () => {
+const FixPackSelect: FC<{ldpEnabled: boolean}> = ({ldpEnabled}) => {
 	const dxpVersionsList = Object.keys(DXP_VERSIONS);
 	const [dxpVersion, setDxpVersion] = useState<string>(dxpVersionsList[0]);
 
@@ -389,9 +390,13 @@ const FixPackSelect: FC<React.HTMLAttributes<HTMLElement>> = () => {
 			<div className="mt-1">
 				<Text color="secondary" size={4}>
 					{sub(
-						Liferay.Language.get(
-							'x-to-learn-how-to-connect-liferay-dxp-to-analytics-cloud'
-						),
+						ldpEnabled
+							? Liferay.Language.get(
+									'x-to-learn-how-to-connect-liferay-dxp-to-liferay-data-platform'
+								)
+							: Liferay.Language.get(
+									'x-to-learn-how-to-connect-liferay-dxp-to-analytics-cloud'
+								),
 						[
 							<ClayLink
 								href={URLConstants.HelpConnectDxp}
@@ -522,7 +527,6 @@ const TokenInput: FC<ITokenInputProps> = ({token}) => {
 };
 
 export default compose<any>(
-	withHistory,
 	connect(null, {
 		fetchDataSource,
 	})

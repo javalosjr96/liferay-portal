@@ -125,6 +125,16 @@ const CMSFileUploaderComponent: FilesUploaderComponent<{
 			}
 		);
 
+		if (!response.ok) {
+			const data = await response.json().catch(() => null);
+
+			return {
+				error:
+					data?.title ||
+					Liferay.Language.get('an-unexpected-error-occurred'),
+			};
+		}
+
 		return await response.json();
 	};
 

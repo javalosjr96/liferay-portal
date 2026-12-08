@@ -43,6 +43,17 @@ AssetListEntry assetListEntry = assetListDisplayContext.getAssetListEntry();
 					<%= HtmlUtil.escape(editAssetListDisplayContext.getVariationName(locale)) %>
 				</clay:content-col>
 
+				<c:if test="<%= editAssetListDisplayContext.isSegmentsEntryDeprecated(editAssetListDisplayContext.getSegmentsEntryId()) %>">
+					<clay:content-col
+						cssClass="inline-item-after"
+					>
+						<react:component
+							module="{SegmentsEntryDeprecationFeatureIndicator} from asset-list-web"
+							props="<%= editAssetListDisplayContext.getSegmentsEntryDeprecationFeatureIndicatorProps() %>"
+						/>
+					</clay:content-col>
+				</c:if>
+
 				<clay:content-col
 					cssClass="inline-item-after"
 				>

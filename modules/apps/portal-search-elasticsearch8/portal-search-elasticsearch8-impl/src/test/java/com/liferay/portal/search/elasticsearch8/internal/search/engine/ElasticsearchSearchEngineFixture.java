@@ -5,11 +5,11 @@
 
 package com.liferay.portal.search.elasticsearch8.internal.search.engine;
 
+import com.liferay.osgi.service.tracker.collections.ActivationScope;
 import com.liferay.portal.configuration.metatype.bnd.util.ConfigurableUtil;
 import com.liferay.portal.json.JSONFactoryImpl;
 import com.liferay.portal.kernel.module.util.SystemBundleUtil;
 import com.liferay.portal.kernel.search.SearchEngine;
-import com.liferay.portal.kernel.service.CompanyLocalService;
 import com.liferay.portal.kernel.test.ReflectionTestUtil;
 import com.liferay.portal.kernel.util.MapUtil;
 import com.liferay.portal.search.elasticsearch8.configuration.ElasticsearchConfiguration;
@@ -103,8 +103,7 @@ public class ElasticsearchSearchEngineFixture implements SearchEngineFixture {
 		}
 
 		if (_companyIndexHelper != null) {
-			ReflectionTestUtil.invoke(
-				_companyIndexHelper, "deactivate", new Class<?>[0]);
+			_activationScope.close();
 
 			_companyIndexHelper = null;
 		}
@@ -114,6 +113,20 @@ public class ElasticsearchSearchEngineFixture implements SearchEngineFixture {
 
 			_frameworkUtilMockedStatic = null;
 		}
+	}
+
+	private CompanyIndexHelper _createCompanyIndexHelper(
+		ElasticsearchConfigurationWrapper elasticsearchConfigurationWrapper,
+		ElasticsearchConnectionManager elasticsearchConnectionManager,
+		IndexNameBuilder indexNameBuilder) {
+
+		_companyIndexHelper = new CompanyIndexHelper(
+			_activationScope, SystemBundleUtil.getBundleContext(), null,
+			elasticsearchConfigurationWrapper, elasticsearchConnectionManager,
+			indexNameBuilder, new JSONFactoryImpl(),
+			_createSearchEngineInformation());
+
+		return _companyIndexHelper;
 	}
 
 	private ElasticsearchConfigurationWrapper
@@ -163,13 +176,21 @@ public class ElasticsearchSearchEngineFixture implements SearchEngineFixture {
 			new ElasticsearchSearchEngine();
 
 		ReflectionTestUtil.setFieldValue(
+			elasticsearchSearchEngine, "_companyIndexHelper",
+			_createCompanyIndexHelper(
+				elasticsearchConfigurationWrapper,
+				elasticsearchConnectionManager, indexNameBuilder));
+		ReflectionTestUtil.setFieldValue(
+			elasticsearchSearchEngine, "_elasticsearchConfigurationWrapper",
+			elasticsearchConfigurationWrapper);
+		ReflectionTestUtil.setFieldValue(
 			elasticsearchSearchEngine, "_elasticsearchConnectionManager",
 			elasticsearchConnectionManager);
 		ReflectionTestUtil.setFieldValue(
 			elasticsearchSearchEngine, "_indexFactory",
 			_createIndexFactory(
 				elasticsearchConfigurationWrapper,
-				elasticsearchConnectionManager, indexNameBuilder));
+				elasticsearchConnectionManager));
 		ReflectionTestUtil.setFieldValue(
 			elasticsearchSearchEngine, "_indexNameBuilder", indexNameBuilder);
 		ReflectionTestUtil.setFieldValue(
@@ -196,33 +217,11 @@ public class ElasticsearchSearchEngineFixture implements SearchEngineFixture {
 
 	private IndexFactory _createIndexFactory(
 		ElasticsearchConfigurationWrapper elasticsearchConfigurationWrapper,
-		ElasticsearchConnectionManager elasticsearchConnectionManager,
-		IndexNameBuilder indexNameBuilder) {
-
-		_companyIndexHelper = new CompanyIndexHelper();
-
-		ReflectionTestUtil.setFieldValue(
-			_companyIndexHelper, "_elasticsearchConfigurationWrapper",
-			elasticsearchConfigurationWrapper);
-		ReflectionTestUtil.setFieldValue(
-			_companyIndexHelper, "_elasticsearchConnectionManager",
-			elasticsearchConnectionManager);
-		ReflectionTestUtil.setFieldValue(
-			_companyIndexHelper, "_indexNameBuilder", indexNameBuilder);
-		ReflectionTestUtil.setFieldValue(
-			_companyIndexHelper, "_jsonFactory", new JSONFactoryImpl());
-		ReflectionTestUtil.setFieldValue(
-			_companyIndexHelper, "_searchEngineInformation",
-			_createSearchEngineInformation());
-
-		ReflectionTestUtil.invoke(
-			_companyIndexHelper, "activate",
-			new Class<?>[] {BundleContext.class},
-			SystemBundleUtil.getBundleContext());
+		ElasticsearchConnectionManager elasticsearchConnectionManager) {
 
 		_indexFactory = new IndexFactory(
-			_companyIndexHelper, Mockito.mock(CompanyLocalService.class),
-			elasticsearchConfigurationWrapper, elasticsearchConnectionManager);
+			_companyIndexHelper, elasticsearchConfigurationWrapper,
+			elasticsearchConnectionManager);
 
 		return _indexFactory;
 	}
@@ -283,6 +282,7 @@ public class ElasticsearchSearchEngineFixture implements SearchEngineFixture {
 		return searchEngineInformation;
 	}
 
+	private final ActivationScope _activationScope = new ActivationScope();
 	private CompanyIndexHelper _companyIndexHelper;
 	private final ElasticsearchConnectionFixture
 		_elasticsearchConnectionFixture;

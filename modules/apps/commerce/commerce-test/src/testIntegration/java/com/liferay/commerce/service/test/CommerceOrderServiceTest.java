@@ -12,24 +12,31 @@ import com.liferay.account.service.AccountEntryLocalService;
 import com.liferay.account.service.AccountEntryUserRelLocalService;
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
 import com.liferay.commerce.account.test.util.CommerceAccountTestUtil;
+import com.liferay.commerce.constants.CommerceAddressConstants;
 import com.liferay.commerce.constants.CommerceOrderActionKeys;
 import com.liferay.commerce.constants.CommerceOrderConstants;
 import com.liferay.commerce.constants.CommerceOrderPaymentConstants;
 import com.liferay.commerce.currency.model.CommerceCurrency;
 import com.liferay.commerce.currency.test.util.CommerceCurrencyTestUtil;
 import com.liferay.commerce.exception.CommerceOrderPaymentMethodException;
+import com.liferay.commerce.exception.NoSuchAddressException;
+import com.liferay.commerce.model.CommerceAddress;
 import com.liferay.commerce.model.CommerceOrder;
 import com.liferay.commerce.payment.model.CommercePaymentMethodGroupRel;
 import com.liferay.commerce.payment.service.CommercePaymentMethodGroupRelLocalService;
 import com.liferay.commerce.product.model.CommerceChannel;
 import com.liferay.commerce.product.service.CommerceChannelLocalService;
+import com.liferay.commerce.service.CommerceAddressLocalService;
 import com.liferay.commerce.service.CommerceOrderLocalService;
 import com.liferay.commerce.service.CommerceOrderService;
+import com.liferay.commerce.test.util.CommerceInventoryTestUtil;
 import com.liferay.commerce.test.util.CommerceTestUtil;
 import com.liferay.document.library.kernel.service.DLAppLocalService;
 import com.liferay.petra.string.StringBundler;
 import com.liferay.petra.string.StringPool;
+import com.liferay.portal.kernel.dao.orm.QueryUtil;
 import com.liferay.portal.kernel.model.Company;
+import com.liferay.portal.kernel.model.Country;
 import com.liferay.portal.kernel.model.ResourceConstants;
 import com.liferay.portal.kernel.model.Role;
 import com.liferay.portal.kernel.model.User;
@@ -39,6 +46,7 @@ import com.liferay.portal.kernel.security.auth.PrincipalException;
 import com.liferay.portal.kernel.security.permission.ActionKeys;
 import com.liferay.portal.kernel.security.permission.PermissionCheckerFactoryUtil;
 import com.liferay.portal.kernel.service.RoleLocalService;
+import com.liferay.portal.kernel.service.ServiceContext;
 import com.liferay.portal.kernel.service.UserGroupRoleLocalService;
 import com.liferay.portal.kernel.service.UserLocalService;
 import com.liferay.portal.kernel.test.AssertUtils;
@@ -60,6 +68,8 @@ import com.liferay.portal.test.rule.PermissionCheckerMethodTestRule;
 import java.io.ByteArrayInputStream;
 
 import java.math.BigDecimal;
+
+import java.util.Arrays;
 
 import org.junit.Assert;
 import org.junit.BeforeClass;
@@ -392,8 +402,223 @@ public class CommerceOrderServiceTest {
 	}
 
 	@Test
+	@TestInfo("LPD-118948")
+	public void testGetPendingCommerceOrders() throws Exception {
+		User user1 = UserTestUtil.addUser();
+
+		CommerceOrder commerceOrder = _addCommerceOrder(
+			CommerceOrderConstants.ORDER_STATUS_OPEN, user1);
+
+		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
+				user1, PermissionCheckerFactoryUtil.create(user1))) {
+
+			Assert.assertEquals(
+				Arrays.asList(commerceOrder),
+				_commerceOrderService.getPendingCommerceOrders(
+					_commerceChannel.getGroupId(),
+					commerceOrder.getCommerceAccountId(), StringPool.BLANK,
+					QueryUtil.ALL_POS, QueryUtil.ALL_POS));
+		}
+
+		User user2 = UserTestUtil.addUser();
+
+		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
+				user2, PermissionCheckerFactoryUtil.create(user2))) {
+
+			_commerceOrderService.getPendingCommerceOrders(
+				_commerceChannel.getGroupId(),
+				commerceOrder.getCommerceAccountId(), StringPool.BLANK,
+				QueryUtil.ALL_POS, QueryUtil.ALL_POS);
+
+			Assert.fail();
+		}
+		catch (PrincipalException.MustHavePermission principalException) {
+			_assertMessage(
+				ActionKeys.VIEW, principalException.getMessage(),
+				user2.getUserId());
+		}
+
+		Role role = RoleTestUtil.addRole(
+			RandomTestUtil.randomString(), RoleConstants.TYPE_REGULAR);
+
+		RoleTestUtil.addResourcePermission(
+			role, CommerceOrderConstants.RESOURCE_NAME,
+			ResourceConstants.SCOPE_COMPANY,
+			String.valueOf(TestPropsValues.getCompanyId()),
+			CommerceOrderActionKeys.MANAGE_ALL_ACCOUNTS);
+
+		_roleLocalService.addUserRole(user2.getUserId(), role);
+
+		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
+				user2, PermissionCheckerFactoryUtil.create(user2))) {
+
+			Assert.assertEquals(
+				Arrays.asList(commerceOrder),
+				_commerceOrderService.getPendingCommerceOrders(
+					_commerceChannel.getGroupId(),
+					commerceOrder.getCommerceAccountId(), StringPool.BLANK,
+					QueryUtil.ALL_POS, QueryUtil.ALL_POS));
+		}
+	}
+
+	@Test
+	@TestInfo("LPD-118948")
+	public void testGetPlacedCommerceOrders() throws Exception {
+		User user1 = UserTestUtil.addUser();
+
+		CommerceOrder commerceOrder = _addCommerceOrder(
+			CommerceOrderConstants.ORDER_STATUS_PENDING, user1);
+
+		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
+				user1, PermissionCheckerFactoryUtil.create(user1))) {
+
+			Assert.assertEquals(
+				Arrays.asList(commerceOrder),
+				_commerceOrderService.getPlacedCommerceOrders(
+					_commerceChannel.getGroupId(),
+					commerceOrder.getCommerceAccountId(), StringPool.BLANK,
+					QueryUtil.ALL_POS, QueryUtil.ALL_POS));
+		}
+
+		User user2 = UserTestUtil.addUser();
+
+		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
+				user2, PermissionCheckerFactoryUtil.create(user2))) {
+
+			_commerceOrderService.getPlacedCommerceOrders(
+				_commerceChannel.getGroupId(),
+				commerceOrder.getCommerceAccountId(), StringPool.BLANK,
+				QueryUtil.ALL_POS, QueryUtil.ALL_POS);
+
+			Assert.fail();
+		}
+		catch (PrincipalException.MustHavePermission principalException) {
+			_assertMessage(
+				ActionKeys.VIEW, principalException.getMessage(),
+				user2.getUserId());
+		}
+
+		Role role = RoleTestUtil.addRole(
+			RandomTestUtil.randomString(), RoleConstants.TYPE_REGULAR);
+
+		RoleTestUtil.addResourcePermission(
+			role, CommerceOrderConstants.RESOURCE_NAME,
+			ResourceConstants.SCOPE_COMPANY,
+			String.valueOf(TestPropsValues.getCompanyId()),
+			CommerceOrderActionKeys.MANAGE_ALL_ACCOUNTS);
+
+		_roleLocalService.addUserRole(user2.getUserId(), role);
+
+		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
+				user2, PermissionCheckerFactoryUtil.create(user2))) {
+
+			Assert.assertEquals(
+				Arrays.asList(commerceOrder),
+				_commerceOrderService.getPlacedCommerceOrders(
+					_commerceChannel.getGroupId(),
+					commerceOrder.getCommerceAccountId(), StringPool.BLANK,
+					QueryUtil.ALL_POS, QueryUtil.ALL_POS));
+		}
+	}
+
+	@Test
+	@TestInfo("LPD-119281")
+	public void testUpdateBillingAddress() throws Exception {
+		User user = UserTestUtil.addUser();
+
+		ServiceContext serviceContext =
+			ServiceContextTestUtil.getServiceContext(
+				TestPropsValues.getGroupId());
+
+		AccountEntry accountEntry1 =
+			CommerceAccountTestUtil.addBusinessAccountEntry(
+				TestPropsValues.getUserId(), RandomTestUtil.randomString(),
+				null, StringPool.BLANK, new long[] {user.getUserId()}, null,
+				serviceContext);
+
+		Role role = _roleLocalService.getRole(
+			TestPropsValues.getCompanyId(),
+			AccountRoleConstants.ROLE_NAME_ACCOUNT_BUYER);
+
+		_userGroupRoleLocalService.addUserGroupRole(
+			user.getUserId(), accountEntry1.getAccountEntryGroupId(),
+			role.getRoleId());
+
+		CommerceOrder commerceOrder =
+			_commerceOrderLocalService.addCommerceOrder(
+				TestPropsValues.getUserId(), _commerceChannel.getGroupId(),
+				accountEntry1.getAccountEntryId(), _commerceCurrency.getCode(),
+				0);
+
+		AccountEntry accountEntry2 =
+			CommerceAccountTestUtil.addBusinessAccountEntry(
+				TestPropsValues.getUserId(), RandomTestUtil.randomString(),
+				null, StringPool.BLANK, new long[] {user.getUserId()}, null,
+				serviceContext);
+		Country country = CommerceInventoryTestUtil.addCountry(serviceContext);
+
+		CommerceAddress commerceAddress1 = _addCommerceAddress(
+			accountEntry2, country, serviceContext);
+
+		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
+				user, PermissionCheckerFactoryUtil.create(user))) {
+
+			_commerceOrderService.updateBillingAddress(
+				commerceOrder.getCommerceOrderId(),
+				commerceAddress1.getCommerceAddressId());
+
+			Assert.fail();
+		}
+		catch (NoSuchAddressException noSuchAddressException) {
+			commerceOrder = _commerceOrderLocalService.getCommerceOrder(
+				commerceOrder.getCommerceOrderId());
+
+			Assert.assertNotEquals(
+				commerceAddress1.getCommerceAddressId(),
+				commerceOrder.getBillingAddressId());
+		}
+
+		commerceOrder.setBillingAddressId(
+			commerceAddress1.getCommerceAddressId());
+
+		commerceOrder = _commerceOrderLocalService.updateCommerceOrder(
+			commerceOrder);
+
+		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
+				user, PermissionCheckerFactoryUtil.create(user))) {
+
+			commerceOrder = _commerceOrderService.updateBillingAddress(
+				commerceOrder.getCommerceOrderId(), country.getCountryId(), 0,
+				RandomTestUtil.randomString(), RandomTestUtil.randomString(),
+				RandomTestUtil.randomString(), RandomTestUtil.randomString(),
+				RandomTestUtil.randomString(), RandomTestUtil.randomString(),
+				StringPool.BLANK, RandomTestUtil.randomString(),
+				RandomTestUtil.randomString(), serviceContext);
+		}
+
+		CommerceAddress commerceAddress2 =
+			_commerceAddressLocalService.getCommerceAddress(
+				commerceAddress1.getCommerceAddressId());
+
+		Assert.assertEquals(
+			commerceAddress1.getName(), commerceAddress2.getName());
+		Assert.assertEquals(
+			commerceAddress1.getStreet1(), commerceAddress2.getStreet1());
+
+		CommerceAddress commerceAddress3 =
+			_commerceAddressLocalService.getCommerceAddress(
+				commerceOrder.getBillingAddressId());
+
+		Assert.assertEquals(
+			CommerceOrder.class.getName(), commerceAddress3.getClassName());
+		Assert.assertEquals(
+			commerceOrder.getCommerceOrderId(), commerceAddress3.getClassPK());
+	}
+
+	@Test
 	public void testUpdateCommerceOrder() throws Exception {
 		_testUpdateCommerceOrderWithAccountBuyerRole();
+		_testUpdateCommerceOrderWithCommerceAddress();
 		_testUpdateCommerceOrderWithInvalidCommercePaymentMethodKey();
 		_testUpdateCommerceOrderWithManageCommerceOrderPaymentMethodsPermission();
 		_testUpdateCommerceOrderWithRegularRole();
@@ -403,6 +628,100 @@ public class CommerceOrderServiceTest {
 	public void testUpdateCommercePaymentMethodKey() throws Exception {
 		_testUpdateCommercePaymentMethodKeyWithInvalidCommercePaymentMethodKey();
 		_testUpdateCommercePaymentMethodKeyWithManageCommerceOrderPaymentMethodsPermission();
+	}
+
+	@Test
+	@TestInfo("LPD-119281")
+	public void testUpdateShippingAddress() throws Exception {
+		User user = UserTestUtil.addUser();
+
+		ServiceContext serviceContext =
+			ServiceContextTestUtil.getServiceContext(
+				TestPropsValues.getGroupId());
+
+		AccountEntry accountEntry1 =
+			CommerceAccountTestUtil.addBusinessAccountEntry(
+				TestPropsValues.getUserId(), RandomTestUtil.randomString(),
+				null, StringPool.BLANK, new long[] {user.getUserId()}, null,
+				serviceContext);
+
+		Role role = _roleLocalService.getRole(
+			TestPropsValues.getCompanyId(),
+			AccountRoleConstants.ROLE_NAME_ACCOUNT_BUYER);
+
+		_userGroupRoleLocalService.addUserGroupRole(
+			user.getUserId(), accountEntry1.getAccountEntryGroupId(),
+			role.getRoleId());
+
+		CommerceOrder commerceOrder =
+			_commerceOrderLocalService.addCommerceOrder(
+				TestPropsValues.getUserId(), _commerceChannel.getGroupId(),
+				accountEntry1.getAccountEntryId(), _commerceCurrency.getCode(),
+				0);
+
+		AccountEntry accountEntry2 =
+			CommerceAccountTestUtil.addBusinessAccountEntry(
+				TestPropsValues.getUserId(), RandomTestUtil.randomString(),
+				null, StringPool.BLANK, new long[] {user.getUserId()}, null,
+				serviceContext);
+		Country country = CommerceInventoryTestUtil.addCountry(serviceContext);
+
+		CommerceAddress commerceAddress1 = _addCommerceAddress(
+			accountEntry2, country, serviceContext);
+
+		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
+				user, PermissionCheckerFactoryUtil.create(user))) {
+
+			_commerceOrderService.updateShippingAddress(
+				commerceOrder.getCommerceOrderId(),
+				commerceAddress1.getCommerceAddressId());
+
+			Assert.fail();
+		}
+		catch (NoSuchAddressException noSuchAddressException) {
+			commerceOrder = _commerceOrderLocalService.getCommerceOrder(
+				commerceOrder.getCommerceOrderId());
+
+			Assert.assertNotEquals(
+				commerceAddress1.getCommerceAddressId(),
+				commerceOrder.getShippingAddressId());
+		}
+
+		commerceOrder.setShippingAddressId(
+			commerceAddress1.getCommerceAddressId());
+
+		commerceOrder = _commerceOrderLocalService.updateCommerceOrder(
+			commerceOrder);
+
+		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
+				user, PermissionCheckerFactoryUtil.create(user))) {
+
+			commerceOrder = _commerceOrderService.updateShippingAddress(
+				commerceOrder.getCommerceOrderId(), country.getCountryId(), 0,
+				RandomTestUtil.randomString(), RandomTestUtil.randomString(),
+				RandomTestUtil.randomString(), RandomTestUtil.randomString(),
+				RandomTestUtil.randomString(), RandomTestUtil.randomString(),
+				RandomTestUtil.randomString(), StringPool.BLANK,
+				RandomTestUtil.randomString(), serviceContext);
+		}
+
+		CommerceAddress commerceAddress2 =
+			_commerceAddressLocalService.getCommerceAddress(
+				commerceAddress1.getCommerceAddressId());
+
+		Assert.assertEquals(
+			commerceAddress1.getName(), commerceAddress2.getName());
+		Assert.assertEquals(
+			commerceAddress1.getStreet1(), commerceAddress2.getStreet1());
+
+		CommerceAddress commerceAddress3 =
+			_commerceAddressLocalService.getCommerceAddress(
+				commerceOrder.getShippingAddressId());
+
+		Assert.assertEquals(
+			CommerceOrder.class.getName(), commerceAddress3.getClassName());
+		Assert.assertEquals(
+			commerceOrder.getCommerceOrderId(), commerceAddress3.getClassPK());
 	}
 
 	@Test
@@ -449,6 +768,48 @@ public class CommerceOrderServiceTest {
 					commerceOrder.getCommerceOrderId(), 0, 0,
 					RandomTestUtil.randomString()));
 		}
+	}
+
+	private CommerceAddress _addCommerceAddress(
+			AccountEntry accountEntry, Country country,
+			ServiceContext serviceContext)
+		throws Exception {
+
+		return _commerceAddressLocalService.addCommerceAddress(
+			StringPool.BLANK, AccountEntry.class.getName(),
+			accountEntry.getAccountEntryId(), country.getCountryId(), 0,
+			RandomTestUtil.randomString(), RandomTestUtil.randomString(),
+			RandomTestUtil.randomString(), RandomTestUtil.randomString(),
+			RandomTestUtil.randomString(), RandomTestUtil.randomString(),
+			RandomTestUtil.randomString(), StringPool.BLANK,
+			CommerceAddressConstants.ADDRESS_TYPE_BILLING_AND_SHIPPING,
+			RandomTestUtil.randomString(), serviceContext);
+	}
+
+	private CommerceOrder _addCommerceOrder(int orderStatus, User user)
+		throws Exception {
+
+		AccountEntry accountEntry = _accountEntryLocalService.addAccountEntry(
+			StringPool.BLANK, TestPropsValues.getUserId(),
+			AccountConstants.PARENT_ACCOUNT_ENTRY_ID_DEFAULT,
+			RandomTestUtil.randomString(), null, null, null, null,
+			StringPool.BLANK, AccountConstants.ACCOUNT_ENTRY_TYPE_PERSON,
+			WorkflowConstants.STATUS_APPROVED,
+			ServiceContextTestUtil.getServiceContext(
+				TestPropsValues.getGroupId()));
+
+		_accountEntryUserRelLocalService.addAccountEntryUserRel(
+			accountEntry.getAccountEntryId(), user.getUserId());
+
+		CommerceOrder commerceOrder =
+			_commerceOrderLocalService.addCommerceOrder(
+				user.getUserId(), _commerceChannel.getGroupId(),
+				accountEntry.getAccountEntryId(), _commerceCurrency.getCode(),
+				0);
+
+		commerceOrder.setOrderStatus(orderStatus);
+
+		return _commerceOrderLocalService.updateCommerceOrder(commerceOrder);
 	}
 
 	private CommerceOrder _addCommerceOrder(
@@ -559,6 +920,19 @@ public class CommerceOrderServiceTest {
 			_commerceOrderLocalService.
 				getCommerceOrdersCountByCommerceAccountId(
 					commerceOrder.getCommerceAccountId()));
+	}
+
+	private void _assertMessage(
+		CommerceAddress commerceAddress, CommerceOrder commerceOrder,
+		String message) {
+
+		Assert.assertEquals(
+			StringBundler.concat(
+				"Commerce address ", commerceAddress.getCommerceAddressId(),
+				" does not belong to commerce account ",
+				commerceOrder.getCommerceAccountId(), " or commerce order ",
+				commerceOrder.getCommerceOrderId()),
+			message);
 	}
 
 	private void _assertMessage(String actionId, String message, long userId) {
@@ -891,6 +1265,101 @@ public class CommerceOrderServiceTest {
 		Assert.assertEquals(
 			CommerceOrderConstants.ORDER_STATUS_PENDING,
 			commerceOrder.getOrderStatus());
+	}
+
+	private void _testUpdateCommerceOrderWithCommerceAddress()
+		throws Exception {
+
+		User user = UserTestUtil.addUser();
+
+		ServiceContext serviceContext =
+			ServiceContextTestUtil.getServiceContext(
+				TestPropsValues.getGroupId());
+
+		AccountEntry accountEntry1 =
+			CommerceAccountTestUtil.addBusinessAccountEntry(
+				TestPropsValues.getUserId(), RandomTestUtil.randomString(),
+				null, StringPool.BLANK, new long[] {user.getUserId()}, null,
+				serviceContext);
+
+		Role role = _roleLocalService.getRole(
+			TestPropsValues.getCompanyId(),
+			AccountRoleConstants.ROLE_NAME_ACCOUNT_BUYER);
+
+		_userGroupRoleLocalService.addUserGroupRole(
+			user.getUserId(), accountEntry1.getAccountEntryGroupId(),
+			role.getRoleId());
+
+		CommerceOrder commerceOrder =
+			_commerceOrderLocalService.addCommerceOrder(
+				user.getUserId(), _commerceChannel.getGroupId(),
+				accountEntry1.getAccountEntryId(), _commerceCurrency.getCode(),
+				0);
+
+		AccountEntry accountEntry2 =
+			CommerceAccountTestUtil.addBusinessAccountEntry(
+				TestPropsValues.getUserId(), RandomTestUtil.randomString(),
+				null, StringPool.BLANK, new long[] {user.getUserId()}, null,
+				serviceContext);
+		Country country = CommerceInventoryTestUtil.addCountry(serviceContext);
+
+		CommerceAddress commerceAddress1 = _addCommerceAddress(
+			accountEntry2, country, serviceContext);
+
+		commerceOrder.setBillingAddressId(
+			commerceAddress1.getCommerceAddressId());
+
+		try {
+			_updateCommerceOrder(commerceOrder, user);
+
+			Assert.fail();
+		}
+		catch (NoSuchAddressException noSuchAddressException) {
+			_assertMessage(
+				commerceAddress1, commerceOrder,
+				noSuchAddressException.getMessage());
+		}
+
+		long commerceOrderId = commerceOrder.getCommerceOrderId();
+
+		commerceOrder = _commerceOrderLocalService.getCommerceOrder(
+			commerceOrderId);
+
+		commerceOrder.setShippingAddressId(
+			commerceAddress1.getCommerceAddressId());
+
+		try {
+			_updateCommerceOrder(
+				commerceOrder, commerceOrder.getSubtotal(),
+				commerceOrder.getTotal(), user);
+
+			Assert.fail();
+		}
+		catch (NoSuchAddressException noSuchAddressException) {
+			_assertMessage(
+				commerceAddress1, commerceOrder,
+				noSuchAddressException.getMessage());
+		}
+
+		CommerceAddress commerceAddress2 = _addCommerceAddress(
+			accountEntry1, country, serviceContext);
+
+		commerceOrder = _commerceOrderLocalService.getCommerceOrder(
+			commerceOrderId);
+
+		commerceOrder.setBillingAddressId(
+			commerceAddress2.getCommerceAddressId());
+		commerceOrder.setShippingAddressId(
+			commerceAddress2.getCommerceAddressId());
+
+		commerceOrder = _updateCommerceOrder(commerceOrder, user);
+
+		Assert.assertEquals(
+			commerceAddress2.getCommerceAddressId(),
+			commerceOrder.getBillingAddressId());
+		Assert.assertEquals(
+			commerceAddress2.getCommerceAddressId(),
+			commerceOrder.getShippingAddressId());
 	}
 
 	private void _testUpdateCommerceOrderWithInvalidCommercePaymentMethodKey()
@@ -1312,6 +1781,9 @@ public class CommerceOrderServiceTest {
 
 	@Inject
 	private AccountEntryUserRelLocalService _accountEntryUserRelLocalService;
+
+	@Inject
+	private CommerceAddressLocalService _commerceAddressLocalService;
 
 	@Inject
 	private CommerceChannelLocalService _commerceChannelLocalService;

@@ -5,6 +5,7 @@
 
 package com.liferay.portal.search.opensearch2.internal.index;
 
+import com.liferay.osgi.service.tracker.collections.ActivationScope;
 import com.liferay.osgi.service.tracker.collections.EagerServiceTrackerCustomizer;
 import com.liferay.osgi.service.tracker.collections.list.ServiceTrackerList;
 import com.liferay.osgi.service.tracker.collections.list.ServiceTrackerListFactory;
@@ -17,7 +18,7 @@ import com.liferay.portal.kernel.log.Log;
 import com.liferay.portal.kernel.log.LogFactoryUtil;
 import com.liferay.portal.kernel.model.CompanyConstants;
 import com.liferay.portal.kernel.service.CompanyLocalService;
-import com.liferay.portal.kernel.util.PortalRunMode;
+import com.liferay.portal.kernel.util.ListUtil;
 import com.liferay.portal.kernel.util.SetUtil;
 import com.liferay.portal.kernel.util.Validator;
 import com.liferay.portal.search.engine.SearchEngineInformation;
@@ -26,7 +27,6 @@ import com.liferay.portal.search.opensearch2.internal.configuration.OpenSearchCo
 import com.liferay.portal.search.opensearch2.internal.connection.OpenSearchConnectionManager;
 import com.liferay.portal.search.opensearch2.internal.connection.OpenSearchConnectionNotInitializedException;
 import com.liferay.portal.search.opensearch2.internal.index.constants.IndexSettingsConstants;
-import com.liferay.portal.search.opensearch2.internal.index.util.IndexFactoryCompanyIdRegistryUtil;
 import com.liferay.portal.search.opensearch2.internal.settings.SettingsHelper;
 import com.liferay.portal.search.opensearch2.internal.util.JsonpUtil;
 import com.liferay.portal.search.opensearch2.internal.util.ResourceUtil;
@@ -38,6 +38,9 @@ import jakarta.json.spi.JsonProvider;
 
 import java.io.IOException;
 
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 
 import org.opensearch.client.json.JsonpMapper;
@@ -47,6 +50,8 @@ import org.opensearch.client.opensearch.indices.CreateIndexRequest;
 import org.opensearch.client.opensearch.indices.CreateIndexResponse;
 import org.opensearch.client.opensearch.indices.DeleteIndexRequest;
 import org.opensearch.client.opensearch.indices.ExistsRequest;
+import org.opensearch.client.opensearch.indices.GetAliasRequest;
+import org.opensearch.client.opensearch.indices.GetAliasResponse;
 import org.opensearch.client.opensearch.indices.IndexSettings;
 import org.opensearch.client.opensearch.indices.OpenRequest;
 import org.opensearch.client.opensearch.indices.OpenSearchIndicesClient;
@@ -55,17 +60,42 @@ import org.opensearch.client.transport.endpoints.BooleanResponse;
 
 import org.osgi.framework.BundleContext;
 import org.osgi.framework.ServiceReference;
-import org.osgi.service.component.annotations.Activate;
-import org.osgi.service.component.annotations.Component;
-import org.osgi.service.component.annotations.Deactivate;
-import org.osgi.service.component.annotations.Reference;
 
 /**
  * @author João Victor Alves
  * @author Petteri Karttunen
  */
-@Component(service = CompanyIndexHelper.class)
 public class CompanyIndexHelper {
+
+	public CompanyIndexHelper(
+		ActivationScope activationScope, BundleContext bundleContext,
+		CompanyLocalService companyLocalService,
+		IndexNameBuilder indexNameBuilder, JSONFactory jsonFactory,
+		OpenSearchConfigurationWrapper openSearchConfigurationWrapper,
+		OpenSearchConnectionManager openSearchConnectionManager,
+		SearchEngineInformation searchEngineInformation) {
+
+		_companyLocalService = companyLocalService;
+		_indexNameBuilder = indexNameBuilder;
+		_jsonFactory = jsonFactory;
+		_openSearchConfigurationWrapper = openSearchConfigurationWrapper;
+		_openSearchConnectionManager = openSearchConnectionManager;
+		_searchEngineInformation = searchEngineInformation;
+
+		_companyIndexListenerServiceTrackerList = activationScope.add(
+			ServiceTrackerListFactory.open(
+				bundleContext, CompanyIndexListener.class));
+		_companyIndexMappingsContributorServiceTrackerList =
+			activationScope.add(
+				_openServiceTrackerList(
+					bundleContext, CompanyIndexMappingsContributor.class,
+					this::_processCompanyIndexMappingsContributor));
+		_companyIndexSettingsContributorServiceTrackerList =
+			activationScope.add(
+				_openServiceTrackerList(
+					bundleContext, CompanyIndexSettingsContributor.class,
+					this::_processCompanyIndexSettingsContributor));
+	}
 
 	public void createIndex(
 		long companyId, String indexName,
@@ -137,6 +167,32 @@ public class CompanyIndexHelper {
 		}
 	}
 
+	public String fetchIndexName(
+			long companyId, OpenSearchIndicesClient openSearchIndicesClient)
+		throws IOException {
+
+		GetAliasResponse getAliasResponse = openSearchIndicesClient.getAlias(
+			GetAliasRequest.of(
+				getAliasRequest -> getAliasRequest.ignoreUnavailable(
+					true
+				).index(
+					getIndexName(companyId)
+				)));
+
+		List<String> indexNames = ListUtil.fromMapKeys(
+			getAliasResponse.result());
+
+		if (indexNames.isEmpty()) {
+			return null;
+		}
+
+		return indexNames.get(0);
+	}
+
+	public Set<Long> getCompanyIds() {
+		return _companyIds;
+	}
+
 	public String getIndexName(long companyId) {
 		return _indexNameBuilder.getIndexName(companyId);
 	}
@@ -156,6 +212,14 @@ public class CompanyIndexHelper {
 		}
 	}
 
+	public void registerCompanyId(long companyId) {
+		_companyIds.add(companyId);
+	}
+
+	public void unregisterCompanyId(long companyId) {
+		_companyIds.remove(companyId);
+	}
+
 	public void updateIndex(
 		long companyId, String indexName,
 		OpenSearchIndicesClient openSearchIndicesClient) {
@@ -170,37 +234,6 @@ public class CompanyIndexHelper {
 		mappingsHelper.putDefaultOrOverrideMappings();
 
 		_putNondefaultMappings(mappingsHelper);
-	}
-
-	@Activate
-	protected void activate(BundleContext bundleContext) {
-		_companyIndexListenerServiceTrackerList =
-			ServiceTrackerListFactory.open(
-				bundleContext, CompanyIndexListener.class);
-
-		_companyIndexMappingsContributorServiceTrackerList =
-			_openServiceTrackerList(
-				bundleContext, CompanyIndexMappingsContributor.class,
-				this::_processCompanyIndexMappingsContributor);
-		_companyIndexSettingsContributorServiceTrackerList =
-			_openServiceTrackerList(
-				bundleContext, CompanyIndexSettingsContributor.class,
-				this::_processCompanyIndexSettingsContributor);
-	}
-
-	@Deactivate
-	protected void deactivate() {
-		if (_companyIndexListenerServiceTrackerList != null) {
-			_companyIndexListenerServiceTrackerList.close();
-		}
-
-		if (_companyIndexMappingsContributorServiceTrackerList != null) {
-			_companyIndexMappingsContributorServiceTrackerList.close();
-		}
-
-		if (_companyIndexSettingsContributorServiceTrackerList != null) {
-			_companyIndexSettingsContributorServiceTrackerList.close();
-		}
 	}
 
 	private PutIndicesSettingsRequest _buildPutIndicesSettingsRequest(
@@ -345,17 +378,6 @@ public class CompanyIndexHelper {
 				getClass(), IndexSettingsConstants.INDEX_SETTINGS_FILE_NAME));
 	}
 
-	private void _loadTestModeSettings(SettingsHelper settingsHelper) {
-		if (!PortalRunMode.isTestMode()) {
-			return;
-		}
-
-		settingsHelper.put("index.refresh_interval", "1ms");
-		settingsHelper.put("index.search.slowlog.threshold.fetch.warn", "-1");
-		settingsHelper.put("index.search.slowlog.threshold.query.warn", "-1");
-		settingsHelper.put("index.translog.sync_interval", "100ms");
-	}
-
 	private <T> ServiceTrackerList<T> _openServiceTrackerList(
 		BundleContext bundleContext, Class<T> clazz, Consumer<T> consumer) {
 
@@ -399,9 +421,7 @@ public class CompanyIndexHelper {
 
 		String mappings = companyIndexMappingsContributor.contributeMappings();
 
-		for (long companyId :
-				IndexFactoryCompanyIdRegistryUtil.getCompanyIds()) {
-
+		for (long companyId : _companyIds) {
 			String indexName = getIndexName(companyId);
 
 			MappingsHelper mappingsHelper = new MappingsHelper(
@@ -432,9 +452,7 @@ public class CompanyIndexHelper {
 			return;
 		}
 
-		for (long companyId :
-				IndexFactoryCompanyIdRegistryUtil.getCompanyIds()) {
-
+		for (long companyId : _companyIds) {
 			SettingsHelper settingsHelper = new SettingsHelper();
 
 			settingsHelper.loadFromSource(
@@ -512,8 +530,6 @@ public class CompanyIndexHelper {
 
 		_loadDefaultSettings(settingsHelper);
 
-		_loadTestModeSettings(settingsHelper);
-
 		_loadAdditionalSettings(companyId, settingsHelper, true);
 
 		builder.settings(
@@ -554,29 +570,19 @@ public class CompanyIndexHelper {
 	private static final Log _log = LogFactoryUtil.getLog(
 		CompanyIndexHelper.class);
 
-	private ServiceTrackerList<CompanyIndexListener>
+	private final Set<Long> _companyIds = ConcurrentHashMap.newKeySet();
+	private final ServiceTrackerList<CompanyIndexListener>
 		_companyIndexListenerServiceTrackerList;
-	private ServiceTrackerList<CompanyIndexMappingsContributor>
+	private final ServiceTrackerList<CompanyIndexMappingsContributor>
 		_companyIndexMappingsContributorServiceTrackerList;
-	private ServiceTrackerList<CompanyIndexSettingsContributor>
+	private final ServiceTrackerList<CompanyIndexSettingsContributor>
 		_companyIndexSettingsContributorServiceTrackerList;
-
-	@Reference
-	private CompanyLocalService _companyLocalService;
-
-	@Reference
-	private IndexNameBuilder _indexNameBuilder;
-
-	@Reference
-	private JSONFactory _jsonFactory;
-
-	@Reference
-	private OpenSearchConfigurationWrapper _openSearchConfigurationWrapper;
-
-	@Reference
-	private OpenSearchConnectionManager _openSearchConnectionManager;
-
-	@Reference
-	private SearchEngineInformation _searchEngineInformation;
+	private final CompanyLocalService _companyLocalService;
+	private final IndexNameBuilder _indexNameBuilder;
+	private final JSONFactory _jsonFactory;
+	private final OpenSearchConfigurationWrapper
+		_openSearchConfigurationWrapper;
+	private final OpenSearchConnectionManager _openSearchConnectionManager;
+	private final SearchEngineInformation _searchEngineInformation;
 
 }

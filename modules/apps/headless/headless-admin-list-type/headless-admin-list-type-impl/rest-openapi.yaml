@@ -82,6 +82,9 @@ components:
                     additionalProperties:
                         type: string
                     type: object
+                priority:
+                    format: int32
+                    type: integer
                 status:
                     $ref: "#/components/schemas/Status"
                     readOnly: true
@@ -152,7 +155,8 @@ paths:
                                 items:
                                     $ref: "#/components/schemas/ListTypeDefinition"
                                 type: array
-            tags: ["ListTypeDefinition"]
+            tags:
+                -   ListTypeDefinition
         post:
             operationId: postListTypeDefinition
             requestBody:
@@ -172,7 +176,8 @@ paths:
                         application/xml:
                             schema:
                                 $ref: "#/components/schemas/ListTypeDefinition"
-            tags: ["ListTypeDefinition"]
+            tags:
+                -   ListTypeDefinition
     "/list-type-definitions/by-external-reference-code/{externalReferenceCode}":
         delete:
             operationId: deleteListTypeDefinitionByExternalReferenceCode
@@ -187,7 +192,8 @@ paths:
                     content:
                         application/json: {}
                         application/xml: {}
-            tags: ["ListTypeDefinition"]
+            tags:
+                -   ListTypeDefinition
         get:
             operationId: getListTypeDefinitionByExternalReferenceCode
             parameters:
@@ -205,7 +211,8 @@ paths:
                         application/xml:
                             schema:
                                 $ref: "#/components/schemas/ListTypeDefinition"
-            tags: ["ListTypeDefinition"]
+            tags:
+                -   ListTypeDefinition
         put:
             operationId: putListTypeDefinitionByExternalReferenceCode
             parameters:
@@ -231,7 +238,8 @@ paths:
                         application/xml:
                             schema:
                                 $ref: "#/components/schemas/ListTypeDefinition"
-            tags: ["ListTypeDefinition"]
+            tags:
+                -   ListTypeDefinition
     "/list-type-definitions/by-external-reference-code/{externalReferenceCode}/list-type-entries":
         get:
             operationId: getListTypeDefinitionByExternalReferenceCodeListTypeEntriesPage
@@ -280,7 +288,8 @@ paths:
                                 items:
                                     $ref: "#/components/schemas/ListTypeEntry"
                                 type: array
-            tags: ["ListTypeEntry"]
+            tags:
+                -   ListTypeEntry
         post:
             operationId: postListTypeDefinitionByExternalReferenceCodeListTypeEntry
             parameters:
@@ -306,7 +315,8 @@ paths:
                         application/xml:
                             schema:
                                 $ref: "#/components/schemas/ListTypeEntry"
-            tags: ["ListTypeEntry"]
+            tags:
+                -   ListTypeEntry
     "/list-type-definitions/{listTypeDefinitionId}":
         delete:
             operationId: deleteListTypeDefinition
@@ -322,7 +332,8 @@ paths:
                     content:
                         application/json: {}
                         application/xml: {}
-            tags: ["ListTypeDefinition"]
+            tags:
+                -   ListTypeDefinition
         get:
             operationId: getListTypeDefinition
             parameters:
@@ -341,7 +352,8 @@ paths:
                         application/xml:
                             schema:
                                 $ref: "#/components/schemas/ListTypeDefinition"
-            tags: ["ListTypeDefinition"]
+            tags:
+                -   ListTypeDefinition
         patch:
             operationId: patchListTypeDefinition
             parameters:
@@ -368,7 +380,8 @@ paths:
                         application/xml:
                             schema:
                                 $ref: "#/components/schemas/ListTypeDefinition"
-            tags: ["ListTypeDefinition"]
+            tags:
+                -   ListTypeDefinition
         put:
             operationId: putListTypeDefinition
             parameters:
@@ -395,7 +408,8 @@ paths:
                         application/xml:
                             schema:
                                 $ref: "#/components/schemas/ListTypeDefinition"
-            tags: ["ListTypeDefinition"]
+            tags:
+                -   ListTypeDefinition
     "/list-type-definitions/{listTypeDefinitionId}/list-type-entries":
         get:
             operationId: getListTypeDefinitionListTypeEntriesPage
@@ -445,7 +459,8 @@ paths:
                                 items:
                                     $ref: "#/components/schemas/ListTypeEntry"
                                 type: array
-            tags: ["ListTypeEntry"]
+            tags:
+                -   ListTypeEntry
         post:
             operationId: postListTypeDefinitionListTypeEntry
             parameters:
@@ -472,7 +487,8 @@ paths:
                         application/xml:
                             schema:
                                 $ref: "#/components/schemas/ListTypeEntry"
-            tags: ["ListTypeEntry"]
+            tags:
+                -   ListTypeEntry
     "/list-type-entries/{listTypeEntryId}":
         delete:
             operationId: deleteListTypeEntry
@@ -488,7 +504,8 @@ paths:
                     content:
                         application/json: {}
                         application/xml: {}
-            tags: ["ListTypeEntry"]
+            tags:
+                -   ListTypeEntry
         get:
             operationId: getListTypeEntry
             parameters:
@@ -507,7 +524,8 @@ paths:
                         application/xml:
                             schema:
                                 $ref: "#/components/schemas/ListTypeEntry"
-            tags: ["ListTypeEntry"]
+            tags:
+                -   ListTypeEntry
         put:
             operationId: putListTypeEntry
             parameters:
@@ -534,4 +552,5 @@ paths:
                         application/xml:
                             schema:
                                 $ref: "#/components/schemas/ListTypeEntry"
-            tags: ["ListTypeEntry"]
+            tags:
+                -   ListTypeEntry

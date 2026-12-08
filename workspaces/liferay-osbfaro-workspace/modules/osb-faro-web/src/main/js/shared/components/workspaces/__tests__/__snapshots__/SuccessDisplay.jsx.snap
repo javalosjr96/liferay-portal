@@ -27,6 +27,8 @@ exports[`WorkspacesSuccessDisplay should render 1`] = `
       </a>
       <div>
         <button
+          aria-expanded="false"
+          aria-haspopup="true"
           class="user-menu button-root btn btn-unstyled trigger"
           type="button"
         >
@@ -109,9 +111,9 @@ exports[`WorkspacesSuccessDisplay should render 1`] = `
                 We will send you an email once it is ready to access at this URL: 
                 <a
                   class=""
-                  href="http://localhost:3000/workspace/fooFriendlyUrl"
+                  href="http://localhost:3000/web/foo"
                 >
-                  http://localhost:3000/workspace/fooFriendlyUrl
+                  http://localhost:3000/web/foo
                 </a>
               </p>
               <p>

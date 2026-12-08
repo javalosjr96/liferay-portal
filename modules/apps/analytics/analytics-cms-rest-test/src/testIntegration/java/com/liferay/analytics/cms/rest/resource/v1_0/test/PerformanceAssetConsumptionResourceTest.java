@@ -20,7 +20,6 @@ import com.liferay.object.service.ObjectDefinitionLocalService;
 import com.liferay.petra.function.transform.TransformUtil;
 import com.liferay.portal.kernel.json.JSONUtil;
 import com.liferay.portal.kernel.test.ReflectionTestUtil;
-import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.rule.DeleteAfterTestRun;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.util.HttpComponentsUtil;
@@ -29,7 +28,6 @@ import com.liferay.portal.kernel.util.URLCodec;
 import com.liferay.portal.test.log.LogCapture;
 import com.liferay.portal.test.log.LoggerTestUtil;
 import com.liferay.portal.test.rule.Inject;
-import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
 import com.liferay.portal.test.rule.PermissionCheckerMethodTestRule;
 
 import java.net.HttpURLConnection;
@@ -54,10 +52,9 @@ public class PerformanceAssetConsumptionResourceTest
 
 	@ClassRule
 	@Rule
-	public static final AggregateTestRule aggregateTestRule =
-		new AggregateTestRule(
-			new LiferayIntegrationTestRule(),
-			PermissionCheckerMethodTestRule.INSTANCE);
+	public static final PermissionCheckerMethodTestRule
+		permissionCheckerMethodTestRule =
+			PermissionCheckerMethodTestRule.INSTANCE;
 
 	@Before
 	@Override
@@ -151,9 +148,6 @@ public class PerformanceAssetConsumptionResourceTest
 					getPerformanceAssetConsumptionItems();
 
 			Assert.assertEquals(
-				Arrays.toString(performanceAssetConsumptionItems), 2,
-				performanceAssetConsumptionItems.length);
-			Assert.assertEquals(
 				30L, (long)performanceAssetConsumptionItems[0].getCount());
 			Assert.assertEquals(
 				basicWebContentObjectDefinition.getExternalReferenceCode(),
@@ -170,6 +164,10 @@ public class PerformanceAssetConsumptionResourceTest
 			Assert.assertEquals(
 				blogObjectDefinition.getLabel(LocaleUtil.getDefault()),
 				performanceAssetConsumptionItems[1].getTitle());
+
+			Assert.assertEquals(
+				Arrays.toString(performanceAssetConsumptionItems), 2,
+				performanceAssetConsumptionItems.length);
 
 			Assert.assertEquals(
 				2L,
@@ -233,9 +231,6 @@ public class PerformanceAssetConsumptionResourceTest
 					getPerformanceAssetConsumptionItems();
 
 			Assert.assertEquals(
-				Arrays.toString(performanceAssetConsumptionItems), 2,
-				performanceAssetConsumptionItems.length);
-			Assert.assertEquals(
 				10L, (long)performanceAssetConsumptionItems[0].getCount());
 			Assert.assertEquals(
 				key1, performanceAssetConsumptionItems[0].getKey());
@@ -247,6 +242,10 @@ public class PerformanceAssetConsumptionResourceTest
 				key2, performanceAssetConsumptionItems[1].getKey());
 			Assert.assertEquals(
 				title2, performanceAssetConsumptionItems[1].getTitle());
+
+			Assert.assertEquals(
+				Arrays.toString(performanceAssetConsumptionItems), 2,
+				performanceAssetConsumptionItems.length);
 
 			Assert.assertEquals(
 				2L,
@@ -468,15 +467,16 @@ public class PerformanceAssetConsumptionResourceTest
 					getPerformanceAssetConsumptionItems();
 
 			Assert.assertEquals(
-				Arrays.toString(performanceAssetConsumptionItems), 1,
-				performanceAssetConsumptionItems.length);
-			Assert.assertEquals(
 				Long.valueOf(10),
 				performanceAssetConsumptionItems[0].getCount());
 			Assert.assertEquals(
 				key, performanceAssetConsumptionItems[0].getKey());
 			Assert.assertEquals(
 				title, performanceAssetConsumptionItems[0].getTitle());
+
+			Assert.assertEquals(
+				Arrays.toString(performanceAssetConsumptionItems), 1,
+				performanceAssetConsumptionItems.length);
 
 			Assert.assertEquals(
 				Long.valueOf(10), performanceAssetConsumption.getTotalCount());

@@ -4,35 +4,34 @@ import ChannelList from '../ChannelList';
 import mockStore, {mockStoreData} from 'test/mock-store';
 import React from 'react';
 import {cleanup, render, screen} from '@testing-library/react';
-import {MemoryRouter, Route, Routes as RouterRoutes} from 'react-router-dom';
 import {Provider} from 'react-redux';
-import {RemoteData, TimeZone, User} from 'shared/util/records';
-import {Routes} from 'shared/util/router';
+import {TimeZone} from 'shared/util/records';
 import {waitForLoadingToBeRemoved} from 'test/helpers';
+import {WorkspacePage} from 'test/mock-page-context';
+import {mockCurrentUser} from 'test/mock-page-context';
+import {UserRoleNames} from 'shared/util/constants';
 
 const defaultProps = {
 	groupId: '23'
 };
 
-const Wrapper = ({children, store = mockStore()}) => (
+const Wrapper = ({children, ldpEnabled, store = mockStore()}) => (
 	<Provider store={store}>
-		<MemoryRouter initialEntries={['/workspace/23/settings/properties']}>
-			<RouterRoutes>
-				<Route element={children} path={`${Routes.SETTINGS_CHANNELS}/*`} />
-			</RouterRoutes>
-		</MemoryRouter>
+		<WorkspacePage friendlyURL='/properties' ldpEnabled={ldpEnabled}>
+			{children}
+		</WorkspacePage>
 	</Provider>
 );
 
-describe.skip('Channels List', () => {
+describe('Channels List', () => {
 	afterEach(cleanup);
 
-	it('should render', async () => {
+	it('should list the properties of the workspace', async () => {
 		API.channels.search.mockReturnValue(
 			Promise.resolve(data.mockChannels())
 		);
 
-		const {container} = render(
+		render(
 			<Wrapper>
 				<ChannelList {...defaultProps} />
 			</Wrapper>
@@ -40,19 +39,14 @@ describe.skip('Channels List', () => {
 
 		await waitForLoadingToBeRemoved();
 
-		expect(container).toMatchSnapshot();
+		expect(screen.getByText(/^liferay dxp$/i)).toBeInTheDocument();
+		expect(screen.getByText('643280225365059871')).toBeInTheDocument();
 	});
 
 	it('should not render add button if user is not an admin', async () => {
-		const memberStore = mockStore(
-			mockStoreData.setIn(['currentUser', 'data'], '24').setIn(
-				['users', '24'],
-				new RemoteData({
-					data: new User(data.mockMemberUser('24')),
-					loading: false
-				})
-			)
-		);
+		mockCurrentUser({roleName: UserRoleNames.Member});
+
+		const memberStore = mockStore();
 
 		API.channels.search.mockReturnValue(
 			Promise.resolve(data.mockChannels())
@@ -69,7 +63,7 @@ describe.skip('Channels List', () => {
 		expect(screen.queryByText(/^new property$/i)).toBeNull();
 	});
 
-	it('should check if the number of synced sites and channels appears for each property', async () => {
+	it('should show the number of synced sites for each property', async () => {
 		API.channels.search.mockReturnValue(
 			Promise.resolve(data.mockChannels())
 		);
@@ -83,10 +77,7 @@ describe.skip('Channels List', () => {
 		await waitForLoadingToBeRemoved();
 
 		expect(screen.getByText(/^sites$/i)).toBeInTheDocument();
-		expect(screen.getByText(/^channels$/i)).toBeInTheDocument();
-		expect(screen.getByText(/^liferay dxp$/i)).toBeInTheDocument();
-		expect(screen.getAllByText('6')).toHaveLength(1);
-		expect(screen.getAllByText('5')).toHaveLength(1);
+		expect(screen.getByText('6')).toBeInTheDocument();
 	});
 
 	it('should check if actions "DELETE" and "CLEAR DATA" are displayed in the ellipsis and its icons', async () => {
@@ -157,4 +148,24 @@ describe('ChannelList', () => {
 
 		expect(await screen.findByText('Jun 9, 2026')).toBeInTheDocument();
 	});
+
+	it.each([
+		[false, /^analytics cloud allows for customized user access settings/i],
+		[true, /^liferay data platform allows for customized user access settings/i],
+	])(
+		'names the product in the description when ldpEnabled is %s',
+		async (ldpEnabled, text) => {
+			API.channels.search.mockReturnValue(
+				Promise.resolve(data.mockChannels())
+			);
+
+			render(
+				<Wrapper ldpEnabled={ldpEnabled}>
+					<ChannelList {...defaultProps} />
+				</Wrapper>
+			);
+
+			expect(await screen.findByText(text)).toBeInTheDocument();
+		}
+	);
 });

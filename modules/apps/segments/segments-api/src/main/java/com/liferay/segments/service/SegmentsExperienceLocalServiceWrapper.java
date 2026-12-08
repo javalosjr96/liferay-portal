@@ -165,6 +165,17 @@ public class SegmentsExperienceLocalServiceWrapper
 			segmentsExperienceId);
 	}
 
+	@Override
+	public void deleteCompanySegmentsEntrySegmentsExperiences(
+			long companyId, String segmentsEntryERC,
+			String segmentsEntryScopeERC)
+		throws com.liferay.portal.kernel.exception.PortalException {
+
+		_segmentsExperienceLocalService.
+			deleteCompanySegmentsEntrySegmentsExperiences(
+				companyId, segmentsEntryERC, segmentsEntryScopeERC);
+	}
+
 	/**
 	 * @throws PortalException
 	 */
@@ -184,15 +195,6 @@ public class SegmentsExperienceLocalServiceWrapper
 
 		_segmentsExperienceLocalService.deleteSegmentsEntrySegmentsExperiences(
 			groupId, segmentsEntryERC, segmentsEntryScopeERC);
-	}
-
-	@Override
-	public void deleteSegmentsEntrySegmentsExperiences(
-			String segmentsEntryERC, String segmentsEntryScopeERC)
-		throws com.liferay.portal.kernel.exception.PortalException {
-
-		_segmentsExperienceLocalService.deleteSegmentsEntrySegmentsExperiences(
-			segmentsEntryERC, segmentsEntryScopeERC);
 	}
 
 	/**
@@ -420,6 +422,17 @@ public class SegmentsExperienceLocalServiceWrapper
 		getActionableDynamicQuery() {
 
 		return _segmentsExperienceLocalService.getActionableDynamicQuery();
+	}
+
+	@Override
+	public java.util.List<SegmentsExperience>
+		getCompanySegmentsEntrySegmentsExperiences(
+			long companyId, String segmentsEntryERC,
+			String segmentsEntryScopeERC) {
+
+		return _segmentsExperienceLocalService.
+			getCompanySegmentsEntrySegmentsExperiences(
+				companyId, segmentsEntryERC, segmentsEntryScopeERC);
 	}
 
 	@Override
@@ -753,4 +766,4 @@ public class SegmentsExperienceLocalServiceWrapper
 	private SegmentsExperienceLocalService _segmentsExperienceLocalService;
 
 }
-// LIFERAY-SERVICE-BUILDER-HASH:-1730671901
+// LIFERAY-SERVICE-BUILDER-HASH:-143408245

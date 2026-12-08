@@ -66,9 +66,21 @@ public class FeatureFlagApplication extends Application {
 			@FormParam("enabled") boolean enabled, @FormParam("key") String key)
 		throws Exception {
 
-		long companyId = _getCompanyId(key);
+		PermissionChecker permissionChecker =
+			PermissionThreadLocal.getPermissionChecker();
 
-		_checkPermission(companyId);
+		long companyId =
+			_featureFlagsBagProvider.isSystemKey(key) ?
+				CompanyConstants.SYSTEM : permissionChecker.getCompanyId();
+
+		if (companyId == CompanyConstants.SYSTEM) {
+			if (!permissionChecker.isOmniadmin()) {
+				throw new PrincipalException.MustBeOmniadmin(permissionChecker);
+			}
+		}
+		else if (!permissionChecker.isCompanyAdmin()) {
+			throw new PrincipalException.MustBeCompanyAdmin(permissionChecker);
+		}
 
 		FeatureFlagsBag featureFlagsBag =
 			_featureFlagsBagProvider.getOrCreateFeatureFlagsBag(companyId);
@@ -106,7 +118,11 @@ public class FeatureFlagApplication extends Application {
 		@FormParam("key") String key) {
 
 		try {
-			long companyId = _getCompanyId(key);
+			PermissionChecker permissionChecker =
+				PermissionThreadLocal.getPermissionChecker();
+
+			long companyId = _featureFlagsBagProvider.isSystemKey(key) ?
+				CompanyConstants.SYSTEM : permissionChecker.getCompanyId();
 
 			FeatureFlagsBag featureFlagsBag =
 				_featureFlagsBagProvider.getOrCreateFeatureFlagsBag(companyId);
@@ -143,31 +159,6 @@ public class FeatureFlagApplication extends Application {
 				Response.Status.INTERNAL_SERVER_ERROR
 			).build();
 		}
-	}
-
-	private void _checkPermission(long companyId) throws Exception {
-		PermissionChecker permissionChecker =
-			PermissionThreadLocal.getPermissionChecker();
-
-		if (companyId == CompanyConstants.SYSTEM) {
-			if (!permissionChecker.isOmniadmin()) {
-				throw new PrincipalException.MustBeOmniadmin(permissionChecker);
-			}
-		}
-		else if (!permissionChecker.isCompanyAdmin(companyId)) {
-			throw new PrincipalException.MustBeCompanyAdmin(permissionChecker);
-		}
-	}
-
-	private long _getCompanyId(String key) {
-		if (_featureFlagsBagProvider.isSystemKey(key)) {
-			return CompanyConstants.SYSTEM;
-		}
-
-		PermissionChecker permissionChecker =
-			PermissionThreadLocal.getPermissionChecker();
-
-		return permissionChecker.getCompanyId();
 	}
 
 	private List<FeatureFlag> _getDependencyFeatureFlags(

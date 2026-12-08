@@ -1,5 +1,11 @@
 import BundleRouter from 'route-middleware/BundleRouter';
-import IndividualsDashboard from 'individual/dashboard/pages';
+import IndividualsDashboard, {
+	DISTRIBUTION_TAB_ID,
+	INTERESTS_TAB_ID,
+	INTEREST_TAB_ID,
+	KNOWN_INDIVIDUALS_TAB_ID,
+	OVERVIEW_TAB_ID,
+} from 'individual/dashboard/pages';
 import IndividualsDashboardCDP from 'individual/dashboard/pages/IndividualsDashboardCDP';
 import PageApp, {IPageAppProps} from '../PageApp';
 import React, {lazy} from 'react';
@@ -17,51 +23,17 @@ const KnownIndividuals = lazy(
 );
 const Overview = lazy(() => import('individual/dashboard/pages/Overview'));
 
-interface IIndividualsParams {
-	[name: string]: string | undefined;
-	campaignId?: string;
-	campaignName?: string;
-}
-
-interface IIndividualsOverviewParams extends IIndividualsParams {
-	downloadReport?: string;
-	rangeEnd?: string;
-	rangeKey?: string;
-	rangeStart?: string;
-}
-
-interface IIndividualsDistributionParams extends IIndividualsParams {
-	delta?: string;
-	fieldMappingFieldName?: string;
-	numberOfBins?: string;
-	page?: string;
-	query?: string;
-}
-
-interface IIndividualsListParams extends IIndividualsParams {
-	delta?: string;
-	field?: string;
-	page?: string;
-	query?: string;
-	sortOrder?: string;
-}
-
-interface IIndividualsInterestParams extends IIndividualsListParams {
-	downloadReport?: string;
-	interestId: string;
-	rangeEnd?: string;
-	rangeKey?: string;
-	rangeStart?: string;
-}
-
-function createIndividualsDashboardApp<
-	Params extends {[name: string]: string | undefined},
->(content: React.ReactNode): React.FC<IPageAppProps<Params>> {
+function createIndividualsDashboardApp(
+	tabId: string,
+	content: React.ReactNode
+): React.FC<IPageAppProps> {
 	return (props) => (
 		<PageApp {...props}>
 			<LDPElement
 				fallback={
-					<IndividualsDashboard>{content}</IndividualsDashboard>
+					<IndividualsDashboard tabId={tabId}>
+						{content}
+					</IndividualsDashboard>
 				}
 			>
 				<IndividualsDashboardCDP />
@@ -70,27 +42,27 @@ function createIndividualsDashboardApp<
 	);
 }
 
-export const IndividualsApp =
-	createIndividualsDashboardApp<IIndividualsOverviewParams>(
-		<BundleRouter data={Overview} destructured={false} />
-	);
+export const IndividualsApp = createIndividualsDashboardApp(
+	OVERVIEW_TAB_ID,
+	<BundleRouter data={Overview} destructured={false} />
+);
 
-export const IndividualsDistributionApp =
-	createIndividualsDashboardApp<IIndividualsDistributionParams>(
-		<BundleRouter data={Distribution} />
-	);
+export const IndividualsDistributionApp = createIndividualsDashboardApp(
+	DISTRIBUTION_TAB_ID,
+	<BundleRouter data={Distribution} />
+);
 
-export const IndividualsInterestApp =
-	createIndividualsDashboardApp<IIndividualsInterestParams>(
-		<BundleRouter data={InterestDetails} destructured={false} />
-	);
+export const IndividualsInterestApp = createIndividualsDashboardApp(
+	INTEREST_TAB_ID,
+	<BundleRouter data={InterestDetails} destructured={false} />
+);
 
-export const IndividualsInterestsApp =
-	createIndividualsDashboardApp<IIndividualsListParams>(
-		<BundleRouter data={Interests} destructured={false} />
-	);
+export const IndividualsInterestsApp = createIndividualsDashboardApp(
+	INTERESTS_TAB_ID,
+	<BundleRouter data={Interests} destructured={false} />
+);
 
-export const KnownIndividualsApp =
-	createIndividualsDashboardApp<IIndividualsListParams>(
-		<BundleRouter data={KnownIndividuals} />
-	);
+export const KnownIndividualsApp = createIndividualsDashboardApp(
+	KNOWN_INDIVIDUALS_TAB_ID,
+	<BundleRouter data={KnownIndividuals} />
+);

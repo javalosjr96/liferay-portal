@@ -9,7 +9,6 @@ import com.liferay.asset.kernel.model.AssetEntry;
 import com.liferay.asset.kernel.service.AssetEntryLocalService;
 import com.liferay.bulk.selection.BulkSelection;
 import com.liferay.bulk.selection.BulkSelectionFactory;
-import com.liferay.document.library.helper.DLAssetHelper;
 import com.liferay.document.library.kernel.service.DLAppService;
 import com.liferay.petra.function.UnsafeConsumer;
 import com.liferay.portal.kernel.exception.PortalException;
@@ -27,18 +26,17 @@ public class FolderFileEntryBulkSelection
 	extends BaseFolderEntryBulkSelection<FileEntry> {
 
 	public FolderFileEntryBulkSelection(
-		long repositoryId, long folderId, Map<String, String[]> parameterMap,
-		RepositoryProvider repositoryProvider, DLAppService dlAppService,
 		AssetEntryLocalService assetEntryLocalService,
-		DLAssetHelper dlAssetHelper) {
+		DLAppService dlAppService, long folderId,
+		Map<String, String[]> parameterMap, long repositoryId,
+		RepositoryProvider repositoryProvider) {
 
 		super(repositoryId, folderId, parameterMap, repositoryProvider);
 
-		_repositoryId = repositoryId;
-		_folderId = folderId;
-		_dlAppService = dlAppService;
 		_assetEntryLocalService = assetEntryLocalService;
-		_dlAssetHelper = dlAssetHelper;
+		_dlAppService = dlAppService;
+		_folderId = folderId;
+		_repositoryId = repositoryId;
 	}
 
 	@Override
@@ -56,7 +54,7 @@ public class FolderFileEntryBulkSelection
 	@Override
 	public BulkSelection<AssetEntry> toAssetEntryBulkSelection() {
 		return new FileEntryAssetEntryBulkSelection(
-			this, _assetEntryLocalService, _dlAssetHelper);
+			_assetEntryLocalService, this);
 	}
 
 	@Override
@@ -76,7 +74,6 @@ public class FolderFileEntryBulkSelection
 
 	private final AssetEntryLocalService _assetEntryLocalService;
 	private final DLAppService _dlAppService;
-	private final DLAssetHelper _dlAssetHelper;
 	private final long _folderId;
 	private final long _repositoryId;
 

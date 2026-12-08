@@ -132,6 +132,12 @@ public interface SearchableAssetNameDisplayResource {
 			return this;
 		}
 
+		public Builder timeout(int timeout) {
+			_timeout = timeout;
+
+			return this;
+		}
+
 		private Builder() {
 		}
 
@@ -144,6 +150,7 @@ public interface SearchableAssetNameDisplayResource {
 		private Map<String, String> _parameters = new LinkedHashMap<>();
 		private int _port = 8080;
 		private String _scheme = "http";
+		private int _timeout;
 
 	}
 
@@ -235,13 +242,15 @@ public interface SearchableAssetNameDisplayResource {
 				httpInvoker.header(entry.getKey(), entry.getValue());
 			}
 
+			httpInvoker.httpMethod(HttpInvoker.HttpMethod.GET);
+
 			for (Map.Entry<String, String> entry :
 					_builder._parameters.entrySet()) {
 
 				httpInvoker.parameter(entry.getKey(), entry.getValue());
 			}
 
-			httpInvoker.httpMethod(HttpInvoker.HttpMethod.GET);
+			httpInvoker.timeout(_builder._timeout);
 
 			httpInvoker.path(
 				_builder._scheme + "://" + _builder._host + ":" +
@@ -270,4 +279,4 @@ public interface SearchableAssetNameDisplayResource {
 	}
 
 }
-// LIFERAY-REST-BUILDER-HASH:-658509020
+// LIFERAY-REST-BUILDER-HASH:177366512

@@ -126,6 +126,12 @@ public class HttpInvoker {
 		return this;
 	}
 
+	public HttpInvoker timeout(int timeout) {
+		_timeout = timeout;
+
+		return this;
+	}
+
 	public HttpInvoker userNameAndPassword(String userNameAndPassword)
 		throws IOException {
 
@@ -319,6 +325,11 @@ public class HttpInvoker {
 
 		HttpURLConnection httpURLConnection = _getHttpURLConnection(_httpMethod, urlString);
 
+		if (_timeout > 0) {
+			httpURLConnection.setConnectTimeout(_timeout);
+			httpURLConnection.setReadTimeout(_timeout);
+		}
+
 		if (_encodedUserNameAndPassword != null) {
 			httpURLConnection.setRequestProperty("Authorization", "Basic " + _encodedUserNameAndPassword);
 		}
@@ -326,6 +337,8 @@ public class HttpInvoker {
 		if (_contentType != null) {
 			httpURLConnection.setRequestProperty("Content-Type", _contentType);
 		}
+
+		httpURLConnection.setRequestProperty("User-Agent", "Liferay REST Client (${configYAML.apiPackagePath}.client)");
 
 		for (Map.Entry<String, String> header : _headers.entrySet()) {
 			httpURLConnection.setRequestProperty(header.getKey(), header.getValue());
@@ -436,5 +449,6 @@ public class HttpInvoker {
 	private final Map<String, String[]> _parameters = new LinkedHashMap<>();
 	private final Map<String, String> _parts = new LinkedHashMap<>();
 	private String _path;
+	private int _timeout;
 
 }

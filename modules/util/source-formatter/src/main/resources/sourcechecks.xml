@@ -995,6 +995,10 @@
 			<category name="Styling" />
 			<description name="Checks that `if/else` statement is used instead of `switch` statement." />
 		</check>
+		<check name="JavaSystemBundleContextCheck">
+			<category name="Bug Prevention" />
+			<description name="Finds cases where the bundle's own `BundleContext` should be used (instead of `SystemBundleUtil.getBundleContext()`)." />
+		</check>
 		<check name="JavaSystemEventAnnotationCheck">
 			<category name="Bug Prevention" />
 			<description name="Finds missing method `setDeletionSystemEventStagedModelTypes` in class with annotation @SystemEvent." />

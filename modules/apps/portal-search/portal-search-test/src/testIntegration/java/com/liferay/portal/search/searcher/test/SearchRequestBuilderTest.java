@@ -27,12 +27,10 @@ import com.liferay.portal.kernel.test.rule.DeleteAfterTestRun;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
 import com.liferay.portal.kernel.util.LocaleUtil;
 import com.liferay.portal.kernel.util.Portal;
-import com.liferay.portal.search.collapse.CollapseBuilderFactory;
-import com.liferay.portal.search.collapse.InnerHitBuilderFactory;
+import com.liferay.portal.search.collapse.Collapse;
 import com.liferay.portal.search.filter.ComplexQueryPartBuilderFactory;
 import com.liferay.portal.search.query.QueriesUtil;
 import com.liferay.portal.search.rescore.Rescore;
-import com.liferay.portal.search.rescore.RescoreBuilderFactory;
 import com.liferay.portal.search.searcher.SearchRequestBuilder;
 import com.liferay.portal.search.searcher.SearchRequestBuilderFactory;
 import com.liferay.portal.search.searcher.SearchResponse;
@@ -250,8 +248,7 @@ public class SearchRequestBuilderTest {
 		SearchRequestBuilder searchRequestBuilder =
 			_searchRequestBuilderFactory.builder(
 			).collapse(
-				_collapseBuilderFactory.builder(
-				).field(
+				new Collapse.Builder(
 					"localized_title_en_US_sortable.keyword_lowercase"
 				).build()
 			).companyId(
@@ -462,7 +459,7 @@ public class SearchRequestBuilderTest {
 	}
 
 	private Rescore _buildRescore(String fieldName, String value) {
-		return _rescoreBuilderFactory.builder(
+		return new Rescore.Builder(
 			QueriesUtil.match(fieldName, value)
 		).windowSize(
 			100
@@ -472,9 +469,6 @@ public class SearchRequestBuilderTest {
 	private boolean _isElasticsearch() {
 		return Objects.equals(_searchEngine.getVendor(), "Elasticsearch");
 	}
-
-	@Inject
-	private CollapseBuilderFactory _collapseBuilderFactory;
 
 	@Inject
 	private ComplexQueryPartBuilderFactory _complexQueryPartBuilderFactory;
@@ -488,9 +482,6 @@ public class SearchRequestBuilderTest {
 	private List<Group> _groups;
 
 	@Inject
-	private InnerHitBuilderFactory _innerHitBuilderFactory;
-
-	@Inject
 	private JournalArticleLocalService _journalArticleLocalService;
 
 	private JournalArticleSearchFixture _journalArticleSearchFixture;
@@ -500,9 +491,6 @@ public class SearchRequestBuilderTest {
 
 	@Inject
 	private Portal _portal;
-
-	@Inject
-	private RescoreBuilderFactory _rescoreBuilderFactory;
 
 	@Inject
 	private SearchEngine _searchEngine;

@@ -33,6 +33,7 @@ import com.liferay.staging.StagingGroupHelperUtil;
 import jakarta.servlet.http.HttpServletRequest;
 
 import java.util.List;
+import java.util.Map;
 
 import org.junit.After;
 import org.junit.Assert;
@@ -70,6 +71,43 @@ public class LayoutPageTemplatesAdminDisplayContextTest {
 	}
 
 	@Test
+	@TestInfo("LPD-116061")
+	public void testGetAIAssistantProps() {
+		_setUpGroup(false);
+
+		String groupExternalReferenceCode = RandomTestUtil.randomString();
+
+		Mockito.when(
+			_group.getExternalReferenceCode()
+		).thenReturn(
+			groupExternalReferenceCode
+		);
+
+		String namespace = RandomTestUtil.randomString();
+
+		Mockito.when(
+			_liferayPortletResponse.getNamespace()
+		).thenReturn(
+			namespace
+		);
+
+		LayoutPageTemplatesAdminDisplayContext
+			layoutPageTemplatesAdminDisplayContext =
+				new LayoutPageTemplatesAdminDisplayContext(
+					_liferayPortletRequest, _liferayPortletResponse);
+
+		Map<String, Object> aiAssistantProps =
+			layoutPageTemplatesAdminDisplayContext.getAIAssistantProps();
+
+		Assert.assertEquals(
+			namespace, aiAssistantProps.get("portletNamespace"));
+		Assert.assertEquals(
+			groupExternalReferenceCode,
+			aiAssistantProps.get("siteExternalReferenceCode"));
+		Assert.assertEquals("master-layouts", aiAssistantProps.get("tabs1"));
+	}
+
+	@Test
 	public void testGetNavigationItems() {
 		_setUpGroup(false);
 		_setUpStagingGroupHelper(false, false);
@@ -81,9 +119,6 @@ public class LayoutPageTemplatesAdminDisplayContextTest {
 
 		List<NavigationItem> navigationItems =
 			layoutPageTemplatesAdminDisplayContext.getNavigationItems();
-
-		Assert.assertEquals(
-			navigationItems.toString(), 3, navigationItems.size());
 
 		NavigationItem navigationItem = navigationItems.get(0);
 
@@ -97,6 +132,9 @@ public class LayoutPageTemplatesAdminDisplayContextTest {
 
 		Assert.assertEquals(
 			"Display Page Templates", navigationItem.get("label"));
+
+		Assert.assertEquals(
+			navigationItems.toString(), 3, navigationItems.size());
 	}
 
 	@Test

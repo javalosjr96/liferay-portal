@@ -21,9 +21,9 @@ import com.liferay.portal.kernel.xml.DocumentException;
 import com.liferay.portal.kernel.xml.Element;
 import com.liferay.portal.kernel.xml.SAXReaderUtil;
 import com.liferay.translation.exporter.TranslationInfoItemFieldValuesExporter;
-import com.liferay.translation.info.field.TranslationInfoFieldChecker;
 import com.liferay.translation.internal.util.XLIFFExporterUtil;
 import com.liferay.translation.internal.util.XLIFFInlineCodeUtil;
+import com.liferay.translation.util.TranslationInfoFieldCheckerUtil;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -39,16 +39,9 @@ import java.util.Map;
 
 import net.sf.okapi.common.resource.TextFragment;
 
-import org.osgi.service.component.annotations.Component;
-import org.osgi.service.component.annotations.Reference;
-
 /**
  * @author Alejandro Tardín
  */
-@Component(
-	property = "content.type=application/x-xliff+xml",
-	service = TranslationInfoItemFieldValuesExporter.class
-)
 public class XLIFF12InfoFormTranslationExporter
 	implements TranslationInfoItemFieldValuesExporter {
 
@@ -107,7 +100,7 @@ public class XLIFF12InfoFormTranslationExporter
 
 			InfoField infoField = infoFieldValue.getInfoField();
 
-			if (!_translationInfoFieldChecker.isTranslatable(infoField)) {
+			if (!TranslationInfoFieldCheckerUtil.isTranslatable(infoField)) {
 				continue;
 			}
 
@@ -310,8 +303,5 @@ public class XLIFF12InfoFormTranslationExporter
 
 	private static final String _NAMESPACE_URI =
 		"urn:oasis:names:tc:xliff:document:1.2";
-
-	@Reference
-	private TranslationInfoFieldChecker _translationInfoFieldChecker;
 
 }

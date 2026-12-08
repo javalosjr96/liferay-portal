@@ -21,7 +21,11 @@ components:
                 type:
                     description:
                         The asset library's type.
-                    enum: [AssetLibrary, DesignLibrary, Project, Space]
+                    enum:
+                        -   AssetLibrary
+                        -   DesignLibrary
+                        -   Project
+                        -   Space
                     readOnly: true
                     type: string
             required:
@@ -38,7 +42,10 @@ components:
                 propertyName: type
             properties:
                 type:
-                    enum: [DateRange, FromLastPublishDate, LastHours]
+                    enum:
+                        -   DateRange
+                        -   FromLastPublishDate
+                        -   LastHours
                     type: string
             required:
                 -   type
@@ -267,7 +274,10 @@ components:
                     default: MIRROR
                     description:
                         How imported items match existing ones. MIRROR updates existing items and adds the rest, MIRROR_OVERWRITE also overwrites their content, and COPY_AS_NEW adds every item as new.
-                    enum: [MIRROR, MIRROR_OVERWRITE, COPY_AS_NEW]
+                    enum:
+                        -   MIRROR
+                        -   MIRROR_OVERWRITE
+                        -   COPY_AS_NEW
                     type: string
                 deletions:
                     default: false
@@ -279,6 +289,10 @@ components:
                         The ID of the import preview whose uploaded file is imported. Defaults to the user's last uploaded file.
                     format: int64
                     type: integer
+                importUploadId:
+                    description:
+                        The ID of the chunked upload holding the file to import. Without it, the file named by importPreviewId is imported.
+                    type: string
                 name:
                     description:
                         The import process's name. Defaults to the name of the uploaded file.
@@ -299,8 +313,84 @@ components:
                     default: CURRENT_USER_ID
                     description:
                         Who owns the imported items. CURRENT_USER_ID keeps the original owner when it exists, and ALWAYS_CURRENT_USER_ID assigns every item to the current user.
-                    enum: [CURRENT_USER_ID, ALWAYS_CURRENT_USER_ID]
+                    enum:
+                        -   CURRENT_USER_ID
+                        -   ALWAYS_CURRENT_USER_ID
                     type: string
+            type: object
+        ImportUpload:
+            description:
+                Represents a file uploaded in chunks. Once every chunk is uploaded, the file is validated in the background and its import preview becomes available.
+            properties:
+                chunkSize:
+                    description:
+                        The size in bytes of every chunk but the last one.
+                    format: int64
+                    readOnly: true
+                    type: integer
+                errorMessage:
+                    description:
+                        The validation error when the status is FAILED.
+                    readOnly: true
+                    type: string
+                fileName:
+                    readOnly: true
+                    type: string
+                id:
+                    readOnly: true
+                    type: string
+                importPreview:
+                    $ref: "#/components/schemas/ImportPreview"
+                    description:
+                        The import preview when the status is READY.
+                    readOnly: true
+                percentage:
+                    description:
+                        The validation progress when the status is VALIDATING.
+                    format: int32
+                    readOnly: true
+                    type: integer
+                size:
+                    description:
+                        The file's size in bytes.
+                    format: int64
+                    readOnly: true
+                    type: integer
+                status:
+                    enum:
+                        -   UPLOADING
+                        -   VALIDATING
+                        -   READY
+                        -   FAILED
+                    readOnly: true
+                    type: string
+                totalChunksCount:
+                    format: int32
+                    readOnly: true
+                    type: integer
+                uploadedChunksCount:
+                    description:
+                        The number of chunks uploaded so far, counted from the first one without gaps.
+                    format: int32
+                    readOnly: true
+                    type: integer
+            type: object
+        ImportUploadRequest:
+            description:
+                Represents the file to upload in chunks.
+            properties:
+                contentType:
+                    type: string
+                fileName:
+                    type: string
+                size:
+                    description:
+                        The file's size in bytes.
+                    format: int64
+                    type: integer
+            required:
+                -   fileName
+                -   size
             type: object
         InstanceExportProcessRequest:
             allOf:
@@ -498,7 +588,10 @@ components:
                         The control's key (e.g., _journal_web-content).
                     type: string
                 type:
-                    enum: [Boolean, Choice, TreeSelection]
+                    enum:
+                        -   Boolean
+                        -   Choice
+                        -   TreeSelection
                     type: string
             required:
                 -   name
@@ -624,7 +717,9 @@ components:
                 type:
                     description:
                         How the publish process started, manually or by a schedule.
-                    enum: [MANUAL, SCHEDULED]
+                    enum:
+                        -   MANUAL
+                        -   SCHEDULED
                     readOnly: true
                     type: string
             type: object
@@ -953,7 +1048,9 @@ paths:
                         The date filter's type. Without it, all the content is counted.
                     name: dateFilterType
                     schema:
-                        enum: [DateRange, LastHours]
+                        enum:
+                            -   DateRange
+                            -   LastHours
                         type: string
                 -   in: query
                     description:
@@ -992,7 +1089,8 @@ paths:
                         application/xml:
                             schema:
                                 $ref: "#/components/schemas/ExportPreview"
-            tags: ["ExportPreview"]
+            tags:
+                -   ExportPreview
     "/asset-libraries/{assetLibraryExternalReferenceCode}/export-processes":
         get:
             description:
@@ -1060,7 +1158,8 @@ paths:
                                 items:
                                     $ref: "#/components/schemas/ExportProcess"
                                 type: array
-            tags: ["ExportProcess"]
+            tags:
+                -   ExportProcess
         post:
             description:
                 Starts an export of the specified asset library, or of one of its portlets.
@@ -1094,11 +1193,13 @@ paths:
                         application/xml:
                             schema:
                                 $ref: "#/components/schemas/ExportProcess"
-            tags: ["ExportProcess"]
+            tags:
+                -   ExportProcess
     "/asset-libraries/{assetLibraryExternalReferenceCode}/import-preview":
         post:
+            deprecated: true
             description:
-                Uploads a file to import into the specified asset library and retrieves its portlet data handlers and counts. Pass the returned ID as the import process's importPreviewId to import this file.
+                Uploads a file to import into the specified asset library and retrieves its portlet data handlers and counts. Pass the returned ID as the import process's importPreviewId to import this file. Deprecated, upload the file in chunks with the import-uploads operations instead.
             operationId: postAssetLibraryImportPreview
             parameters:
                 -   in: path
@@ -1130,7 +1231,8 @@ paths:
                         application/xml:
                             schema:
                                 $ref: "#/components/schemas/ImportPreview"
-            tags: ["ImportPreview"]
+            tags:
+                -   ImportPreview
     "/asset-libraries/{assetLibraryExternalReferenceCode}/import-processes":
         get:
             description:
@@ -1198,7 +1300,8 @@ paths:
                                 items:
                                     $ref: "#/components/schemas/ImportProcess"
                                 type: array
-            tags: ["ImportProcess"]
+            tags:
+                -   ImportProcess
         post:
             description:
                 Imports the uploaded file with the importPreviewId, or else the user's last uploaded file, into the specified asset library, or into one of its portlets. Returns a 404 when there is no uploaded file.
@@ -1232,7 +1335,128 @@ paths:
                         application/xml:
                             schema:
                                 $ref: "#/components/schemas/ImportProcess"
-            tags: ["ImportProcess"]
+            tags:
+                -   ImportProcess
+    "/asset-libraries/{assetLibraryExternalReferenceCode}/import-uploads":
+        post:
+            description:
+                Starts uploading a file to import into the specified asset library in chunks. The response has the chunk size to use.
+            operationId: postAssetLibraryImportUpload
+            parameters:
+                -   in: path
+                    name: assetLibraryExternalReferenceCode
+                    required: true
+                    schema:
+                        type: string
+                -   in: query
+                    description:
+                        The ID of a portlet to narrow the process to (e.g., com_liferay_journal_web_portlet_JournalPortlet).
+                    name: portletId
+                    schema:
+                        type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: "#/components/schemas/ImportUploadRequest"
+                    application/xml:
+                        schema:
+                            $ref: "#/components/schemas/ImportUploadRequest"
+            responses:
+                200:
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/ImportUpload"
+                        application/xml:
+                            schema:
+                                $ref: "#/components/schemas/ImportUpload"
+            tags:
+                -   ImportUpload
+    "/asset-libraries/{assetLibraryExternalReferenceCode}/import-uploads/{importUploadId}":
+        delete:
+            description:
+                Deletes the chunked upload with the specified ID and its chunks.
+            operationId: deleteAssetLibraryImportUpload
+            parameters:
+                -   in: path
+                    name: assetLibraryExternalReferenceCode
+                    required: true
+                    schema:
+                        type: string
+                -   in: path
+                    name: importUploadId
+                    required: true
+                    schema:
+                        type: string
+            responses:
+                204:
+                    content:
+                        application/json: {}
+                        application/xml: {}
+            tags:
+                -   ImportUpload
+        get:
+            description:
+                Retrieves the chunked upload with the specified ID, with its validation progress and, once it is ready, its import preview.
+            operationId: getAssetLibraryImportUpload
+            parameters:
+                -   in: path
+                    name: assetLibraryExternalReferenceCode
+                    required: true
+                    schema:
+                        type: string
+                -   in: path
+                    name: importUploadId
+                    required: true
+                    schema:
+                        type: string
+            responses:
+                200:
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/ImportUpload"
+                        application/xml:
+                            schema:
+                                $ref: "#/components/schemas/ImportUpload"
+            tags:
+                -   ImportUpload
+    "/asset-libraries/{assetLibraryExternalReferenceCode}/import-uploads/{importUploadId}/chunks/{chunkIndex}":
+        put:
+            description:
+                Uploads the chunk with the specified zero based index. The request body holds the chunk's raw bytes. Uploading a chunk that was already uploaded leaves it unchanged.
+            operationId: putAssetLibraryImportUploadChunkChunkIndex
+            parameters:
+                -   in: path
+                    name: assetLibraryExternalReferenceCode
+                    required: true
+                    schema:
+                        type: string
+                -   in: path
+                    name: importUploadId
+                    required: true
+                    schema:
+                        type: string
+                -   in: path
+                    name: chunkIndex
+                    required: true
+                    schema:
+                        type: integer
+            requestBody:
+                content:
+                    application/octet-stream: {}
+            responses:
+                200:
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/ImportUpload"
+                        application/xml:
+                            schema:
+                                $ref: "#/components/schemas/ImportUpload"
+            tags:
+                -   ImportUpload
     "/asset-libraries/{assetLibraryExternalReferenceCode}/publish-preview":
         get:
             description:
@@ -1249,7 +1473,10 @@ paths:
                         The date filter's type. Without it, all the content is counted.
                     name: dateFilterType
                     schema:
-                        enum: [DateRange, FromLastPublishDate, LastHours]
+                        enum:
+                            -   DateRange
+                            -   FromLastPublishDate
+                            -   LastHours
                         type: string
                 -   in: query
                     description:
@@ -1288,7 +1515,8 @@ paths:
                         application/xml:
                             schema:
                                 $ref: "#/components/schemas/PublishPreview"
-            tags: ["PublishPreview"]
+            tags:
+                -   PublishPreview
     "/asset-libraries/{assetLibraryExternalReferenceCode}/publish-processes":
         get:
             description:
@@ -1356,7 +1584,8 @@ paths:
                                 items:
                                     $ref: "#/components/schemas/PublishProcess"
                                 type: array
-            tags: ["PublishProcess"]
+            tags:
+                -   PublishProcess
         post:
             description:
                 Starts a Publish to Live of the specified asset library, or of one of its portlets.
@@ -1390,7 +1619,8 @@ paths:
                         application/xml:
                             schema:
                                 $ref: "#/components/schemas/PublishProcess"
-            tags: ["PublishProcess"]
+            tags:
+                -   PublishProcess
     "/asset-libraries/{assetLibraryExternalReferenceCode}/scheduled-publish-processes":
         get:
             description:
@@ -1431,7 +1661,8 @@ paths:
                                 items:
                                     $ref: "#/components/schemas/ScheduledPublishProcess"
                                 type: array
-            tags: ["ScheduledPublishProcess"]
+            tags:
+                -   ScheduledPublishProcess
         post:
             description:
                 Schedules a Publish to Live of the specified asset library. The publish process request runs every time the cron expression fires, between the start and end dates.
@@ -1459,7 +1690,8 @@ paths:
                         application/xml:
                             schema:
                                 $ref: "#/components/schemas/ScheduledPublishProcess"
-            tags: ["ScheduledPublishProcess"]
+            tags:
+                -   ScheduledPublishProcess
     "/asset-libraries/{assetLibraryExternalReferenceCode}/scheduled-publish-processes/{scheduledPublishProcessId}":
         delete:
             description:
@@ -1482,7 +1714,8 @@ paths:
                     content:
                         application/json: {}
                         application/xml: {}
-            tags: ["ScheduledPublishProcess"]
+            tags:
+                -   ScheduledPublishProcess
         get:
             description:
                 Retrieves the scheduled Publish to Live process with the specified ID.
@@ -1508,7 +1741,8 @@ paths:
                         application/xml:
                             schema:
                                 $ref: "#/components/schemas/ScheduledPublishProcess"
-            tags: ["ScheduledPublishProcess"]
+            tags:
+                -   ScheduledPublishProcess
     "/export-preview":
         get:
             description:
@@ -1520,7 +1754,9 @@ paths:
                         The date filter's type. Without it, all the content is counted.
                     name: dateFilterType
                     schema:
-                        enum: [DateRange, LastHours]
+                        enum:
+                            -   DateRange
+                            -   LastHours
                         type: string
                 -   in: query
                     description:
@@ -1559,7 +1795,8 @@ paths:
                         application/xml:
                             schema:
                                 $ref: "#/components/schemas/ExportPreview"
-            tags: ["ExportPreview"]
+            tags:
+                -   ExportPreview
     "/export-preview/asset-libraries":
         get:
             description:
@@ -1599,7 +1836,8 @@ paths:
                                 items:
                                     $ref: "#/components/schemas/AssetLibrary"
                                 type: array
-            tags: ["AssetLibrary"]
+            tags:
+                -   AssetLibrary
             x-feature-flag: LPD-57655
     "/export-preview/sites":
         get:
@@ -1636,7 +1874,8 @@ paths:
                                 items:
                                     $ref: "#/components/schemas/Site"
                                 type: array
-            tags: ["Site"]
+            tags:
+                -   Site
             x-feature-flag: LPD-85946
     "/export-processes":
         get:
@@ -1700,7 +1939,8 @@ paths:
                                 items:
                                     $ref: "#/components/schemas/ExportProcess"
                                 type: array
-            tags: ["ExportProcess"]
+            tags:
+                -   ExportProcess
         post:
             description:
                 Starts an export of the instance, or of one of its portlets. The sites and asset libraries in the request are exported in full, unless a portlet ID is given.
@@ -1729,7 +1969,8 @@ paths:
                         application/xml:
                             schema:
                                 $ref: "#/components/schemas/ExportProcess"
-            tags: ["ExportProcess"]
+            tags:
+                -   ExportProcess
     "/export-processes/{exportProcessId}":
         delete:
             description:
@@ -1747,7 +1988,8 @@ paths:
                     content:
                         application/json: {}
                         application/xml: {}
-            tags: ["ExportProcess"]
+            tags:
+                -   ExportProcess
         get:
             description:
                 Retrieves the export process with the specified ID.
@@ -1780,7 +2022,8 @@ paths:
                         application/xml:
                             schema:
                                 $ref: "#/components/schemas/ExportProcess"
-            tags: ["ExportProcess"]
+            tags:
+                -   ExportProcess
     "/export-processes/{exportProcessId}/content":
         get:
             description:
@@ -1800,7 +2043,8 @@ paths:
                             schema:
                                 format: binary
                                 type: string
-            tags: ["ExportProcess"]
+            tags:
+                -   ExportProcess
     "/export-processes/{exportProcessId}/progress":
         get:
             description:
@@ -1822,7 +2066,8 @@ paths:
                         application/xml:
                             schema:
                                 $ref: "#/components/schemas/ProcessProgress"
-            tags: ["ExportProcess"]
+            tags:
+                -   ExportProcess
     "/export-processes/{exportProcessId}/relaunch":
         post:
             description:
@@ -1844,11 +2089,13 @@ paths:
                         application/xml:
                             schema:
                                 $ref: "#/components/schemas/ExportProcess"
-            tags: ["ExportProcess"]
+            tags:
+                -   ExportProcess
     "/import-preview":
         post:
+            deprecated: true
             description:
-                Uploads a file to import into the instance and retrieves its portlet data handlers, counts, and sites. Pass the returned ID as the import process's importPreviewId to import this file.
+                Uploads a file to import into the instance and retrieves its portlet data handlers, counts, and sites. Pass the returned ID as the import process's importPreviewId to import this file. Deprecated, upload the file in chunks with the import-uploads operations instead.
             operationId: postImportPreview
             parameters:
                 -   in: query
@@ -1875,7 +2122,8 @@ paths:
                         application/xml:
                             schema:
                                 $ref: "#/components/schemas/ImportPreview"
-            tags: ["ImportPreview"]
+            tags:
+                -   ImportPreview
     "/import-processes":
         get:
             description:
@@ -1938,7 +2186,8 @@ paths:
                                 items:
                                     $ref: "#/components/schemas/ImportProcess"
                                 type: array
-            tags: ["ImportProcess"]
+            tags:
+                -   ImportProcess
         post:
             description:
                 Imports the uploaded file with the importPreviewId, or else the user's last uploaded file, into the instance, or into one of its portlets. The sites and asset libraries in the request are imported in full, unless a portlet ID is given. Returns a 404 when there is no uploaded file.
@@ -1967,7 +2216,8 @@ paths:
                         application/xml:
                             schema:
                                 $ref: "#/components/schemas/ImportProcess"
-            tags: ["ImportProcess"]
+            tags:
+                -   ImportProcess
     "/import-processes/{importProcessId}":
         delete:
             description:
@@ -1985,7 +2235,8 @@ paths:
                     content:
                         application/json: {}
                         application/xml: {}
-            tags: ["ImportProcess"]
+            tags:
+                -   ImportProcess
         get:
             description:
                 Retrieves the import process with the specified ID.
@@ -2018,7 +2269,8 @@ paths:
                         application/xml:
                             schema:
                                 $ref: "#/components/schemas/ImportProcess"
-            tags: ["ImportProcess"]
+            tags:
+                -   ImportProcess
     "/import-processes/{importProcessId}/progress":
         get:
             description:
@@ -2040,7 +2292,8 @@ paths:
                         application/xml:
                             schema:
                                 $ref: "#/components/schemas/ProcessProgress"
-            tags: ["ImportProcess"]
+            tags:
+                -   ImportProcess
     "/import-processes/{importProcessId}/report-entries":
         get:
             description:
@@ -2098,7 +2351,108 @@ paths:
                                 items:
                                     $ref: "#/components/schemas/ReportEntry"
                                 type: array
-            tags: ["ReportEntry"]
+            tags:
+                -   ReportEntry
+    "/import-uploads":
+        post:
+            description:
+                Starts uploading a file to import into the instance in chunks. The response has the chunk size to use.
+            operationId: postImportUpload
+            parameters:
+                -   in: query
+                    description:
+                        The ID of a portlet to narrow the process to (e.g., com_liferay_journal_web_portlet_JournalPortlet).
+                    name: portletId
+                    schema:
+                        type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: "#/components/schemas/ImportUploadRequest"
+                    application/xml:
+                        schema:
+                            $ref: "#/components/schemas/ImportUploadRequest"
+            responses:
+                200:
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/ImportUpload"
+                        application/xml:
+                            schema:
+                                $ref: "#/components/schemas/ImportUpload"
+            tags:
+                -   ImportUpload
+    "/import-uploads/{importUploadId}":
+        delete:
+            description:
+                Deletes the chunked upload with the specified ID and its chunks.
+            operationId: deleteImportUpload
+            parameters:
+                -   in: path
+                    name: importUploadId
+                    required: true
+                    schema:
+                        type: string
+            responses:
+                204:
+                    content:
+                        application/json: {}
+                        application/xml: {}
+            tags:
+                -   ImportUpload
+        get:
+            description:
+                Retrieves the chunked upload with the specified ID, with its validation progress and, once it is ready, its import preview.
+            operationId: getImportUpload
+            parameters:
+                -   in: path
+                    name: importUploadId
+                    required: true
+                    schema:
+                        type: string
+            responses:
+                200:
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/ImportUpload"
+                        application/xml:
+                            schema:
+                                $ref: "#/components/schemas/ImportUpload"
+            tags:
+                -   ImportUpload
+    "/import-uploads/{importUploadId}/chunks/{chunkIndex}":
+        put:
+            description:
+                Uploads the chunk with the specified zero based index. The request body holds the chunk's raw bytes. Uploading a chunk that was already uploaded leaves it unchanged.
+            operationId: putImportUploadChunkChunkIndex
+            parameters:
+                -   in: path
+                    name: importUploadId
+                    required: true
+                    schema:
+                        type: string
+                -   in: path
+                    name: chunkIndex
+                    required: true
+                    schema:
+                        type: integer
+            requestBody:
+                content:
+                    application/octet-stream: {}
+            responses:
+                200:
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/ImportUpload"
+                        application/xml:
+                            schema:
+                                $ref: "#/components/schemas/ImportUpload"
+            tags:
+                -   ImportUpload
     "/publish-processes/{publishProcessId}":
         delete:
             description:
@@ -2116,7 +2470,8 @@ paths:
                     content:
                         application/json: {}
                         application/xml: {}
-            tags: ["PublishProcess"]
+            tags:
+                -   PublishProcess
         get:
             description:
                 Retrieves the publish process with the specified ID.
@@ -2149,7 +2504,8 @@ paths:
                         application/xml:
                             schema:
                                 $ref: "#/components/schemas/PublishProcess"
-            tags: ["PublishProcess"]
+            tags:
+                -   PublishProcess
     "/publish-processes/{publishProcessId}/progress":
         get:
             description:
@@ -2171,7 +2527,8 @@ paths:
                         application/xml:
                             schema:
                                 $ref: "#/components/schemas/ProcessProgress"
-            tags: ["PublishProcess"]
+            tags:
+                -   PublishProcess
     "/publish-processes/{publishProcessId}/relaunch":
         post:
             description:
@@ -2193,7 +2550,8 @@ paths:
                         application/xml:
                             schema:
                                 $ref: "#/components/schemas/PublishProcess"
-            tags: ["PublishProcess"]
+            tags:
+                -   PublishProcess
     "/publish-processes/{publishProcessId}/report-entries":
         get:
             description:
@@ -2251,7 +2609,8 @@ paths:
                                 items:
                                     $ref: "#/components/schemas/ReportEntry"
                                 type: array
-            tags: ["ReportEntry"]
+            tags:
+                -   ReportEntry
     "/report-entries/{reportEntryId}":
         get:
             description:
@@ -2285,7 +2644,8 @@ paths:
                         application/xml:
                             schema:
                                 $ref: "#/components/schemas/ReportEntry"
-            tags: ["ReportEntry"]
+            tags:
+                -   ReportEntry
     "/site-templates/{siteTemplateId}/sync-preview":
         get:
             description:
@@ -2307,7 +2667,8 @@ paths:
                         application/xml:
                             schema:
                                 $ref: "#/components/schemas/SyncPreview"
-            tags: ["SyncPreview"]
+            tags:
+                -   SyncPreview
             x-feature-flag: LPD-82107
     "/site-templates/{siteTemplateId}/sync-processes":
         post:
@@ -2333,7 +2694,8 @@ paths:
                     content:
                         application/json: {}
                         application/xml: {}
-            tags: ["SyncProcess"]
+            tags:
+                -   SyncProcess
             x-feature-flag: LPD-82107
     "/sites/{siteExternalReferenceCode}/export-preview":
         get:
@@ -2351,7 +2713,9 @@ paths:
                         The date filter's type. Without it, all the content is counted.
                     name: dateFilterType
                     schema:
-                        enum: [DateRange, LastHours]
+                        enum:
+                            -   DateRange
+                            -   LastHours
                         type: string
                 -   in: query
                     description:
@@ -2396,7 +2760,8 @@ paths:
                         application/xml:
                             schema:
                                 $ref: "#/components/schemas/ExportPreview"
-            tags: ["ExportPreview"]
+            tags:
+                -   ExportPreview
     "/sites/{siteExternalReferenceCode}/export-processes":
         get:
             description:
@@ -2470,7 +2835,8 @@ paths:
                                 items:
                                     $ref: "#/components/schemas/ExportProcess"
                                 type: array
-            tags: ["ExportProcess"]
+            tags:
+                -   ExportProcess
         post:
             description:
                 Starts an export of the specified site, or of one of its portlets.
@@ -2510,11 +2876,13 @@ paths:
                         application/xml:
                             schema:
                                 $ref: "#/components/schemas/ExportProcess"
-            tags: ["ExportProcess"]
+            tags:
+                -   ExportProcess
     "/sites/{siteExternalReferenceCode}/import-preview":
         post:
+            deprecated: true
             description:
-                Uploads a file to import into the specified site and retrieves its portlet data handlers and counts. Pass the returned ID as the import process's importPreviewId to import this file.
+                Uploads a file to import into the specified site and retrieves its portlet data handlers and counts. Pass the returned ID as the import process's importPreviewId to import this file. Deprecated, upload the file in chunks with the import-uploads operations instead.
             operationId: postSiteImportPreview
             parameters:
                 -   in: path
@@ -2552,7 +2920,8 @@ paths:
                         application/xml:
                             schema:
                                 $ref: "#/components/schemas/ImportPreview"
-            tags: ["ImportPreview"]
+            tags:
+                -   ImportPreview
     "/sites/{siteExternalReferenceCode}/import-processes":
         get:
             description:
@@ -2626,7 +2995,8 @@ paths:
                                 items:
                                     $ref: "#/components/schemas/ImportProcess"
                                 type: array
-            tags: ["ImportProcess"]
+            tags:
+                -   ImportProcess
         post:
             description:
                 Imports the uploaded file with the importPreviewId, or else the user's last uploaded file, into the specified site, or into one of its portlets. Returns a 404 when there is no uploaded file.
@@ -2666,7 +3036,134 @@ paths:
                         application/xml:
                             schema:
                                 $ref: "#/components/schemas/ImportProcess"
-            tags: ["ImportProcess"]
+            tags:
+                -   ImportProcess
+    "/sites/{siteExternalReferenceCode}/import-uploads":
+        post:
+            description:
+                Starts uploading a file to import into the specified site in chunks. The response has the chunk size to use.
+            operationId: postSiteImportUpload
+            parameters:
+                -   in: path
+                    name: siteExternalReferenceCode
+                    required: true
+                    schema:
+                        type: string
+                -   in: query
+                    description:
+                        The ID of a portlet to narrow the process to (e.g., com_liferay_journal_web_portlet_JournalPortlet).
+                    name: portletId
+                    schema:
+                        type: string
+                -   in: query
+                    description:
+                        The external reference code of the site page that holds the portlet. Without it, the portlet is handled as an application rather than a widget on a page.
+                    name: sitePageExternalReferenceCode
+                    schema:
+                        type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: "#/components/schemas/ImportUploadRequest"
+                    application/xml:
+                        schema:
+                            $ref: "#/components/schemas/ImportUploadRequest"
+            responses:
+                200:
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/ImportUpload"
+                        application/xml:
+                            schema:
+                                $ref: "#/components/schemas/ImportUpload"
+            tags:
+                -   ImportUpload
+    "/sites/{siteExternalReferenceCode}/import-uploads/{importUploadId}":
+        delete:
+            description:
+                Deletes the chunked upload with the specified ID and its chunks.
+            operationId: deleteSiteImportUpload
+            parameters:
+                -   in: path
+                    name: siteExternalReferenceCode
+                    required: true
+                    schema:
+                        type: string
+                -   in: path
+                    name: importUploadId
+                    required: true
+                    schema:
+                        type: string
+            responses:
+                204:
+                    content:
+                        application/json: {}
+                        application/xml: {}
+            tags:
+                -   ImportUpload
+        get:
+            description:
+                Retrieves the chunked upload with the specified ID, with its validation progress and, once it is ready, its import preview.
+            operationId: getSiteImportUpload
+            parameters:
+                -   in: path
+                    name: siteExternalReferenceCode
+                    required: true
+                    schema:
+                        type: string
+                -   in: path
+                    name: importUploadId
+                    required: true
+                    schema:
+                        type: string
+            responses:
+                200:
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/ImportUpload"
+                        application/xml:
+                            schema:
+                                $ref: "#/components/schemas/ImportUpload"
+            tags:
+                -   ImportUpload
+    "/sites/{siteExternalReferenceCode}/import-uploads/{importUploadId}/chunks/{chunkIndex}":
+        put:
+            description:
+                Uploads the chunk with the specified zero based index. The request body holds the chunk's raw bytes. Uploading a chunk that was already uploaded leaves it unchanged.
+            operationId: putSiteImportUploadChunkChunkIndex
+            parameters:
+                -   in: path
+                    name: siteExternalReferenceCode
+                    required: true
+                    schema:
+                        type: string
+                -   in: path
+                    name: importUploadId
+                    required: true
+                    schema:
+                        type: string
+                -   in: path
+                    name: chunkIndex
+                    required: true
+                    schema:
+                        type: integer
+            requestBody:
+                content:
+                    application/octet-stream: {}
+            responses:
+                200:
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/ImportUpload"
+                        application/xml:
+                            schema:
+                                $ref: "#/components/schemas/ImportUpload"
+            tags:
+                -   ImportUpload
     "/sites/{siteExternalReferenceCode}/publish-preview":
         get:
             description:
@@ -2683,7 +3180,10 @@ paths:
                         The date filter's type. Without it, all the content is counted.
                     name: dateFilterType
                     schema:
-                        enum: [DateRange, FromLastPublishDate, LastHours]
+                        enum:
+                            -   DateRange
+                            -   FromLastPublishDate
+                            -   LastHours
                         type: string
                 -   in: query
                     description:
@@ -2728,7 +3228,8 @@ paths:
                         application/xml:
                             schema:
                                 $ref: "#/components/schemas/PublishPreview"
-            tags: ["PublishPreview"]
+            tags:
+                -   PublishPreview
     "/sites/{siteExternalReferenceCode}/publish-processes":
         get:
             description:
@@ -2802,7 +3303,8 @@ paths:
                                 items:
                                     $ref: "#/components/schemas/PublishProcess"
                                 type: array
-            tags: ["PublishProcess"]
+            tags:
+                -   PublishProcess
         post:
             description:
                 Starts a Publish to Live of the specified site, or of one of its portlets.
@@ -2842,7 +3344,8 @@ paths:
                         application/xml:
                             schema:
                                 $ref: "#/components/schemas/PublishProcess"
-            tags: ["PublishProcess"]
+            tags:
+                -   PublishProcess
     "/sites/{siteExternalReferenceCode}/scheduled-publish-processes":
         get:
             description:
@@ -2883,7 +3386,8 @@ paths:
                                 items:
                                     $ref: "#/components/schemas/ScheduledPublishProcess"
                                 type: array
-            tags: ["ScheduledPublishProcess"]
+            tags:
+                -   ScheduledPublishProcess
         post:
             description:
                 Schedules a Publish to Live of the specified site. The publish process request runs every time the cron expression fires, between the start and end dates.
@@ -2911,7 +3415,8 @@ paths:
                         application/xml:
                             schema:
                                 $ref: "#/components/schemas/ScheduledPublishProcess"
-            tags: ["ScheduledPublishProcess"]
+            tags:
+                -   ScheduledPublishProcess
     "/sites/{siteExternalReferenceCode}/scheduled-publish-processes/{scheduledPublishProcessId}":
         delete:
             description:
@@ -2934,7 +3439,8 @@ paths:
                     content:
                         application/json: {}
                         application/xml: {}
-            tags: ["ScheduledPublishProcess"]
+            tags:
+                -   ScheduledPublishProcess
         get:
             description:
                 Retrieves the scheduled Publish to Live process with the specified ID.
@@ -2960,4 +3466,5 @@ paths:
                         application/xml:
                             schema:
                                 $ref: "#/components/schemas/ScheduledPublishProcess"
-            tags: ["ScheduledPublishProcess"]
+            tags:
+                -   ScheduledPublishProcess

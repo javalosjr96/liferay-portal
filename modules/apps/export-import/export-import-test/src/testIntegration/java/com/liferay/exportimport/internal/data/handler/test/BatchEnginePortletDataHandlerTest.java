@@ -1052,16 +1052,16 @@ public class BatchEnginePortletDataHandlerTest {
 				exportImportConfiguration.getExportImportConfigurationId());
 
 		Assert.assertEquals(
-			exportImportReportEntries.toString(), 1,
-			exportImportReportEntries.size());
-
-		Assert.assertEquals(
 			"The data handler for the \"" +
 				objectDefinition2.getPluralLabel(LocaleUtil.getDefault()) +
 					"\" portlet is missing from the system.",
 			exportImportReportEntries.get(
 				0
 			).getErrorMessage());
+
+		Assert.assertEquals(
+			exportImportReportEntries.toString(), 1,
+			exportImportReportEntries.size());
 
 		_objectDefinitionLocalService.deleteObjectDefinition(
 			targetObjectDefinition);
@@ -1977,6 +1977,32 @@ public class BatchEnginePortletDataHandlerTest {
 		Assert.assertNotNull(
 			_fetchNotificationTemplate(
 				notificationTemplate2.getExternalReferenceCode()));
+
+		ExportImportConfiguration exportImportConfiguration =
+			new ExportImportExecutor(
+			).withDeletions(
+			).withGroupId(
+				_getCompanyGroupId()
+			).withIncludeNotificationTemplates(
+			).withLARFile(
+				larFile2
+			).executeImport();
+
+		for (ExportImportReportEntry exportImportReportEntry :
+				_exportImportReportEntryLocalService.
+					getExportImportReportEntries(
+						TestPropsValues.getCompanyId(),
+						exportImportConfiguration.
+							getExportImportConfigurationId())) {
+
+			Assert.assertNotEquals(
+				notificationTemplate1.getExternalReferenceCode(),
+				exportImportReportEntry.getClassExternalReferenceCode());
+		}
+
+		Assert.assertNotNull(
+			_fetchNotificationTemplate(
+				notificationTemplate2.getExternalReferenceCode()));
 	}
 
 	@Test
@@ -2707,10 +2733,6 @@ public class BatchEnginePortletDataHandlerTest {
 				notificationTemplateJSONObject.getString(
 					"externalReferenceCode")));
 
-		Assert.assertEquals(
-			notificationTemplateJSONObjects.toString(), 1,
-			notificationTemplateJSONObjects.size());
-
 		JSONObject notificationTemplateJSONObject =
 			notificationTemplateJSONObjects.get(0);
 
@@ -2725,6 +2747,10 @@ public class BatchEnginePortletDataHandlerTest {
 			objectDefinition.getExternalReferenceCode(),
 			notificationTemplateJSONObject.getString(
 				"objectDefinitionExternalReferenceCode"));
+
+		Assert.assertEquals(
+			notificationTemplateJSONObjects.toString(), 1,
+			notificationTemplateJSONObjects.size());
 
 		_notificationTemplateLocalService.deleteNotificationTemplate(
 			notificationTemplate);
@@ -3516,10 +3542,6 @@ public class BatchEnginePortletDataHandlerTest {
 				TestPropsValues.getCompanyId(),
 				exportImportConfiguration.getExportImportConfigurationId());
 
-		Assert.assertEquals(
-			exportImportReportEntries.toString(), 1,
-			exportImportReportEntries.size());
-
 		_assertExportImportReportEntry(
 			_portal.getClassNameId(KaleoDefinition.class), 0,
 			workflowDefinition1.getExternalReferenceCode(), 0,
@@ -3527,6 +3549,10 @@ public class BatchEnginePortletDataHandlerTest {
 			ExportImportReportEntryConstants.STATUS_UNRESOLVED,
 			ExportImportReportEntryConstants.TYPE_EMPTY,
 			exportImportReportEntries.get(0));
+
+		Assert.assertEquals(
+			exportImportReportEntries.toString(), 1,
+			exportImportReportEntries.size());
 
 		new ExportImportExecutor(
 		).withGroupId(
@@ -3979,6 +4005,36 @@ public class BatchEnginePortletDataHandlerTest {
 		_assertNull(
 			objectDefinition.getObjectDefinitionId(), objectEntries[0],
 			objectEntries[1]);
+
+		ExportImportConfiguration exportImportConfiguration =
+			new ExportImportExecutor(
+			).withDeletions(
+			).withGroupId(
+				group.getGroupId()
+			).withLARFile(
+				larFile2
+			).withObjectEntries(
+				objectDefinition
+			).executeImport();
+
+		for (ExportImportReportEntry exportImportReportEntry :
+				_exportImportReportEntryLocalService.
+					getExportImportReportEntries(
+						TestPropsValues.getCompanyId(),
+						exportImportConfiguration.
+							getExportImportConfigurationId())) {
+
+			Assert.assertNotEquals(
+				objectEntries[0].getExternalReferenceCode(),
+				exportImportReportEntry.getClassExternalReferenceCode());
+			Assert.assertNotEquals(
+				objectEntries[1].getExternalReferenceCode(),
+				exportImportReportEntry.getClassExternalReferenceCode());
+		}
+
+		_assertObjectEntries(
+			bytes, false, objectDefinition.getObjectDefinitionId(),
+			objectEntries[2]);
 
 		_testExportImportObjectEntriesWithIndividualDeletionsAndMissingPortlet(
 			GroupTestUtil.addGroup(), ObjectDefinitionConstants.SCOPE_SITE);
@@ -4597,10 +4653,6 @@ public class BatchEnginePortletDataHandlerTest {
 				TestPropsValues.getCompanyId(),
 				exportImportConfiguration.getExportImportConfigurationId());
 
-		Assert.assertEquals(
-			exportImportReportEntries.toString(), 1,
-			exportImportReportEntries.size());
-
 		_assertExportImportReportEntry(
 			_classNameLocalService.getClassNameId(KaleoDefinition.class), 0,
 			workflowDefinition.getExternalReferenceCode(), 0,
@@ -4608,6 +4660,10 @@ public class BatchEnginePortletDataHandlerTest {
 			ExportImportReportEntryConstants.STATUS_UNRESOLVED,
 			ExportImportReportEntryConstants.TYPE_WARNING,
 			exportImportReportEntries.get(0));
+
+		Assert.assertEquals(
+			exportImportReportEntries.toString(), 1,
+			exportImportReportEntries.size());
 
 		_userLocalService.deleteUser(user1);
 		_userLocalService.deleteUser(user2);
@@ -4651,13 +4707,13 @@ public class BatchEnginePortletDataHandlerTest {
 
 			List<LogEntry> logEntries = logCapture.getLogEntries();
 
-			Assert.assertEquals(logEntries.toString(), 1, logEntries.size());
-
 			LogEntry logEntry = logEntries.get(0);
 
 			Assert.assertEquals(
 				"Specify at least one assignment for the review task node",
 				logEntry.getMessage());
+
+			Assert.assertEquals(logEntries.toString(), 1, logEntries.size());
 		}
 
 		Assert.assertNull(
@@ -4668,10 +4724,6 @@ public class BatchEnginePortletDataHandlerTest {
 			_exportImportReportEntryLocalService.getExportImportReportEntries(
 				TestPropsValues.getCompanyId(),
 				exportImportConfiguration.getExportImportConfigurationId());
-
-		Assert.assertEquals(
-			exportImportReportEntries.toString(), 2,
-			exportImportReportEntries.size());
 
 		_assertExportImportReportEntry(
 			_classNameLocalService.getClassNameId(KaleoDefinition.class), 0,
@@ -4688,6 +4740,10 @@ public class BatchEnginePortletDataHandlerTest {
 			ExportImportReportEntryConstants.STATUS_UNRESOLVED,
 			ExportImportReportEntryConstants.TYPE_ERROR,
 			exportImportReportEntries.get(1));
+
+		Assert.assertEquals(
+			exportImportReportEntries.toString(), 2,
+			exportImportReportEntries.size());
 
 		_userLocalService.deleteUser(user3);
 		_userLocalService.deleteUser(user4);
@@ -4772,9 +4828,6 @@ public class BatchEnginePortletDataHandlerTest {
 					KaleoNode.class.getName(),
 					kaleoDefinitionVersion.getKaleoDefinitionVersionId());
 
-		Assert.assertEquals(
-			kaleoNotifications.toString(), 1, kaleoNotifications.size());
-
 		KaleoNotification kaleoNotification = kaleoNotifications.get(0);
 
 		Assert.assertEquals(
@@ -4784,6 +4837,9 @@ public class BatchEnginePortletDataHandlerTest {
 					getKaleoNotificationRecipients(
 						kaleoNotification.getKaleoNotificationId()),
 				KaleoNotificationRecipient::getRecipientClassPK));
+
+		Assert.assertEquals(
+			kaleoNotifications.toString(), 1, kaleoNotifications.size());
 
 		Role importedRole2 = _roleLocalService.getRoleByExternalReferenceCode(
 			role2.getExternalReferenceCode(), TestPropsValues.getCompanyId());
@@ -4802,10 +4858,6 @@ public class BatchEnginePortletDataHandlerTest {
 				TestPropsValues.getCompanyId(),
 				exportImportConfiguration.getExportImportConfigurationId());
 
-		Assert.assertEquals(
-			exportImportReportEntries.toString(), 2,
-			exportImportReportEntries.size());
-
 		_assertExportImportReportEntry(
 			_classNameLocalService.getClassNameId(Role.class), 0L,
 			role1.getExternalReferenceCode(), 0L, "role",
@@ -4818,6 +4870,10 @@ public class BatchEnginePortletDataHandlerTest {
 			ExportImportReportEntryConstants.STATUS_UNRESOLVED,
 			ExportImportReportEntryConstants.TYPE_EMPTY,
 			exportImportReportEntries.get(1));
+
+		Assert.assertEquals(
+			exportImportReportEntries.toString(), 2,
+			exportImportReportEntries.size());
 
 		_roleLocalService.deleteRole(importedRole1);
 		_roleLocalService.deleteRole(importedRole2);
@@ -4879,10 +4935,6 @@ public class BatchEnginePortletDataHandlerTest {
 				TestPropsValues.getCompanyId(),
 				exportImportConfiguration.getExportImportConfigurationId());
 
-		Assert.assertEquals(
-			exportImportReportEntries.toString(), 1,
-			exportImportReportEntries.size());
-
 		_assertExportImportReportEntry(
 			_classNameLocalService.getClassNameId(KaleoDefinition.class), 0,
 			workflowDefinition.getExternalReferenceCode(), 0,
@@ -4890,6 +4942,10 @@ public class BatchEnginePortletDataHandlerTest {
 			ExportImportReportEntryConstants.STATUS_UNRESOLVED,
 			ExportImportReportEntryConstants.TYPE_WARNING,
 			exportImportReportEntries.get(0));
+
+		Assert.assertEquals(
+			exportImportReportEntries.toString(), 1,
+			exportImportReportEntries.size());
 
 		_userLocalService.deleteUser(user1);
 		_userLocalService.deleteUser(user3);
@@ -5383,14 +5439,14 @@ public class BatchEnginePortletDataHandlerTest {
 				objectDefinition.getObjectDefinitionId(), QueryUtil.ALL_POS,
 				QueryUtil.ALL_POS);
 
-		Assert.assertEquals(
-			importedObjectEntries.toString(), 1, importedObjectEntries.size());
-
 		ObjectEntry importedObjectEntry = importedObjectEntries.get(0);
 
 		Assert.assertEquals(
 			listTypeEntries[0].getKey(),
 			MapUtil.getString(importedObjectEntry.getValues(), picklistName));
+
+		Assert.assertEquals(
+			importedObjectEntries.toString(), 1, importedObjectEntries.size());
 	}
 
 	@Test
@@ -7394,10 +7450,6 @@ public class BatchEnginePortletDataHandlerTest {
 				TestPropsValues.getCompanyId(),
 				exportImportConfiguration.getExportImportConfigurationId());
 
-		Assert.assertEquals(
-			exportImportReportEntries.toString(), 1,
-			exportImportReportEntries.size());
-
 		ExportImportReportEntry exportImportReportEntry =
 			exportImportReportEntries.get(0);
 
@@ -7409,6 +7461,10 @@ public class BatchEnginePortletDataHandlerTest {
 			ExportImportReportEntryConstants.STATUS_UNRESOLVED,
 			ExportImportReportEntryConstants.TYPE_ERROR,
 			exportImportReportEntry);
+
+		Assert.assertEquals(
+			exportImportReportEntries.toString(), 1,
+			exportImportReportEntries.size());
 	}
 
 	private void
@@ -7776,13 +7832,13 @@ public class BatchEnginePortletDataHandlerTest {
 				objectDefinition.getObjectDefinitionId(), QueryUtil.ALL_POS,
 				QueryUtil.ALL_POS);
 
-		Assert.assertEquals(
-			objectEntriesList.toString(), 1, objectEntriesList.size());
-
 		ObjectEntry importedObjectEntry = objectEntriesList.get(0);
 
 		String importedRichTextValue = MapUtil.getString(
 			importedObjectEntry.getValues(), _OBJECT_FIELD_NAME_RICH_TEXT);
+
+		Assert.assertEquals(
+			objectEntriesList.toString(), 1, objectEntriesList.size());
 
 		String expectedImgTag = null;
 

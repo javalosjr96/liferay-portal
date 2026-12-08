@@ -36,7 +36,7 @@ import org.osgi.service.component.annotations.Reference;
 	property = {
 		"before-filter=URL Rewrite Filter", "dispatcher=FORWARD",
 		"dispatcher=REQUEST", "servlet-context-name=",
-		"servlet-filter-name=Faro Project Filter", "url-pattern=/web/guest/*",
+		"servlet-filter-name=Faro Project Filter", "url-pattern=/web/*",
 		"url-pattern=/workspace/*"
 	},
 	service = Filter.class
@@ -59,30 +59,24 @@ public class FaroProjectFilter extends BaseFilter {
 		if (groupKey != null) {
 			FaroProject faroProject = _fetchFaroProject(groupKey);
 
-			if (faroProject == null) {
+			if ((faroProject == null) || _isLimitExceeded(faroProject)) {
 				httpServletResponse.sendRedirect(StringPool.FORWARD_SLASH);
 
 				return;
 			}
+		}
+		else {
+			Matcher matcher = _sitePattern.matcher(
+				httpServletRequest.getRequestURI());
 
-			if (!Objects.equals(
-					faroProject.getSubscriptionName(),
-					ProductConstants.
-						PRODUCT_ENTRY_NAME_DATA_PLATFORM_PRIVATE_BETA)) {
+			if (matcher.find()) {
+				FaroProject faroProject = _fetchFaroProject(matcher.group(1));
 
-				filterChain.doFilter(httpServletRequest, httpServletResponse);
+				if ((faroProject != null) && _isLimitExceeded(faroProject)) {
+					httpServletResponse.sendRedirect(StringPool.FORWARD_SLASH);
 
-				return;
-			}
-
-			if ((faroProject.getIndividualsCountSinceLastAnniversary() >=
-					faroProject.getIndividualsLimit()) ||
-				(faroProject.getPageViewsCountSinceLastAnniversary() >=
-					faroProject.getPageViewsLimit())) {
-
-				httpServletResponse.sendRedirect(StringPool.FORWARD_SLASH);
-
-				return;
+					return;
+				}
 			}
 		}
 
@@ -108,7 +102,7 @@ public class FaroProjectFilter extends BaseFilter {
 	private String _getGroupKey(HttpServletRequest httpServletRequest) {
 		String uri = httpServletRequest.getRequestURI();
 
-		Matcher matcher = _pattern.matcher(uri);
+		Matcher matcher = _workspacePattern.matcher(uri);
 
 		if (matcher.find()) {
 			return matcher.group(1);
@@ -117,7 +111,7 @@ public class FaroProjectFilter extends BaseFilter {
 		String redirect = httpServletRequest.getParameter("redirect");
 
 		if (redirect != null) {
-			matcher = _pattern.matcher(redirect);
+			matcher = _workspacePattern.matcher(redirect);
 
 			if (matcher.find()) {
 				return matcher.group(1);
@@ -127,10 +121,32 @@ public class FaroProjectFilter extends BaseFilter {
 		return null;
 	}
 
+	private boolean _isLimitExceeded(FaroProject faroProject) throws Exception {
+		if (!Objects.equals(
+				faroProject.getSubscriptionName(),
+				ProductConstants.
+					PRODUCT_ENTRY_NAME_DATA_PLATFORM_PRIVATE_BETA)) {
+
+			return false;
+		}
+
+		if ((faroProject.getIndividualsCountSinceLastAnniversary() >=
+				faroProject.getIndividualsLimit()) ||
+			(faroProject.getPageViewsCountSinceLastAnniversary() >=
+				faroProject.getPageViewsLimit())) {
+
+			return true;
+		}
+
+		return false;
+	}
+
 	private static final Log _log = LogFactoryUtil.getLog(
 		FaroProjectFilter.class);
 
-	private static final Pattern _pattern = Pattern.compile(
+	private static final Pattern _sitePattern = Pattern.compile(
+		"^/web/([^/]+)");
+	private static final Pattern _workspacePattern = Pattern.compile(
 		"/workspace/([^/]+).*");
 
 	@Reference

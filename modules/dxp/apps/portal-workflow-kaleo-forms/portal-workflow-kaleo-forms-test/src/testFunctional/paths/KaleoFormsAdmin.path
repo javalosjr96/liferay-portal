@@ -20,12 +20,12 @@
 </tr>
 <tr>
 	<td>KALEO_WORKFLOW_PUBLISHED_EMPTY_MESSAGE</td>
-	<td>//div[contains(@class,'empty-result')]//div[contains(text(),'There are no published definitions.')]</td>
+	<td>//div[contains(@class,'c-empty-state-text') and contains(text(),'There are no published definitions.')]</td>
 	<td></td>
 </tr>
 <tr>
 	<td>KALEO_WORKFLOW_UNPUBLISHED_EMPTY_MESSAGE</td>
-	<td>//div[contains(@class,'empty-result')]//div[contains(text(),'There are no unpublished definitions.')]</td>
+	<td>//div[contains(@class,'c-empty-state-text') and contains(text(),'There are no unpublished definitions.')]</td>
 	<td></td>
 </tr>
 
@@ -45,8 +45,8 @@
 <!--WORKFLOW_MODAL-->
 
 <tr>
-	<td>CLOSE_BUTTON</td>
-	<td>//button[contains(@aria-label,'close')]</td>
+	<td>MODAL_CLOSE_BUTTON</td>
+	<td>//div[contains(@class,'modal-header')]//button[contains(@class,'close')][not(ancestor::div[contains(@class,'modal-hidden')])]</td>
 	<td></td>
 </tr>
 <tr>

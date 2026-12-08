@@ -12,6 +12,7 @@ import com.liferay.fragment.model.FragmentCollection;
 import com.liferay.fragment.model.FragmentEntry;
 import com.liferay.fragment.service.FragmentCollectionLocalService;
 import com.liferay.fragment.service.FragmentEntryLocalService;
+import com.liferay.layout.content.constants.LayoutContentVersionPreviewConstants;
 import com.liferay.layout.content.exception.LayoutContentVersionExternalReferenceCodeException;
 import com.liferay.layout.content.exception.LayoutContentVersionNameException;
 import com.liferay.layout.content.exception.RequiredLayoutContentVersionException;
@@ -37,7 +38,6 @@ import com.liferay.petra.string.StringPool;
 import com.liferay.portal.kernel.exception.PortalException;
 import com.liferay.portal.kernel.json.JSONObject;
 import com.liferay.portal.kernel.json.JSONUtil;
-import com.liferay.portal.kernel.language.Language;
 import com.liferay.portal.kernel.model.Company;
 import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.model.Layout;
@@ -386,7 +386,8 @@ public class LayoutContentVersionLocalServiceTest {
 			addLayoutContentVersionPreview(
 				TestPropsValues.getUserId(), layoutContentVersionId,
 				RandomTestUtil.randomString(), RandomTestUtil.randomString(),
-				RandomTestUtil.randomString());
+				RandomTestUtil.randomString(),
+				LayoutContentVersionPreviewConstants.STATUS_COMPLETED);
 	}
 
 	private void _addSegmentsExperiences(int count) throws Exception {
@@ -430,6 +431,39 @@ public class LayoutContentVersionLocalServiceTest {
 		}
 	}
 
+	private void _assertFailedLayoutContentVersionPreviews(
+			LayoutContentVersion layoutContentVersion,
+			Set<SegmentsExperience> segmentsExperiences)
+		throws Exception {
+
+		for (SegmentsExperience segmentsExperience : segmentsExperiences) {
+			for (Locale locale :
+					new Locale[] {LocaleUtil.SPAIN, LocaleUtil.US}) {
+
+				LayoutContentVersionPreview layoutContentVersionPreview =
+					_layoutContentVersionPreviewLocalService.
+						fetchLayoutContentVersionPreview(
+							layoutContentVersion.getLayoutContentVersionId(),
+							LocaleUtil.toLanguageId(locale),
+							segmentsExperience.getExternalReferenceCode());
+
+				Assert.assertEquals(
+					LayoutContentVersionPreviewConstants.STATUS_FAILED,
+					layoutContentVersionPreview.getStatus());
+			}
+		}
+
+		List<LayoutContentVersionPreview> layoutContentVersionPreviews =
+			_layoutContentVersionPreviewLocalService.
+				getLayoutContentVersionPreviews(
+					layoutContentVersion.getLayoutContentVersionId());
+
+		Assert.assertEquals(
+			layoutContentVersionPreviews.toString(),
+			segmentsExperiences.size() * 2,
+			layoutContentVersionPreviews.size());
+	}
+
 	private void _assertLayoutContentVersionPreviews(
 			String css, LayoutContentVersion layoutContentVersion,
 			Map<SegmentsExperience, JSONObject>
@@ -459,6 +493,10 @@ public class LayoutContentVersionLocalServiceTest {
 				Assert.assertTrue(html, html.contains(css));
 				Assert.assertTrue(
 					html, html.contains(jsonObject.getString(languageId)));
+
+				Assert.assertEquals(
+					LayoutContentVersionPreviewConstants.STATUS_COMPLETED,
+					layoutContentVersionPreview.getStatus());
 			}
 		}
 
@@ -504,56 +542,10 @@ public class LayoutContentVersionLocalServiceTest {
 		Assert.assertEquals(expectedMessage, portalException.getMessage());
 	}
 
-	private void _assertPreviewErrorLayoutContentVersionPreviews(
-			LayoutContentVersion layoutContentVersion,
-			Set<SegmentsExperience> segmentsExperiences)
-		throws Exception {
-
-		HashMap<String, String> map = HashMapBuilder.put(
-			LocaleUtil.toLanguageId(LocaleUtil.SPAIN),
-			_getPreviewErrorMessage(LocaleUtil.SPAIN)
-		).put(
-			LocaleUtil.toLanguageId(LocaleUtil.US),
-			_getPreviewErrorMessage(LocaleUtil.US)
-		).build();
-
-		for (SegmentsExperience segmentsExperience : segmentsExperiences) {
-			for (Map.Entry<String, String> entry : map.entrySet()) {
-				LayoutContentVersionPreview layoutContentVersionPreview =
-					_layoutContentVersionPreviewLocalService.
-						fetchLayoutContentVersionPreview(
-							layoutContentVersion.getLayoutContentVersionId(),
-							entry.getKey(),
-							segmentsExperience.getExternalReferenceCode());
-
-				String html = layoutContentVersionPreview.getHtml();
-
-				Assert.assertTrue(html, html.contains(entry.getValue()));
-			}
-		}
-
-		List<LayoutContentVersionPreview> layoutContentVersionPreviews =
-			_layoutContentVersionPreviewLocalService.
-				getLayoutContentVersionPreviews(
-					layoutContentVersion.getLayoutContentVersionId());
-
-		Assert.assertEquals(
-			layoutContentVersionPreviews.toString(),
-			segmentsExperiences.size() * 2,
-			layoutContentVersionPreviews.size());
-	}
-
 	private String _getContainerCSS(String backgroundColor, String itemId) {
 		return StringBundler.concat(
 			".lfr-layout-structure-item-", itemId, " {\nbackground-color: ",
 			backgroundColor, " !important;\n}\n");
-	}
-
-	private String _getPreviewErrorMessage(Locale locale) {
-		return _language.get(
-			locale,
-			"this-preview-is-not-available.-an-error-occurred-while-" +
-				"generating-the-preview-when-this-version-was-created");
 	}
 
 	private String _getPreviewHTML(
@@ -670,6 +662,25 @@ public class LayoutContentVersionLocalServiceTest {
 						throw new Exception();
 					}
 
+					@Override
+					public String renderContent(
+							Layout layout, Locale locale,
+							long segmentsExperienceId)
+						throws Exception {
+
+						throw new Exception();
+					}
+
+					@Override
+					public String renderContent(
+							Layout layout, Locale locale,
+							long segmentsExperienceId,
+							ServiceContext serviceContext)
+						throws Exception {
+
+						throw new Exception();
+					}
+
 				});
 
 		return () -> ReflectionTestUtil.setFieldValue(
@@ -726,7 +737,7 @@ public class LayoutContentVersionLocalServiceTest {
 					WorkflowConstants.STATUS_APPROVED,
 					approvedLayoutContentVersion.getStatus());
 
-				_assertPreviewErrorLayoutContentVersionPreviews(
+				_assertFailedLayoutContentVersionPreviews(
 					approvedLayoutContentVersion,
 					segmentsExperienceJSONObjectsMap.keySet());
 			}
@@ -889,9 +900,6 @@ public class LayoutContentVersionLocalServiceTest {
 
 	@DeleteAfterTestRun
 	private Group _group;
-
-	@Inject
-	private Language _language;
 
 	private Layout _layout;
 

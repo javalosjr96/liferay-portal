@@ -5,7 +5,6 @@
 
 package com.liferay.dynamic.data.mapping.internal.io;
 
-import com.liferay.dynamic.data.mapping.form.field.type.DDMFormFieldRenderer;
 import com.liferay.dynamic.data.mapping.form.field.type.DDMFormFieldType;
 import com.liferay.dynamic.data.mapping.form.field.type.DDMFormFieldTypeServicesRegistry;
 import com.liferay.dynamic.data.mapping.form.field.type.DDMFormFieldTypeSettings;
@@ -126,16 +125,6 @@ public class DDMFormJSONDeserializerTest
 		DDMFormFieldTypeServicesRegistry ddmFormFieldTypeServicesRegistry =
 			Mockito.mock(DDMFormFieldTypeServicesRegistry.class);
 
-		DDMFormFieldRenderer ddmFormFieldRenderer = Mockito.mock(
-			DDMFormFieldRenderer.class);
-
-		Mockito.when(
-			ddmFormFieldTypeServicesRegistry.getDDMFormFieldRenderer(
-				Mockito.anyString())
-		).thenReturn(
-			ddmFormFieldRenderer
-		);
-
 		Mockito.when(
 			ddmFormFieldTypeServicesRegistry.getDDMFormFieldType(
 				Mockito.anyString())
@@ -217,8 +206,6 @@ public class DDMFormJSONDeserializerTest
 
 	@Override
 	protected void testDDMFormRules(List<DDMFormRule> ddmFormRules) {
-		Assert.assertEquals(ddmFormRules.toString(), 2, ddmFormRules.size());
-
 		DDMFormRule ddmFormRule1 = ddmFormRules.get(0);
 
 		Assert.assertEquals("Condition 1", ddmFormRule1.getCondition());
@@ -232,6 +219,8 @@ public class DDMFormJSONDeserializerTest
 		Assert.assertEquals(
 			Arrays.asList("Action 3"), ddmFormRule2.getActions());
 		Assert.assertFalse(ddmFormRule2.isEnabled());
+
+		Assert.assertEquals(ddmFormRules.toString(), 2, ddmFormRules.size());
 	}
 
 	@Override

@@ -7,9 +7,9 @@ import {
 	screen,
 	waitFor,
 } from '@testing-library/react';
-import {MemoryRouter} from 'react-router-dom';
 import {useRequest} from 'shared/hooks/useRequest';
 import {warmFrontendDataSet} from 'test/warm-frontend-data-set';
+import {WorkspacePage} from 'test/mock-page-context';
 
 jest.mock('@liferay/frontend-data-set-web', () => ({
 	...jest.requireActual('@liferay/frontend-data-set-web'),
@@ -31,9 +31,9 @@ const mockLifecycles = (data?: {id: string}[], loading = false) =>
 
 const renderCard = () =>
 	render(
-		<MemoryRouter>
+		<WorkspacePage>
 			<MembershipsCard campaignId="7" channelId="123" groupId="23" />
-		</MemoryRouter>
+		</WorkspacePage>
 	);
 
 const getDataSet = (id: string) => document.getElementById(id) as HTMLElement;
@@ -45,8 +45,16 @@ const getSelectedPanel = () =>
 			.getAttribute('aria-controls') as string
 	);
 
+// Clay marks the shown pane only with its active class, so the selected tab's
+// pane must also have that class, or a pane that never switches would pass.
+
 const expectActivePane = (id: string) =>
-	waitFor(() => expect(getSelectedPanel()).toContainElement(getDataSet(id)));
+	waitFor(() => {
+		const panel = getSelectedPanel();
+
+		expect(panel).toContainElement(getDataSet(id));
+		expect(panel).toHaveClass('active');
+	});
 
 beforeAll(warmFrontendDataSet);
 

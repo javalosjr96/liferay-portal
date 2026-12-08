@@ -37,7 +37,12 @@ interface DeleteAction {
 export interface DesignAsset {
 	actions?: EntryActions;
 	dateModified: string;
-	embedded: {externalReferenceCode: string; name: string};
+	embedded: {
+		externalReferenceCode: string;
+		markedAsDefault?: boolean;
+		name: string;
+		status?: 'Approved' | 'Draft';
+	};
 	entryClassName: string;
 }
 
@@ -65,7 +70,8 @@ export type DesignLibraryResourceCreationItem =
 export interface DesignLibraryResourceType {
 	color: string;
 	creationItems?: DesignLibraryResourceCreationItem[];
-	creationItemsGroupLabel?: string;
+	creationItemsCategoryKey?: string;
+	creationItemsSubmenuLabel?: string;
 	defaultActionId: string;
 	entryClassName: string;
 	key: string;

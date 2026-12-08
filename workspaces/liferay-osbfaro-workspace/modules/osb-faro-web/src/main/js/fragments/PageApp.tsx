@@ -4,27 +4,33 @@ import HelpWidget from 'shared/components/HelpWidget';
 import Loading from 'shared/components/Loading';
 import NoPropertiesAvailable from 'shared/pages/NoPropertiesAvailable';
 import React, {Suspense, useState} from 'react';
+import store from 'shared/store';
 import WorkspaceGate from 'shared/components/WorkspaceGate';
-import {INavigationItem, buildConfig} from 'shared/util/config';
-import {PageConfigProvider} from 'shared/context/pageConfig';
+import {
+	IDismissedAlerts,
+	INavigationItem,
+	buildConfig,
+} from 'shared/util/config';
+import {PageConfigProvider, usePageConfig} from 'shared/context/pageConfig';
+import {Channel} from 'shared/components/channels-menu';
 import {setDefaultGroupId} from 'shared/apollo/client';
+import {receiveProject} from 'shared/actions/projects';
 import {useChannelContext} from 'shared/context/channel';
-import {useCurrentUser} from 'shared/hooks/useCurrentUser';
 import {useModalNotifications} from 'shared/hooks/useModalNotifications';
 
-export interface IPageAppProps<
-	Params extends {[name: string]: string | undefined} = {
-		[name: string]: string | undefined;
-	},
-> {
+export interface IPageAppProps {
 	channelId: string;
 	channelScoped?: boolean;
+	channels?: Channel[] | null;
+	currentUser: {[key: string]: unknown};
+	dismissedAlerts?: IDismissedAlerts | null;
 	friendlyURL: string;
 	groupId: string;
+	ldpEnabled: boolean;
 	navigationItems?: INavigationItem[] | null;
 	pageURLs: {[friendlyURL: string]: string};
-	params?: Params | null;
-	sidebarNavigationItems?: INavigationItem[] | null;
+	params?: {[name: string]: string | undefined} | null;
+	project?: {[key: string]: unknown} | null;
 	signOutURL: string;
 }
 
@@ -50,7 +56,7 @@ const PageLayout: React.FC<IPageLayoutProps> = ({children, groupId}) => {
 const PropertyGate: React.FC<IPageLayoutProps> = ({children, groupId}) => {
 	const {selectedChannel} = useChannelContext();
 
-	const currentUser = useCurrentUser();
+	const {currentUser} = usePageConfig();
 
 	if (!selectedChannel) {
 		return (
@@ -67,26 +73,37 @@ const PropertyGate: React.FC<IPageLayoutProps> = ({children, groupId}) => {
 const PageApp: React.FC<IPageAppProps & {children: React.ReactNode}> = ({
 	channelId,
 	channelScoped = true,
+	channels,
 	children,
+	currentUser,
+	dismissedAlerts,
 	friendlyURL,
 	groupId,
+	ldpEnabled,
 	navigationItems,
 	pageURLs,
 	params,
-	sidebarNavigationItems,
+	project,
 	signOutURL,
 }) => {
 	const [config] = useState(() => {
 		setDefaultGroupId(groupId);
 
+		if (project) {
+			store.dispatch(receiveProject(groupId, project));
+		}
+
 		return buildConfig({
 			channelId,
+			channels,
+			currentUser,
+			dismissedAlerts,
 			friendlyURL,
 			groupId,
+			ldpEnabled,
 			navigationItems,
 			pageURLs,
 			params,
-			sidebarNavigationItems,
 			signOutURL,
 		});
 	});

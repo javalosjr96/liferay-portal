@@ -6,7 +6,7 @@
 package com.liferay.object.rest.internal.dto.v1_0.converter;
 
 import com.liferay.asset.kernel.model.AssetTag;
-import com.liferay.asset.kernel.service.AssetCategoryLocalService;
+import com.liferay.asset.kernel.service.AssetCategoryService;
 import com.liferay.asset.kernel.service.AssetTagLocalService;
 import com.liferay.exportimport.kernel.lar.ExportImportThreadLocal;
 import com.liferay.headless.delivery.dto.v1_0.Comment;
@@ -43,6 +43,9 @@ import com.liferay.object.rest.dto.v1_0.Version;
 import com.liferay.object.rest.dto.v1_0.util.CreatorUtil;
 import com.liferay.object.rest.dto.v1_0.util.ListEntryUtil;
 import com.liferay.object.rest.internal.dto.v1_0.util.TaxonomyCategoryBriefUtil;
+import com.liferay.object.rest.internal.loader.AssetCategorizationLoader;
+import com.liferay.object.rest.internal.loader.FriendlyURLEntryUrlTitlesLoader;
+import com.liferay.object.rest.internal.loader.UsersLoader;
 import com.liferay.object.scope.ObjectScopeProvider;
 import com.liferay.object.scope.ObjectScopeProviderRegistry;
 import com.liferay.object.service.ObjectDefinitionLocalService;
@@ -288,7 +291,7 @@ public class ObjectEntryDTOConverter
 
 				return CreatorUtil.toCreator(
 					_portal, dtoConverterContext.getUriInfo(),
-					_userLocalService.fetchUser(userId));
+					_getUser(dtoConverterContext, userId));
 			});
 		objectEntry.setDateCreated(
 			() -> _getAttribute(
@@ -316,8 +319,8 @@ public class ObjectEntryDTOConverter
 				}
 
 				return HttpComponentsUtil.decodePath(
-					serviceBuilderObjectEntry.getURLTitle(
-						dtoConverterContext.getLocale()));
+					_getURLTitle(
+						dtoConverterContext, serviceBuilderObjectEntry));
 			});
 		objectEntry.setFriendlyUrlPath_i18n(
 			() -> {
@@ -325,8 +328,8 @@ public class ObjectEntryDTOConverter
 					return contentObjectEntry.getFriendlyUrlPath_i18n();
 				}
 
-				Map<String, String> urlTitleMap =
-					serviceBuilderObjectEntry.getURLTitleMap();
+				Map<String, String> urlTitleMap = _getURLTitleMap(
+					dtoConverterContext, serviceBuilderObjectEntry);
 
 				if (MapUtil.isEmpty(urlTitleMap)) {
 					return urlTitleMap;
@@ -348,9 +351,9 @@ public class ObjectEntryDTOConverter
 				}
 
 				return ListUtil.toArray(
-					_assetTagLocalService.getTags(
-						objectDefinition.getClassName(),
-						serviceBuilderObjectEntry.getObjectEntryId()),
+					_getAssetTags(
+						dtoConverterContext, objectDefinition,
+						serviceBuilderObjectEntry),
 					AssetTag.NAME_ACCESSOR);
 			});
 		objectEntry.setModifiedBy(
@@ -414,15 +417,42 @@ public class ObjectEntryDTOConverter
 						(com.liferay.object.model.ObjectEntry)
 							serviceBuilderObjectEntry.clone();
 
-				clonedServiceBuilderObjectEntry.setValues(
-					(Map<String, Serializable>)properties.get("properties"));
+				Map<String, Serializable> values =
+					(Map<String, Serializable>)properties.get("properties");
 
-				return _toProperties(
+				clonedServiceBuilderObjectEntry.setValues(values);
+
+				Map<String, Object> objectEntryProperties = _toProperties(
 					dtoConverterContext,
 					_objectDefinitionLocalService.getObjectDefinition(
 						clonedServiceBuilderObjectEntry.
 							getObjectDefinitionId()),
 					clonedServiceBuilderObjectEntry);
+
+				if (!FeatureFlagManagerUtil.isEnabled(
+						objectDefinition.getCompanyId(), "LPD-116183") ||
+					!objectDefinition.isRootNode()) {
+
+					return objectEntryProperties;
+				}
+
+				for (ObjectRelationship objectRelationship :
+						_objectRelationshipLocalService.getObjectRelationships(
+							objectDefinition.getObjectDefinitionId(), true)) {
+
+					if (!objectEntryProperties.containsKey(
+							objectRelationship.getName()) ||
+						!values.containsKey(objectRelationship.getName())) {
+
+						continue;
+					}
+
+					objectEntryProperties.put(
+						objectRelationship.getName(),
+						values.get(objectRelationship.getName()));
+				}
+
+				return objectEntryProperties;
 			});
 		objectEntry.setRemovedBy(
 			() -> {
@@ -488,15 +518,9 @@ public class ObjectEntryDTOConverter
 					return null;
 				}
 
-				return TransformUtil.transformToArray(
-					_assetCategoryLocalService.getCategories(
-						objectDefinition.getClassName(),
-						serviceBuilderObjectEntry.getObjectEntryId()),
-					assetCategory ->
-						TaxonomyCategoryBriefUtil.toTaxonomyCategoryBrief(
-							assetCategory, dtoConverterContext,
-							serviceBuilderObjectEntry.getGroupId()),
-					TaxonomyCategoryBrief.class);
+				return _getTaxonomyCategoryBriefs(
+					dtoConverterContext, objectDefinition,
+					serviceBuilderObjectEntry);
 			});
 
 		return objectEntry;
@@ -699,6 +723,25 @@ public class ObjectEntryDTOConverter
 
 			unsafeSuppliers.put(relationshipName, entry::getValue);
 		}
+	}
+
+	private List<AssetTag> _getAssetTags(
+		DTOConverterContext dtoConverterContext,
+		ObjectDefinition objectDefinition,
+		com.liferay.object.model.ObjectEntry serviceBuilderObjectEntry) {
+
+		AssetCategorizationLoader assetCategorizationLoader =
+			(AssetCategorizationLoader)dtoConverterContext.getAttribute(
+				"assetCategorizationLoader");
+
+		if (assetCategorizationLoader == null) {
+			return _assetTagLocalService.getTags(
+				objectDefinition.getClassName(),
+				serviceBuilderObjectEntry.getObjectEntryId());
+		}
+
+		return assetCategorizationLoader.getAssetTags(
+			serviceBuilderObjectEntry.getObjectEntryId());
 	}
 
 	private <T> T _getAttribute(
@@ -981,6 +1024,84 @@ public class ObjectEntryDTOConverter
 		}
 
 		return group.getGroupKey();
+	}
+
+	private TaxonomyCategoryBrief[] _getTaxonomyCategoryBriefs(
+			DTOConverterContext dtoConverterContext,
+			ObjectDefinition objectDefinition,
+			com.liferay.object.model.ObjectEntry serviceBuilderObjectEntry)
+		throws Exception {
+
+		AssetCategorizationLoader assetCategorizationLoader =
+			(AssetCategorizationLoader)dtoConverterContext.getAttribute(
+				"assetCategorizationLoader");
+
+		if (assetCategorizationLoader == null) {
+			return TransformUtil.transformToArray(
+				_assetCategoryService.getCategories(
+					objectDefinition.getClassName(),
+					serviceBuilderObjectEntry.getObjectEntryId()),
+				assetCategory ->
+					TaxonomyCategoryBriefUtil.toTaxonomyCategoryBrief(
+						assetCategory, dtoConverterContext,
+						serviceBuilderObjectEntry.getGroupId()),
+				TaxonomyCategoryBrief.class);
+		}
+
+		return TransformUtil.transformToArray(
+			assetCategorizationLoader.getAssetCategories(
+				serviceBuilderObjectEntry.getObjectEntryId()),
+			assetCategory -> TaxonomyCategoryBriefUtil.toTaxonomyCategoryBrief(
+				assetCategory, assetCategorizationLoader::getAssetVocabulary,
+				dtoConverterContext, serviceBuilderObjectEntry.getGroupId()),
+			TaxonomyCategoryBrief.class);
+	}
+
+	private String _getURLTitle(
+		DTOConverterContext dtoConverterContext,
+		com.liferay.object.model.ObjectEntry serviceBuilderObjectEntry) {
+
+		FriendlyURLEntryUrlTitlesLoader friendlyURLEntryUrlTitlesLoader =
+			(FriendlyURLEntryUrlTitlesLoader)dtoConverterContext.getAttribute(
+				"friendlyURLEntryUrlTitlesLoader");
+
+		if (friendlyURLEntryUrlTitlesLoader == null) {
+			return serviceBuilderObjectEntry.getURLTitle(
+				dtoConverterContext.getLocale());
+		}
+
+		return friendlyURLEntryUrlTitlesLoader.getURLTitle(
+			serviceBuilderObjectEntry.getObjectEntryId(),
+			dtoConverterContext.getLocale());
+	}
+
+	private Map<String, String> _getURLTitleMap(
+		DTOConverterContext dtoConverterContext,
+		com.liferay.object.model.ObjectEntry serviceBuilderObjectEntry) {
+
+		FriendlyURLEntryUrlTitlesLoader friendlyURLEntryUrlTitlesLoader =
+			(FriendlyURLEntryUrlTitlesLoader)dtoConverterContext.getAttribute(
+				"friendlyURLEntryUrlTitlesLoader");
+
+		if (friendlyURLEntryUrlTitlesLoader == null) {
+			return serviceBuilderObjectEntry.getURLTitleMap();
+		}
+
+		return friendlyURLEntryUrlTitlesLoader.getURLTitleMap(
+			serviceBuilderObjectEntry.getObjectEntryId());
+	}
+
+	private User _getUser(
+		DTOConverterContext dtoConverterContext, long userId) {
+
+		UsersLoader usersLoader = (UsersLoader)dtoConverterContext.getAttribute(
+			"usersLoader");
+
+		if (usersLoader == null) {
+			return _userLocalService.fetchUser(userId);
+		}
+
+		return usersLoader.getUser(userId);
 	}
 
 	private Serializable _getValue(
@@ -1419,7 +1540,7 @@ public class ObjectEntryDTOConverter
 		ObjectEntryDTOConverter.class);
 
 	@Reference
-	private AssetCategoryLocalService _assetCategoryLocalService;
+	private AssetCategoryService _assetCategoryService;
 
 	@Reference
 	private AssetTagLocalService _assetTagLocalService;

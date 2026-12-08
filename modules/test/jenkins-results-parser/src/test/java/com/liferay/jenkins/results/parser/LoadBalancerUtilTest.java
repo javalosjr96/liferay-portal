@@ -29,11 +29,10 @@ public class LoadBalancerUtilTest
 			LoadBalancerUtil.getAvailableJenkinsMasters(
 				"TEST-9-2", "test-9", properties, false));
 
+		Assert.assertFalse(jenkinsJenkinsMasterNames.contains("test-9-2"));
 		Assert.assertEquals(
 			jenkinsJenkinsMasterNames.toString(), 4,
 			jenkinsJenkinsMasterNames.size());
-
-		Assert.assertFalse(jenkinsJenkinsMasterNames.contains("test-9-2"));
 
 		properties.setProperty(
 			"jenkins.load.balancer.blacklist", "test-9-3, test-9-4");
@@ -42,12 +41,11 @@ public class LoadBalancerUtilTest
 			LoadBalancerUtil.getAvailableJenkinsMasters(
 				null, "test-9", properties, false));
 
+		Assert.assertFalse(jenkinsJenkinsMasterNames.contains("test-9-3"));
+		Assert.assertFalse(jenkinsJenkinsMasterNames.contains("test-9-4"));
 		Assert.assertEquals(
 			jenkinsJenkinsMasterNames.toString(), 3,
 			jenkinsJenkinsMasterNames.size());
-
-		Assert.assertFalse(jenkinsJenkinsMasterNames.contains("test-9-3"));
-		Assert.assertFalse(jenkinsJenkinsMasterNames.contains("test-9-4"));
 	}
 
 	@Test
@@ -72,9 +70,6 @@ public class LoadBalancerUtilTest
 			selectionCounts.put(masterURL, selectionCount + 1);
 		}
 
-		Assert.assertEquals(
-			selectionCounts.toString(), 4, selectionCounts.size());
-
 		for (int i = 1; i <= 4; i++) {
 			String masterURL = "http://test-9-" + i;
 
@@ -83,6 +78,9 @@ public class LoadBalancerUtilTest
 		}
 
 		Assert.assertNull(selectionCounts.get("http://test-9-5"));
+
+		Assert.assertEquals(
+			selectionCounts.toString(), 4, selectionCounts.size());
 	}
 
 	private List<String> _getJenkinsMasterNames(

@@ -45,6 +45,7 @@ import com.liferay.portal.kernel.model.ResourceConstants;
 import com.liferay.portal.kernel.model.Role;
 import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.model.role.RoleConstants;
+import com.liferay.portal.kernel.security.auth.PrincipalException;
 import com.liferay.portal.kernel.security.permission.ActionKeys;
 import com.liferay.portal.kernel.security.permission.PermissionChecker;
 import com.liferay.portal.kernel.security.permission.PermissionThreadLocal;
@@ -159,6 +160,36 @@ public class CTCollectionServiceTest {
 				_ctCollectionModelResourcePermission.contains(
 					permissionChecker, _ctCollection, CTActionKeys.PUBLISH));
 		}
+	}
+
+	@Test
+	public void testDeleteCTCollection() throws Exception {
+		CTCollection ctCollection = _ctCollectionLocalService.addCTCollection(
+			null, TestPropsValues.getCompanyId(), TestPropsValues.getUserId(),
+			0, RandomTestUtil.randomString(), RandomTestUtil.randomString());
+
+		UserTestUtil.setUser(_user);
+
+		ctCollection.setUserId(_user.getUserId());
+
+		try {
+			_ctCollectionService.deleteCTCollection(ctCollection);
+
+			Assert.fail();
+		}
+		catch (PrincipalException.MustHavePermission principalException) {
+			Assert.assertNotNull(
+				_ctCollectionLocalService.fetchCTCollection(
+					ctCollection.getCtCollectionId()));
+		}
+
+		UserTestUtil.setUser(TestPropsValues.getUser());
+
+		_ctCollectionService.deleteCTCollection(ctCollection);
+
+		Assert.assertNull(
+			_ctCollectionLocalService.fetchCTCollection(
+				ctCollection.getCtCollectionId()));
 	}
 
 	@Test
@@ -316,11 +347,11 @@ public class CTCollectionServiceTest {
 
 			List<LogEntry> logEntries = logCapture.getLogEntries();
 
-			Assert.assertEquals(logEntries.toString(), 1, logEntries.size());
-
 			LogEntry logEntry = logEntries.get(0);
 
 			Assert.assertEquals("Conflict detected", logEntry.getMessage());
+
+			Assert.assertEquals(logEntries.toString(), 1, logEntries.size());
 		}
 		catch (PortalException portalException) {
 			Assert.assertTrue(
@@ -377,11 +408,11 @@ public class CTCollectionServiceTest {
 
 			List<LogEntry> logEntries = logCapture.getLogEntries();
 
-			Assert.assertEquals(logEntries.toString(), 1, logEntries.size());
-
 			LogEntry logEntry = logEntries.get(0);
 
 			Assert.assertEquals("Conflict detected", logEntry.getMessage());
+
+			Assert.assertEquals(logEntries.toString(), 1, logEntries.size());
 		}
 		catch (PortalException portalException) {
 			Assert.assertTrue(
@@ -429,11 +460,11 @@ public class CTCollectionServiceTest {
 
 			List<LogEntry> logEntries = logCapture.getLogEntries();
 
-			Assert.assertEquals(logEntries.toString(), 1, logEntries.size());
-
 			LogEntry logEntry = logEntries.get(0);
 
 			Assert.assertEquals("Conflict detected", logEntry.getMessage());
+
+			Assert.assertEquals(logEntries.toString(), 1, logEntries.size());
 		}
 		catch (PortalException portalException) {
 			Assert.assertTrue(
@@ -494,8 +525,6 @@ public class CTCollectionServiceTest {
 			WorkflowConstants.STATUS_ANY, QueryUtil.ALL_POS, QueryUtil.ALL_POS,
 			null);
 
-		Assert.assertEquals(ctProcesses.toString(), 1, ctProcesses.size());
-
 		CTProcess ctProcess = ctProcesses.get(0);
 
 		BackgroundTask backgroundTask =
@@ -510,6 +539,8 @@ public class CTCollectionServiceTest {
 
 		Assert.assertEquals(
 			_ctCollection.getCtCollectionId(), ctProcess.getCtCollectionId());
+
+		Assert.assertEquals(ctProcesses.toString(), 1, ctProcesses.size());
 	}
 
 	@Inject

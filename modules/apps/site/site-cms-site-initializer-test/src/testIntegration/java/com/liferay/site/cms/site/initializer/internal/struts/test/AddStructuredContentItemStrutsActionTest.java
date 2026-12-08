@@ -9,6 +9,7 @@ import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
 import com.liferay.depot.constants.DepotConstants;
 import com.liferay.depot.model.DepotEntry;
 import com.liferay.depot.service.DepotEntryLocalService;
+import com.liferay.friendly.url.service.FriendlyURLEntryLocalService;
 import com.liferay.layout.constants.LayoutTypeSettingsConstants;
 import com.liferay.layout.page.template.model.LayoutPageTemplateEntry;
 import com.liferay.layout.page.template.model.LayoutPageTemplateStructure;
@@ -172,8 +173,6 @@ public class AddStructuredContentItemStrutsActionTest {
 			_depotEntry.getGroupId(), _objectDefinition.getObjectDefinitionId(),
 			QueryUtil.ALL_POS, QueryUtil.ALL_POS);
 
-		Assert.assertEquals(objectEntries.toString(), 2, objectEntries.size());
-
 		ObjectEntry objectEntry = objectEntries.get(0);
 
 		Map<String, Serializable> values = objectEntry.getValues();
@@ -184,6 +183,8 @@ public class AddStructuredContentItemStrutsActionTest {
 			objectEntry.getUserId(), objectEntry.getObjectEntryId(),
 			objectEntry.getObjectEntryFolderId(), values,
 			ServiceContextTestUtil.getServiceContext());
+
+		Assert.assertEquals(objectEntries.toString(), 2, objectEntries.size());
 
 		_testExecute(
 			classNameId, 3, layoutPageTemplateEntry, httpServletRequest);
@@ -281,16 +282,16 @@ public class AddStructuredContentItemStrutsActionTest {
 			List<FormStyledLayoutStructureItem> formStyledLayoutStructureItems =
 				layoutStructure.getFormStyledLayoutStructureItems();
 
-			Assert.assertEquals(
-				formStyledLayoutStructureItems.toString(), 1,
-				formStyledLayoutStructureItems.size());
-
 			FormStyledLayoutStructureItem formStyledLayoutStructureItem =
 				formStyledLayoutStructureItems.get(0);
 
 			Assert.assertEquals(
 				_objectDefinition.getClassName(),
 				formStyledLayoutStructureItem.getClassName());
+
+			Assert.assertEquals(
+				formStyledLayoutStructureItems.toString(), 1,
+				formStyledLayoutStructureItems.size());
 		}
 
 		Layout layout = _layoutLocalService.getLayout(
@@ -302,12 +303,12 @@ public class AddStructuredContentItemStrutsActionTest {
 				_objectDefinition.getObjectDefinitionId(), QueryUtil.ALL_POS,
 				QueryUtil.ALL_POS);
 
-		Assert.assertEquals(
-			objectEntries.toString(), count, objectEntries.size());
-
 		ObjectEntry objectEntry = objectEntries.get(objectEntries.size() - 1);
 
 		Assert.assertTrue(objectEntry.isDraft());
+		Assert.assertNull(
+			_friendlyURLEntryLocalService.fetchMainFriendlyURLEntry(
+				classNameId, objectEntry.getObjectEntryId()));
 
 		Assert.assertEquals(
 			HttpComponentsUtil.addParameter(
@@ -321,6 +322,9 @@ public class AddStructuredContentItemStrutsActionTest {
 					objectEntry.getObjectEntryId()),
 				Constants.CMD, Constants.ADD),
 			mockHttpServletResponse.getRedirectedUrl());
+
+		Assert.assertEquals(
+			objectEntries.toString(), count, objectEntries.size());
 	}
 
 	private static Company _company;
@@ -338,6 +342,9 @@ public class AddStructuredContentItemStrutsActionTest {
 
 	@Inject
 	private DepotEntryLocalService _depotEntryLocalService;
+
+	@Inject
+	private FriendlyURLEntryLocalService _friendlyURLEntryLocalService;
 
 	private Group _group;
 	private Layout _layout;

@@ -27,6 +27,9 @@ import jakarta.servlet.http.HttpServletResponse;
 
 import jakarta.ws.rs.core.UriInfo;
 
+import org.osgi.framework.ServiceObjects;
+import org.osgi.framework.ServiceReference;
+
 /**
  * @author Carlos Correa
  */
@@ -63,7 +66,21 @@ public class VulcanCRUDItemDelegateBuilderImpl
 	}
 
 	@Override
-	public VulcanCRUDItemDelegate build() throws Exception {
+	public VulcanCRUDItemDelegateSafeCloseable buildWithSafeCloseable()
+		throws Exception {
+
+		VulcanCRUDItemDelegate vulcanCRUDItemDelegate =
+			_serviceObjects.getService();
+
+		if (vulcanCRUDItemDelegate == null) {
+			ServiceReference<?> serviceReference =
+				_serviceObjects.getServiceReference();
+
+			throw new IllegalStateException(
+				"No CRUD item delegate is available for class name " +
+					serviceReference.getProperty("crud.entity.class.name"));
+		}
+
 		NestedFieldsContext nestedFieldsContext =
 			NestedFieldsContextThreadLocal.getNestedFieldsContext();
 
@@ -104,16 +121,38 @@ public class VulcanCRUDItemDelegateBuilderImpl
 				_user
 			).build();
 
-		VulcanCRUDItemDelegate vulcanCRUDItemDelegate =
-			(VulcanCRUDItemDelegate)contextDataInjector.inject(
-				_vulcanCRUDItemDelegate);
+		try {
+			contextDataInjector.inject(vulcanCRUDItemDelegate);
+		}
+		catch (Exception exception) {
+			_serviceObjects.ungetService(vulcanCRUDItemDelegate);
+
+			throw exception;
+		}
 
 		if (nestedFieldsContext != null) {
 			return _withNestedFields(
 				contextDataInjector, vulcanCRUDItemDelegate);
 		}
 
-		return vulcanCRUDItemDelegate;
+		return new VulcanCRUDItemDelegateSafeCloseable() {
+
+			@Override
+			public void close() {
+				_serviceObjects.ungetService(vulcanCRUDItemDelegate);
+			}
+
+			@Override
+			public Object fetchItem(Long id) {
+				return vulcanCRUDItemDelegate.fetchItem(id);
+			}
+
+			@Override
+			public Object getItem(Long id) throws Exception {
+				return vulcanCRUDItemDelegate.getItem(id);
+			}
+
+		};
 	}
 
 	@Override
@@ -197,18 +236,23 @@ public class VulcanCRUDItemDelegateBuilderImpl
 
 	protected VulcanCRUDItemDelegateBuilderImpl(
 		Company company, ContextDataInjectorBuilder contextDataInjectorBuilder,
-		VulcanCRUDItemDelegate vulcanCRUDItemDelegate) {
+		ServiceObjects<VulcanCRUDItemDelegate<?>> serviceObjects) {
 
 		_company = company;
 		_contextDataInjectorBuilder = contextDataInjectorBuilder;
-		_vulcanCRUDItemDelegate = vulcanCRUDItemDelegate;
+		_serviceObjects = serviceObjects;
 	}
 
-	private VulcanCRUDItemDelegate _withNestedFields(
+	private VulcanCRUDItemDelegateSafeCloseable _withNestedFields(
 		ContextDataInjector contextDataInjector,
 		VulcanCRUDItemDelegate vulcanCRUDItemDelegate) {
 
-		return new VulcanCRUDItemDelegate() {
+		return new VulcanCRUDItemDelegateSafeCloseable() {
+
+			@Override
+			public void close() {
+				_serviceObjects.ungetService(vulcanCRUDItemDelegate);
+			}
 
 			@Override
 			public Object fetchItem(Long id) {
@@ -249,8 +293,8 @@ public class VulcanCRUDItemDelegateBuilderImpl
 	private ResourcePermissionLocalService _resourcePermissionLocalService;
 	private RoleLocalService _roleLocalService;
 	private Object _scopeChecker;
+	private final ServiceObjects<VulcanCRUDItemDelegate<?>> _serviceObjects;
 	private UriInfo _uriInfo;
 	private User _user;
-	private final VulcanCRUDItemDelegate _vulcanCRUDItemDelegate;
 
 }

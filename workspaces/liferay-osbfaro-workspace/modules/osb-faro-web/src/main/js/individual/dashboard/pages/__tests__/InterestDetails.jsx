@@ -1,13 +1,13 @@
 import InterestDetails from '../InterestDetails';
-import mockStore from 'test/mock-store';
 import React from 'react';
-import {cleanup, render} from '@testing-library/react';
-import {MemoryRouter, Route, Routes as RouterRoutes} from 'react-router-dom';
-import {MockedProvider} from '@apollo/client/testing';
-import {mockTimeRangeReq, mockTouchpointsReq} from 'test/graphql-data';
-import {Provider} from 'react-redux';
-import {Routes} from 'shared/util/router';
+import {cleanup, render} from 'test/render';
+import {
+	mockPreferenceReq,
+	mockTimeRangeReq,
+	mockTouchpointsReq
+} from 'test/graphql-data';
 import {waitForLoading} from 'test/helpers';
+import {WorkspacePage} from 'test/mock-page-context';
 
 const mockItems = [
 	{
@@ -43,49 +43,43 @@ describe('Individuals Dashboard Individuals Interest Details', () => {
 	afterEach(cleanup);
 
 	it('renders', async () => {
-		const {getByText} = render(
-			<Provider store={mockStore()}>
-				<MockedProvider
-					mocks={[
-						mockTouchpointsReq(mockItems, {size: 2}),
-						mockTimeRangeReq()
-					]}
-				>
-					<MemoryRouter
-						initialEntries={[
-							'/workspace/23/321321/contacts/individuals/interests/test'
-						]}
-					>
-						<RouterRoutes>
-							<Route
-								element={
-									<InterestDetails
-										router={{
-											params: {
-												channelId: '321321',
-												groupId: '23',
-												interestId: 'test'
-											},
-											query: {
-												delta: '2',
-												page: '1',
-												rangeEnd: null,
-												rangeKey: '30',
-												rangeStart: null
-											}
-										}}
-									/>
-								}
-								path={`${Routes.CONTACTS_INDIVIDUALS_INTEREST_DETAILS}/*`}
-							/>
-						</RouterRoutes>
-					</MemoryRouter>
-				</MockedProvider>
-			</Provider>
+		const {getByRole} = render(
+			<WorkspacePage
+				channelId='321321'
+				groupId='23'
+				params={{interestId: 'test'}}
+			>
+				<InterestDetails
+					router={{
+						params: {
+							channelId: '321321',
+							groupId: '23',
+							interestId: 'test'
+						},
+						query: {
+							delta: '2',
+							page: '1',
+							rangeEnd: null,
+							rangeKey: '30',
+							rangeStart: null
+						}
+					}}
+				/>
+			</WorkspacePage>,
+			{
+				apolloMocks: [
+					mockPreferenceReq(),
+					mockTouchpointsReq(mockItems, {size: 2}),
+					mockTimeRangeReq()
+				]
+			}
 		);
 
 		await waitForLoading(document.body);
 
-		expect(getByText(/^back to interests$/i)).toBeInTheDocument();
+		expect(getByRole('link', {name: /^back to interests$/i})).toHaveAttribute(
+			'href',
+			'/individuals-interests?rangeKey=30'
+		);
 	});
 });

@@ -6,7 +6,8 @@ application:
     name: Liferay.Headless.Commerce.Admin.Inventory
 author: Alessio Antonio Rendina
 clientDir: ../headless-commerce-admin-inventory-client/src/main/java
-compatibilityVersion: 16
+compatibilityVersion: 18
 forcePredictableSchemaPropertyName: false
+generatePermissions: true
 javaEEPackage: jakarta
 testDir: ../headless-commerce-admin-inventory-test/src/testIntegration/java

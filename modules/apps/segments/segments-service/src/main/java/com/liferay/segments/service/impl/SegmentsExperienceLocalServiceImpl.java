@@ -46,7 +46,6 @@ import com.liferay.segments.exception.SegmentsExperiencePriorityException;
 import com.liferay.segments.model.SegmentsEntry;
 import com.liferay.segments.model.SegmentsExperience;
 import com.liferay.segments.model.SegmentsExperiment;
-import com.liferay.segments.service.SegmentsEntryLocalServiceUtil;
 import com.liferay.segments.service.SegmentsExperienceAudienceEntryRelLocalService;
 import com.liferay.segments.service.base.SegmentsExperienceLocalServiceBaseImpl;
 import com.liferay.segments.service.persistence.SegmentsEntryPersistence;
@@ -226,13 +225,14 @@ public class SegmentsExperienceLocalServiceImpl
 	}
 
 	@Override
-	public void deleteSegmentsEntrySegmentsExperiences(
-			long groupId, String segmentsEntryERC, String segmentsEntryScopeERC)
+	public void deleteCompanySegmentsEntrySegmentsExperiences(
+			long companyId, String segmentsEntryERC,
+			String segmentsEntryScopeERC)
 		throws PortalException {
 
 		List<SegmentsExperience> segmentsExperiences =
-			segmentsExperiencePersistence.findByG_SEERC_SESERC(
-				groupId, segmentsEntryERC, segmentsEntryScopeERC);
+			segmentsExperiencePersistence.findByC_SEERC_SESERC(
+				companyId, segmentsEntryERC, segmentsEntryScopeERC);
 
 		for (SegmentsExperience segmentsExperience : segmentsExperiences) {
 			segmentsExperienceLocalService.deleteSegmentsExperience(
@@ -242,12 +242,12 @@ public class SegmentsExperienceLocalServiceImpl
 
 	@Override
 	public void deleteSegmentsEntrySegmentsExperiences(
-			String segmentsEntryERC, String segmentsEntryScopeERC)
+			long groupId, String segmentsEntryERC, String segmentsEntryScopeERC)
 		throws PortalException {
 
 		List<SegmentsExperience> segmentsExperiences =
-			segmentsExperiencePersistence.findBySEERC_SESERC(
-				segmentsEntryERC, segmentsEntryScopeERC);
+			segmentsExperiencePersistence.findByG_SEERC_SESERC(
+				groupId, segmentsEntryERC, segmentsEntryScopeERC);
 
 		for (SegmentsExperience segmentsExperience : segmentsExperiences) {
 			segmentsExperienceLocalService.deleteSegmentsExperience(
@@ -295,26 +295,6 @@ public class SegmentsExperienceLocalServiceImpl
 		segmentsExperiencePersistence.remove(segmentsExperience);
 
 		segmentsExperiencePersistence.flush();
-
-		// Segments entry
-
-		SegmentsEntry segmentsEntry =
-			_segmentsEntryPersistence.fetchByPrimaryKey(
-				segmentsExperience.getSegmentsEntryId());
-
-		if ((segmentsEntry != null) &&
-			SegmentsEntryConstants.SOURCE_AUDIENCE.equals(
-				segmentsEntry.getSource())) {
-
-			int count = segmentsExperiencePersistence.countBySEERC_SESERC(
-				segmentsExperience.getSegmentsEntryERC(),
-				segmentsExperience.getSegmentsEntryScopeERC());
-
-			if (count == 0) {
-				SegmentsEntryLocalServiceUtil.deleteSegmentsEntry(
-					segmentsEntry);
-			}
-		}
 
 		// Segments experience audience entry rels
 
@@ -437,6 +417,14 @@ public class SegmentsExperienceLocalServiceImpl
 
 		return segmentsExperiencePersistence.fetchByG_SEK_P(
 			groupId, segmentsExperienceKey, plid);
+	}
+
+	@Override
+	public List<SegmentsExperience> getCompanySegmentsEntrySegmentsExperiences(
+		long companyId, String segmentsEntryERC, String segmentsEntryScopeERC) {
+
+		return segmentsExperiencePersistence.findByC_SEERC_SESERC(
+			companyId, segmentsEntryERC, segmentsEntryScopeERC);
 	}
 
 	@Override

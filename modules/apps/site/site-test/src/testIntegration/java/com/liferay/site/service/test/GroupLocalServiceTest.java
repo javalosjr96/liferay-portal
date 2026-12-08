@@ -476,13 +476,13 @@ public class GroupLocalServiceTest {
 				0, _classNameLocalService.getClassNameId(Group.class),
 				group1.getGroupId(), SystemEventConstants.TYPE_DELETE);
 
-		Assert.assertEquals(systemEvents.toString(), 1, systemEvents.size());
-
 		SystemEvent systemEvent = systemEvents.get(0);
 
 		Assert.assertEquals(
 			group1.getExternalReferenceCode(),
 			systemEvent.getClassExternalReferenceCode());
+
+		Assert.assertEquals(systemEvents.toString(), 1, systemEvents.size());
 
 		systemEvents = _systemEventLocalService.getSystemEvents(
 			0, _classNameLocalService.getClassNameId(Group.class),
@@ -810,14 +810,14 @@ public class GroupLocalServiceTest {
 
 		List<Group> actualDescendantGroups = parentGroup.getDescendants(true);
 
-		Assert.assertEquals(
-			actualDescendantGroups.toString(), expectedDescendantGroups.length,
-			actualDescendantGroups.size());
-
 		for (Group expectedDescendantGroup : expectedDescendantGroups) {
 			Assert.assertTrue(
 				actualDescendantGroups.contains(expectedDescendantGroup));
 		}
+
+		Assert.assertEquals(
+			actualDescendantGroups.toString(), expectedDescendantGroups.length,
+			actualDescendantGroups.size());
 	}
 
 	private void _assertGlobalGroup(long companyId, Group group)

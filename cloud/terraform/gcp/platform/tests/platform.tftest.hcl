@@ -5,8 +5,6 @@ mock_provider "google" {
 		}
 	}
 }
-mock_provider "helm" {}
-mock_provider "kubernetes" {}
 mock_provider "random" {}
 override_data {
 	target=data.google_compute_zones.available
@@ -147,20 +145,10 @@ run "should_inject_an_external_secret_store_provider" {
 		}
 	}
 }
-run "should_look_up_a_regional_cluster_in_the_region" {
+run "should_look_up_the_cluster_in_the_region" {
 	assert {
 		condition=data.google_container_cluster.gke.location == "us-central1"
-		error_message="A regional cluster must be looked up in the region"
-	}
-	command=plan
-	variables {
-		regional_cluster=true
-	}
-}
-run "should_look_up_a_zonal_cluster_in_the_first_zone" {
-	assert {
-		condition=data.google_container_cluster.gke.location == "us-central1-a"
-		error_message="A zonal cluster must be looked up in the first zone of the region, where the gke stack creates it"
+		error_message="The cluster must be looked up in the region, where the gke stack creates it"
 	}
 	command=plan
 }
@@ -199,7 +187,6 @@ run "should_publish_the_marketplace_filestore_share" {
 	command=plan
 }
 variables {
-	argocd_helm_chart_version="10.1.3"
 	deployment_name="liferay-test"
 	project_id="liferay-test-project"
 	region="us-central1"

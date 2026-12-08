@@ -15,21 +15,28 @@ import com.liferay.object.constants.ObjectFolderConstants;
 import com.liferay.object.model.ObjectEntryFolder;
 import com.liferay.object.service.ObjectDefinitionService;
 import com.liferay.object.service.ObjectEntryFolderLocalService;
+import com.liferay.osgi.service.tracker.collections.list.ServiceTrackerList;
 import com.liferay.petra.string.CharPool;
+import com.liferay.petra.string.StringBundler;
+import com.liferay.petra.string.StringPool;
 import com.liferay.portal.kernel.exception.PortalException;
+import com.liferay.portal.kernel.feature.flag.FeatureFlagManagerUtil;
 import com.liferay.portal.kernel.json.JSONArray;
 import com.liferay.portal.kernel.json.JSONFactoryUtil;
+import com.liferay.portal.kernel.json.JSONUtil;
 import com.liferay.portal.kernel.language.Language;
 import com.liferay.portal.kernel.language.LanguageUtil;
 import com.liferay.portal.kernel.log.Log;
 import com.liferay.portal.kernel.log.LogFactoryUtil;
 import com.liferay.portal.kernel.model.Group;
+import com.liferay.portal.kernel.model.GroupConstants;
 import com.liferay.portal.kernel.security.permission.ActionKeys;
 import com.liferay.portal.kernel.security.permission.PermissionChecker;
 import com.liferay.portal.kernel.security.permission.resource.ModelResourcePermission;
 import com.liferay.portal.kernel.service.GroupLocalService;
 import com.liferay.portal.kernel.util.GetterUtil;
 import com.liferay.portal.kernel.util.HashMapBuilder;
+import com.liferay.portal.kernel.util.HttpComponentsUtil;
 import com.liferay.portal.kernel.util.Portal;
 import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.kernel.util.UnicodeProperties;
@@ -55,7 +62,7 @@ import java.util.Objects;
 public class ViewFolderSectionDisplayContext extends BaseSectionDisplayContext {
 
 	public ViewFolderSectionDisplayContext(
-		List<CMSStructureObjectFolderContributor>
+		ServiceTrackerList<CMSStructureObjectFolderContributor>
 			cmsStructureObjectFolderContributors,
 		DepotEntryLocalService depotEntryLocalService,
 		ModelResourcePermission<DepotEntry> depotEntryModelResourcePermission,
@@ -63,6 +70,8 @@ public class ViewFolderSectionDisplayContext extends BaseSectionDisplayContext {
 		HttpServletRequest httpServletRequest, Language language,
 		ObjectDefinitionService objectDefinitionService,
 		ObjectEntryFolderLocalService objectEntryFolderLocalService,
+		ModelResourcePermission<ObjectEntryFolder>
+			objectEntryFolderModelResourcePermission,
 		Portal portal, SharingEntryLocalService sharingEntryLocalService,
 		TranslationInfoItemFieldValuesExporterRegistry
 			translationInfoItemFieldValuesExporterRegistry,
@@ -77,6 +86,8 @@ public class ViewFolderSectionDisplayContext extends BaseSectionDisplayContext {
 			cmsStructureObjectFolderContributors;
 		_depotEntryModelResourcePermission = depotEntryModelResourcePermission;
 		_objectEntryFolderLocalService = objectEntryFolderLocalService;
+		_objectEntryFolderModelResourcePermission =
+			objectEntryFolderModelResourcePermission;
 		_sharingEntryLocalService = sharingEntryLocalService;
 		_trashHelper = trashHelper;
 	}
@@ -182,6 +193,8 @@ public class ViewFolderSectionDisplayContext extends BaseSectionDisplayContext {
 			objectEntryFolder.getLabel(themeDisplay.getLocale()));
 
 		return HashMapBuilder.<String, Object>put(
+			"actionItems", () -> _getActionItemsJSONArray(permissionChecker)
+		).put(
 			"breadcrumbItems", jsonArray
 		).put(
 			"displayType",
@@ -461,6 +474,39 @@ public class ViewFolderSectionDisplayContext extends BaseSectionDisplayContext {
 		return true;
 	}
 
+	private JSONArray _getActionItemsJSONArray(
+			PermissionChecker permissionChecker)
+		throws PortalException {
+
+		if (!FeatureFlagManagerUtil.isEnabled(
+				objectEntryFolder.getCompanyId(), "LPD-112761") ||
+			(objectEntryFolder.getParentObjectEntryFolderId() ==
+				ObjectEntryFolderConstants.
+					PARENT_OBJECT_ENTRY_FOLDER_ID_DEFAULT) ||
+			!_objectEntryFolderModelResourcePermission.contains(
+				permissionChecker, objectEntryFolder, ActionKeys.UPDATE)) {
+
+			return null;
+		}
+
+		return JSONUtil.put(
+			JSONUtil.put(
+				"href",
+				HttpComponentsUtil.addParameter(
+					StringBundler.concat(
+						themeDisplay.getPathFriendlyURLPublic(),
+						GroupConstants.CMS_FRIENDLY_URL, "/e/edit-folder/",
+						portal.getClassNameId(ObjectEntryFolder.class),
+						StringPool.SLASH,
+						objectEntryFolder.getObjectEntryFolderId()),
+					"redirect", themeDisplay.getURLCurrent())
+			).put(
+				"label", LanguageUtil.get(httpServletRequest, "edit")
+			).put(
+				"symbolLeft", "pencil"
+			));
+	}
+
 	private CMSStructureObjectFolderContributor
 		_getCMSStructureObjectFolderContributor() {
 
@@ -535,11 +581,13 @@ public class ViewFolderSectionDisplayContext extends BaseSectionDisplayContext {
 	private static final Log _log = LogFactoryUtil.getLog(
 		ViewFolderSectionDisplayContext.class);
 
-	private final List<CMSStructureObjectFolderContributor>
+	private final ServiceTrackerList<CMSStructureObjectFolderContributor>
 		_cmsStructureObjectFolderContributors;
 	private final ModelResourcePermission<DepotEntry>
 		_depotEntryModelResourcePermission;
 	private final ObjectEntryFolderLocalService _objectEntryFolderLocalService;
+	private final ModelResourcePermission<ObjectEntryFolder>
+		_objectEntryFolderModelResourcePermission;
 	private String _objectFolderExternalReferenceCode;
 	private String _rootObjectEntryFolderExternalReferenceCode;
 	private final SharingEntryLocalService _sharingEntryLocalService;

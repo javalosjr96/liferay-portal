@@ -20,7 +20,6 @@ import com.liferay.object.rest.test.util.ObjectEntryTestUtil;
 import com.liferay.object.service.ObjectDefinitionLocalService;
 import com.liferay.portal.kernel.json.JSONUtil;
 import com.liferay.portal.kernel.model.User;
-import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.rule.DeleteAfterTestRun;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
@@ -32,7 +31,6 @@ import com.liferay.portal.kernel.util.PortalUtil;
 import com.liferay.portal.test.log.LogCapture;
 import com.liferay.portal.test.log.LoggerTestUtil;
 import com.liferay.portal.test.rule.Inject;
-import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
 import com.liferay.portal.test.rule.PermissionCheckerMethodTestRule;
 
 import java.io.Serializable;
@@ -58,10 +56,9 @@ public class ObjectEntryTopPagesResourceTest
 
 	@ClassRule
 	@Rule
-	public static final AggregateTestRule aggregateTestRule =
-		new AggregateTestRule(
-			new LiferayIntegrationTestRule(),
-			PermissionCheckerMethodTestRule.INSTANCE);
+	public static final PermissionCheckerMethodTestRule
+		permissionCheckerMethodTestRule =
+			PermissionCheckerMethodTestRule.INSTANCE;
 
 	@Before
 	@Override
@@ -165,8 +162,6 @@ public class ObjectEntryTopPagesResourceTest
 
 			TopPage[] topPages = objectEntryTopPages.getTopPages();
 
-			Assert.assertEquals(Arrays.toString(topPages), 3, topPages.length);
-
 			TopPage topPage1 = topPages[0];
 
 			Assert.assertEquals(
@@ -205,6 +200,8 @@ public class ObjectEntryTopPagesResourceTest
 
 			Assert.assertEquals("Title 3", topPage3.getPageTitle());
 			Assert.assertEquals("Site 1", topPage3.getSiteName());
+
+			Assert.assertEquals(Arrays.toString(topPages), 3, topPages.length);
 		}
 	}
 

@@ -2,7 +2,6 @@ import getCN from 'classnames';
 import React from 'react';
 import StepList from './StepList';
 import WorkspacesBasePage from './BasePage';
-import {Link} from 'react-router-dom';
 import {ProjectStates} from 'shared/util/constants';
 import {PropTypes} from 'prop-types';
 
@@ -31,6 +30,19 @@ const DETAILS_MAP = {
 	[ProjectStates.Unavailable]: [
 		Liferay.Language.get(
 			'analytics-cloud-is-temporarily-unavailable.-we-apologize-for-any-inconvenience,-we-plan-to-be-back-up-shortly'
+		)
+	]
+};
+
+const LDP_DETAILS_MAP = {
+	[ProjectStates.Maintenance]: [
+		Liferay.Language.get(
+			'liferay-data-platform-is-undergoing-scheduled-maintenance.-we-expect-to-be-back-online-in-a-couple-of-hours.-thank-you-for-your-patience'
+		)
+	],
+	[ProjectStates.Unavailable]: [
+		Liferay.Language.get(
+			'liferay-data-platform-is-temporarily-unavailable.-we-apologize-for-any-inconvenience,-we-plan-to-be-back-up-shortly'
 		)
 	]
 };
@@ -66,9 +78,9 @@ const STEP_LIST_MAP = {
 				'check-customer-portal-to-see-your-active-liferay-subscriptions'
 			),
 			// TODO: this would ideally not be a static link
-			<Link key='LEARN_MORE' to='https://www.liferay.com/products/dxp'>
+			<a key='LEARN_MORE' href='https://www.liferay.com/products/dxp'>
 				{Liferay.Language.get('learn-more-about-liferay-dxp')}
-			</Link>
+			</a>
 		]
 	}
 };
@@ -89,18 +101,23 @@ export default class WorkspacesErrorDisplay extends React.Component {
 	};
 
 	static propTypes = {
-		errorType: PropTypes.string
+		errorType: PropTypes.string,
+		ldpEnabled: PropTypes.bool
 	};
 
 	render() {
-		const {className, errorType} = this.props;
+		const {className, errorType, ldpEnabled} = this.props;
 
 		const stepListProps = STEP_LIST_MAP[errorType];
 
 		return (
 			<WorkspacesBasePage
 				className={getCN('workspaces-error-display-root', {className})}
-				details={DETAILS_MAP[errorType]}
+				details={
+					(ldpEnabled && LDP_DETAILS_MAP[errorType]) ||
+					DETAILS_MAP[errorType]
+				}
+				ldpEnabled={ldpEnabled}
 				title={TITLE_MAP[errorType]}
 			>
 				{stepListProps && <StepList {...stepListProps} />}

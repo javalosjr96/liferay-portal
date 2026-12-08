@@ -3,13 +3,14 @@
  * SPDX-License-Identifier: LGPL-2.1-or-later OR LicenseRef-Liferay-DXP-EULA-2.0.0-2023-06
  */
 
+import ClayButton from '@clayui/button';
 import {SidePanel} from '@clayui/core';
+import ClayIcon from '@clayui/icon';
 import {IPortalBaseProps} from '@clayui/shared';
-import ClaySticker from '@clayui/sticker';
 import {sub} from 'frontend-js-web';
 import React, {useRef} from 'react';
 
-import UnifiedSidebarColorSchemeButton from './UnifiedSidebarColorSchemeButton';
+import {useUnifiedSidebarPeek} from './useUnifiedSidebarPeek';
 
 import './UnifiedSidebar.scss';
 
@@ -24,10 +25,7 @@ export interface UnifiedSidebarProps {
 	canonicalName?: string;
 	categoryImageUrl: string;
 	children?: React.ReactNode;
-	colorScheme?: 'dark' | 'light';
-	colorSchemeSessionKey?: string;
 	containerRef?: React.RefObject<HTMLElement>;
-	headerActions?: React.ReactNode;
 	headerMessages?: HeaderMessages;
 	label: string;
 	navigationId?: string;
@@ -47,10 +45,7 @@ export default function UnifiedSidebar({
 	canonicalName,
 	categoryImageUrl,
 	children,
-	colorScheme,
-	colorSchemeSessionKey,
 	containerRef: externalContainerRef,
-	headerActions,
 	headerMessages,
 	label,
 	navigationId,
@@ -63,12 +58,10 @@ export default function UnifiedSidebar({
 
 	const containerRef = externalContainerRef ?? internalContainerRef;
 
-	const closeButtonProps = Liferay.FeatureFlags['LPD-57922']
-		? {
-				className:
-					'btn btn-monospaced btn-outline-borderless btn-outline-secondary btn-sm unified-sidebar-close-button',
-			}
-		: undefined;
+	const {dismiss, peek} = useUnifiedSidebarPeek({
+		navigationId,
+		open,
+	});
 
 	const mergedHeaderMessages = {
 		backAriaLabel: Liferay.Language.get('go-back'),
@@ -76,42 +69,67 @@ export default function UnifiedSidebar({
 		...headerMessages,
 	};
 
+	const togglerLabel = open
+		? Liferay.Language.get('unpin-product-menu')
+		: Liferay.Language.get('pin-product-menu');
+
 	return (
 		<SidePanel
 			aria-label={sub(Liferay.Language.get('x-menu'), label)}
 			as="aside"
-			backdrop={backdrop}
+			backdrop={backdrop && open}
 			backdropContainerProps={backdropContainerProps}
 			className="unified-sidebar"
-			closeOnEscape={false}
+			closeOnEscape={peek}
 			containerRef={containerRef}
 			data-canonical-name={canonicalName}
 			data-qa-id={testId}
 			data-testid={testId}
 			direction="left"
 			displayType="light"
+			floating={peek}
 			fullHeight
 			id={navigationId}
-			onOpenChange={onOpenChange}
-			open={open}
+			onOpenChange={peek ? dismiss : onOpenChange}
+			open={open || peek}
 			position="fixed"
 		>
 			<SidePanel.Header
 				className="c-mx-1 c-px-2 unified-sidebar-header"
-				closeButtonProps={closeButtonProps}
+				closeButtonVisibility="keyboard"
 				data-qa-id="unifiedSidebarHeader"
 				messages={mergedHeaderMessages}
 				onBack={onBack}
 			>
 				<SidePanel.Title className="align-items-center c-my-0 d-flex">
-					<ClaySticker
+					<ClayButton
+						aria-expanded={open}
+						aria-label={togglerLabel}
 						borderless
-						className="c-mr-1"
-						data-qa-id="unifiedSidebarProductIcon"
-						displayType="outline"
+						className="c-mr-1 unified-sidebar-header-toggler"
+						data-qa-id="unifiedSidebarHeaderToggler"
+						displayType="secondary"
+						monospaced
+						onClick={() => onOpenChange?.(!open)}
+						size="sm"
+						title={togglerLabel}
 					>
-						<img alt="" className="c-mx-1" src={categoryImageUrl} />
-					</ClaySticker>
+						{peek && (
+							<img
+								alt=""
+								className="unified-sidebar-header-toggler-category-image"
+								src={categoryImageUrl}
+							/>
+						)}
+
+						<ClayIcon
+							symbol={
+								open
+									? 'product-menu-open'
+									: 'product-menu-closed'
+							}
+						/>
+					</ClayButton>
 
 					<span
 						className="c-ml-2 text-5 text-truncate"
@@ -120,16 +138,6 @@ export default function UnifiedSidebar({
 					>
 						{label}
 					</span>
-
-					{headerActions}
-
-					{Liferay.FeatureFlags['LPD-57922'] && !onBack && (
-						<UnifiedSidebarColorSchemeButton
-							className={headerActions ? 'c-ml-2' : 'c-ml-auto'}
-							colorScheme={colorScheme}
-							colorSchemeSessionKey={colorSchemeSessionKey}
-						/>
-					)}
 				</SidePanel.Title>
 			</SidePanel.Header>
 

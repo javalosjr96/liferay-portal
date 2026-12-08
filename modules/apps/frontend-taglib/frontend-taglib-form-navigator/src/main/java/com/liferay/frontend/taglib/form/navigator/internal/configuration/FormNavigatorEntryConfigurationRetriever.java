@@ -5,13 +5,18 @@
 
 package com.liferay.frontend.taglib.form.navigator.internal.configuration;
 
-import com.liferay.osgi.service.tracker.collections.map.ServiceTrackerMap;
-import com.liferay.osgi.service.tracker.collections.map.ServiceTrackerMapFactory;
-import com.liferay.portal.kernel.util.ListUtil;
+import com.liferay.portal.configuration.metatype.bnd.util.ConfigurableUtil;
+import com.liferay.portal.kernel.util.MapUtil;
 
-import java.util.List;
+import java.util.Dictionary;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 import org.osgi.framework.BundleContext;
+import org.osgi.framework.Constants;
+import org.osgi.framework.ServiceRegistration;
+import org.osgi.service.cm.ManagedServiceFactory;
 import org.osgi.service.component.annotations.Activate;
 import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Deactivate;
@@ -22,20 +27,23 @@ import org.osgi.service.component.annotations.Deactivate;
 @Component(service = FormNavigatorEntryConfigurationRetriever.class)
 public class FormNavigatorEntryConfigurationRetriever {
 
-	public List<String> getFormNavigatorEntryKeys(
+	public Set<String> getFormNavigatorEntryKeys(
 		String formNavigatorId, String categoryKey, String context) {
 
-		List<String> formNavigatorEntryKeys = null;
-
-		List<FormNavigatorEntryConfigurationParser>
-			formNavigatorEntryConfigurationParsers = ListUtil.fromCollection(
-				_serviceTrackerMap.getService(formNavigatorId));
+		Set<String> formNavigatorEntryKeys = null;
 
 		for (FormNavigatorEntryConfigurationParser
 				formNavigatorEntryConfigurationParser :
-					formNavigatorEntryConfigurationParsers) {
+					_formNavigatorEntryConfigurationParsers.values()) {
 
-			List<String> currentFormNavigatorEntryKeys =
+			if (!formNavigatorId.equals(
+					formNavigatorEntryConfigurationParser.
+						getFormNavigatorId())) {
+
+				continue;
+			}
+
+			Set<String> currentFormNavigatorEntryKeys =
 				formNavigatorEntryConfigurationParser.getFormNavigatorEntryKeys(
 					categoryKey, context);
 
@@ -51,34 +59,45 @@ public class FormNavigatorEntryConfigurationRetriever {
 
 	@Activate
 	protected void activate(BundleContext bundleContext) {
-		_serviceTrackerMap = ServiceTrackerMapFactory.openMultiValueMap(
-			bundleContext, FormNavigatorEntryConfigurationParser.class, null,
-			(serviceReference, emitter) -> {
-				FormNavigatorEntryConfigurationParser
-					formNavigatorEntryConfigurationParser =
-						bundleContext.getService(serviceReference);
-
-				emitter.emit(
-					formNavigatorEntryConfigurationParser.getFormNavigatorId());
-
-				bundleContext.ungetService(serviceReference);
-			});
+		_serviceRegistration = bundleContext.registerService(
+			ManagedServiceFactory.class,
+			new FormNavigatorConfigurationManagedServiceFactory(),
+			MapUtil.singletonDictionary(
+				Constants.SERVICE_PID,
+				FormNavigatorConfiguration.class.getName()));
 	}
 
 	@Deactivate
 	protected void deactivate() {
-		_serviceTrackerMap.close();
+		_serviceRegistration.unregister();
 	}
 
-	protected final void setServiceTrackerMap(
-		ServiceTrackerMap<String, List<FormNavigatorEntryConfigurationParser>>
-			serviceTrackerMap) {
+	private final Map<String, FormNavigatorEntryConfigurationParser>
+		_formNavigatorEntryConfigurationParsers = new ConcurrentHashMap<>();
+	private ServiceRegistration<ManagedServiceFactory> _serviceRegistration;
 
-		_serviceTrackerMap = serviceTrackerMap;
+	private class FormNavigatorConfigurationManagedServiceFactory
+		implements ManagedServiceFactory {
+
+		@Override
+		public void deleted(String pid) {
+			_formNavigatorEntryConfigurationParsers.remove(pid);
+		}
+
+		@Override
+		public String getName() {
+			return FormNavigatorConfiguration.class.getName();
+		}
+
+		@Override
+		public void updated(String pid, Dictionary<String, ?> dictionary) {
+			_formNavigatorEntryConfigurationParsers.put(
+				pid,
+				new FormNavigatorEntryConfigurationParser(
+					ConfigurableUtil.createConfigurable(
+						FormNavigatorConfiguration.class, dictionary)));
+		}
+
 	}
-
-	private ServiceTrackerMap
-		<String, List<FormNavigatorEntryConfigurationParser>>
-			_serviceTrackerMap;
 
 }

@@ -132,8 +132,17 @@ public class PlaywrightJUnitTestClass extends JUnitTestClass {
 	}
 
 	public String getSpecFilePath() {
-		Matcher matcher = _testFilePathPattern.matcher(
-			JenkinsResultsParserUtil.getCanonicalPath(getTestClassFile()));
+		String testClassFilePath = JenkinsResultsParserUtil.getCanonicalPath(
+			getTestClassFile());
+
+		Matcher matcher = _workspaceTestFilePathPattern.matcher(
+			testClassFilePath);
+
+		if (matcher.find()) {
+			return matcher.group("specFilePath");
+		}
+
+		matcher = _testFilePathPattern.matcher(testClassFilePath);
 
 		if (!matcher.find()) {
 			return null;
@@ -144,6 +153,17 @@ public class PlaywrightJUnitTestClass extends JUnitTestClass {
 
 	public String getWorkspaceName() {
 		return _workspaceName;
+	}
+
+	public String getWorkspaceSpecFilePath() {
+		Matcher matcher = _workspaceTestFilePathPattern.matcher(
+			JenkinsResultsParserUtil.getCanonicalPath(getTestClassFile()));
+
+		if (!matcher.find()) {
+			return null;
+		}
+
+		return matcher.group("workspaceSpecFilePath");
 	}
 
 	public boolean isAnalyticsCloudEnabled() {
@@ -199,14 +219,13 @@ public class PlaywrightJUnitTestClass extends JUnitTestClass {
 
 			_slaveLabel = slaveLabel;
 
-			_workspaceName = JenkinsResultsParserUtil.getProperty(
-				testProperties, "workspace.name");
+			_workspaceName = _getWorkspaceName(testProperties);
 		}
 		else {
 			_analyticsCloudEnabled = false;
 			_minimumSlaveRAM = null;
 			_slaveLabel = null;
-			_workspaceName = null;
+			_workspaceName = _getWorkspaceName(null);
 		}
 	}
 
@@ -270,6 +289,22 @@ public class PlaywrightJUnitTestClass extends JUnitTestClass {
 		return _testClassHistoriesMap;
 	}
 
+	private String _getWorkspaceName(Properties testProperties) {
+		Matcher matcher = _workspaceTestFilePathPattern.matcher(
+			JenkinsResultsParserUtil.getCanonicalPath(getTestClassFile()));
+
+		if (matcher.find()) {
+			return matcher.group("workspaceName");
+		}
+
+		if (testProperties == null) {
+			return null;
+		}
+
+		return JenkinsResultsParserUtil.getProperty(
+			testProperties, "workspace.name");
+	}
+
 	private boolean _hasStartAnalyticsCloud() {
 		File playwrightProjectDir = _getPlaywrightProjectDir();
 
@@ -300,6 +335,10 @@ public class PlaywrightJUnitTestClass extends JUnitTestClass {
 		"^\\s*start_analytics_cloud\\b", Pattern.MULTILINE);
 	private static final Pattern _testFilePathPattern = Pattern.compile(
 		".+/playwright/(setup|tests)/(?<specFilePath>.+)");
+	private static final Pattern _workspaceTestFilePathPattern =
+		Pattern.compile(
+			".+/workspaces/(?<workspaceSpecFilePath>(?<workspaceName>[^/]+)/" +
+				"playwright-custom/(?<specFilePath>.+))");
 
 	private final boolean _analyticsCloudEnabled;
 	private Long _averageDuration;

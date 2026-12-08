@@ -8,12 +8,12 @@ package com.liferay.frontend.js.spa.web.internal.servlet.taglib;
 import com.liferay.frontend.js.loader.modules.extender.esm.ESImportUtil;
 import com.liferay.frontend.js.spa.web.internal.configuration.SPAConfiguration;
 import com.liferay.osgi.util.StringPlus;
+import com.liferay.petra.string.StringBundler;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.configuration.metatype.bnd.util.ConfigurableUtil;
 import com.liferay.portal.configuration.module.configuration.ConfigurationProvider;
 import com.liferay.portal.kernel.json.JSONArray;
 import com.liferay.portal.kernel.json.JSONFactory;
-import com.liferay.portal.kernel.json.JSONObject;
 import com.liferay.portal.kernel.json.JSONUtil;
 import com.liferay.portal.kernel.language.Language;
 import com.liferay.portal.kernel.log.Log;
@@ -23,7 +23,7 @@ import com.liferay.portal.kernel.resource.bundle.ResourceBundleLoader;
 import com.liferay.portal.kernel.resource.bundle.ResourceBundleLoaderUtil;
 import com.liferay.portal.kernel.service.PortletLocalService;
 import com.liferay.portal.kernel.servlet.ServletResponseConstants;
-import com.liferay.portal.kernel.servlet.taglib.BaseJSPDynamicInclude;
+import com.liferay.portal.kernel.servlet.taglib.BaseDynamicInclude;
 import com.liferay.portal.kernel.servlet.taglib.DynamicInclude;
 import com.liferay.portal.kernel.servlet.taglib.aui.JSFragment;
 import com.liferay.portal.kernel.servlet.taglib.aui.ScriptData;
@@ -37,11 +37,11 @@ import com.liferay.portal.kernel.util.Portal;
 import com.liferay.portal.kernel.util.PortletKeys;
 import com.liferay.portal.kernel.util.PropsKeys;
 import com.liferay.portal.kernel.util.PropsUtil;
+import com.liferay.portal.kernel.util.Validator;
 import com.liferay.portal.kernel.util.WebKeys;
 import com.liferay.portal.url.builder.AbsolutePortalURLBuilder;
 import com.liferay.portal.url.builder.AbsolutePortalURLBuilderFactory;
 
-import jakarta.servlet.ServletContext;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
@@ -75,7 +75,7 @@ import org.osgi.util.tracker.ServiceTrackerCustomizer;
 	property = "dynamic.include.key=/html/common/themes/top_head.jsp#post",
 	service = DynamicInclude.class
 )
-public class SPATopHeadJSPDynamicInclude extends BaseJSPDynamicInclude {
+public class SPATopHeadJSPDynamicInclude extends BaseDynamicInclude {
 
 	@Override
 	public void include(
@@ -104,49 +104,25 @@ public class SPATopHeadJSPDynamicInclude extends BaseJSPDynamicInclude {
 			}
 		}
 
+		String initScript = null;
+
 		ResourceBundle resourceBundle = _getLanguageResourceBundle(
 			"frontend-js-spa-web", themeDisplay.getLocale());
 
-		JSONObject configJSONObject = JSONUtil.put(
-			"cacheExpirationTime", spaConfiguration.cacheExpirationTime()
-		).put(
-			"clearScreensCache",
-			GetterUtil.getBoolean(
-				httpServletRequest.getAttribute(
-					WebKeys.SINGLE_PAGE_APPLICATION_CLEAR_CACHE))
-		).put(
-			"debugEnabled", _log.isDebugEnabled()
-		).put(
-			"excludedPaths", excludedPathsJSONArray
-		).put(
-			"excludedTargetPortlets", _getExcludedTargetPortletsJSONArray()
-		).put(
-			"loginRedirect", _getLoginRedirect(httpServletRequest)
-		).put(
-			"navigationExceptionSelectors",
-			_getNavigationExceptionSelectors(spaConfiguration)
-		).put(
-			"portletsBlacklist",
-			_getPortletsBlacklistJSONArray(themeDisplay.getCompanyId())
-		).put(
-			"preloadCSS", spaConfiguration.preloadCSS()
-		).put(
-			"requestTimeout", spaConfiguration.requestTimeout()
-		).put(
-			"userNotification",
-			JSONUtil.put(
-				"message",
-				_language.get(
-					resourceBundle,
-					"it-looks-like-this-is-taking-longer-than-expected")
-			).put(
-				"timeout", spaConfiguration.userNotificationTimeout()
-			).put(
-				"title", _language.get(resourceBundle, "oops")
-			)
-		).put(
-			"validStatusCodes", _validStatusCodesJSONArray
-		);
+		if (Validator.isNull(_getLoginRedirect(httpServletRequest))) {
+			initScript = _initScripts.computeIfAbsent(
+				_getInitScriptKey(
+					httpServletRequest, resourceBundle, spaConfiguration,
+					themeDisplay),
+				initScriptKey -> _getInitScript(
+					excludedPathsJSONArray, httpServletRequest, resourceBundle,
+					spaConfiguration, themeDisplay));
+		}
+		else {
+			initScript = _getInitScript(
+				excludedPathsJSONArray, httpServletRequest, resourceBundle,
+				spaConfiguration, themeDisplay);
+		}
 
 		ScriptData initScriptData = new ScriptData();
 
@@ -157,7 +133,7 @@ public class SPATopHeadJSPDynamicInclude extends BaseJSPDynamicInclude {
 		initScriptData.append(
 			null,
 			new JSFragment(
-				"init(" + configJSONObject.toString() + ");",
+				initScript,
 				List.of(
 					ESImportUtil.getESImport(
 						absolutePortalURLBuilder,
@@ -205,21 +181,6 @@ public class SPATopHeadJSPDynamicInclude extends BaseJSPDynamicInclude {
 		_navigationExceptionSelectorTracker = null;
 	}
 
-	@Override
-	protected String getJspPath() {
-		return null;
-	}
-
-	@Override
-	protected Log getLog() {
-		return null;
-	}
-
-	@Override
-	protected ServletContext getServletContext() {
-		return null;
-	}
-
 	private JSONArray _getExcludedPathsJSONArray(
 		SPAConfiguration spaConfiguration) {
 
@@ -245,6 +206,101 @@ public class SPATopHeadJSPDynamicInclude extends BaseJSPDynamicInclude {
 	private JSONArray _getExcludedTargetPortletsJSONArray() {
 		return _jsonFactory.createJSONArray(
 			new String[] {PortletKeys.USERS_ADMIN, PortletKeys.SERVER_ADMIN});
+	}
+
+	private String _getInitScript(
+		JSONArray excludedPathsJSONArray, HttpServletRequest httpServletRequest,
+		ResourceBundle resourceBundle, SPAConfiguration spaConfiguration,
+		ThemeDisplay themeDisplay) {
+
+		String configJSON = JSONUtil.put(
+			"cacheExpirationTime", spaConfiguration.cacheExpirationTime()
+		).put(
+			"clearScreensCache",
+			GetterUtil.getBoolean(
+				httpServletRequest.getAttribute(
+					WebKeys.SINGLE_PAGE_APPLICATION_CLEAR_CACHE))
+		).put(
+			"debugEnabled", _log.isDebugEnabled()
+		).put(
+			"excludedPaths", excludedPathsJSONArray
+		).put(
+			"excludedTargetPortlets", _getExcludedTargetPortletsJSONArray()
+		).put(
+			"loginRedirect", _getLoginRedirect(httpServletRequest)
+		).put(
+			"navigationExceptionSelectors",
+			_getNavigationExceptionSelectors(spaConfiguration)
+		).put(
+			"portletsBlacklist",
+			_getPortletsBlacklistJSONArray(themeDisplay.getCompanyId())
+		).put(
+			"preloadCSS", spaConfiguration.preloadCSS()
+		).put(
+			"requestTimeout", spaConfiguration.requestTimeout()
+		).put(
+			"userNotification",
+			JSONUtil.put(
+				"message",
+				_language.get(
+					resourceBundle,
+					"it-looks-like-this-is-taking-longer-than-expected")
+			).put(
+				"timeout", spaConfiguration.userNotificationTimeout()
+			).put(
+				"title", _language.get(resourceBundle, "oops")
+			)
+		).put(
+			"validStatusCodes", _validStatusCodesJSONArray
+		).toString();
+
+		return "init(" + configJSON + ");";
+	}
+
+	private String _getInitScriptKey(
+		HttpServletRequest httpServletRequest, ResourceBundle resourceBundle,
+		SPAConfiguration spaConfiguration, ThemeDisplay themeDisplay) {
+
+		String[] customExcludedPaths = spaConfiguration.customExcludedPaths();
+
+		StringBundler sb = new StringBundler(
+			(ArrayUtil.getLength(customExcludedPaths) * 2) + 19);
+
+		sb.append(spaConfiguration.cacheExpirationTime());
+		sb.append(StringPool.NULL_CHAR);
+		sb.append(
+			GetterUtil.getBoolean(
+				httpServletRequest.getAttribute(
+					WebKeys.SINGLE_PAGE_APPLICATION_CLEAR_CACHE)));
+		sb.append(StringPool.NULL_CHAR);
+		sb.append(themeDisplay.getCompanyId());
+		sb.append(StringPool.NULL_CHAR);
+
+		if (customExcludedPaths != null) {
+			for (String customExcludedPath : customExcludedPaths) {
+				sb.append(customExcludedPath);
+				sb.append(StringPool.NULL_CHAR);
+			}
+		}
+
+		sb.append(_log.isDebugEnabled());
+		sb.append(StringPool.NULL_CHAR);
+		sb.append(
+			_language.get(
+				resourceBundle,
+				"it-looks-like-this-is-taking-longer-than-expected"));
+		sb.append(StringPool.NULL_CHAR);
+		sb.append(_getNavigationExceptionSelectors(spaConfiguration));
+		sb.append(StringPool.NULL_CHAR);
+		sb.append(spaConfiguration.preloadCSS());
+		sb.append(StringPool.NULL_CHAR);
+		sb.append(spaConfiguration.requestTimeout());
+		sb.append(StringPool.NULL_CHAR);
+		sb.append(_language.get(resourceBundle, "oops"));
+		sb.append(StringPool.NULL_CHAR);
+		sb.append(spaConfiguration.userNotificationTimeout());
+
+		return sb.toString();
 	}
 
 	private ResourceBundle _getLanguageResourceBundle(
@@ -392,6 +448,7 @@ public class SPATopHeadJSPDynamicInclude extends BaseJSPDynamicInclude {
 	private ConfigurationProvider _configurationProvider;
 
 	private List<String> _globalNavigationExceptionSelectors;
+	private final Map<String, String> _initScripts = new ConcurrentHashMap<>();
 
 	@Reference
 	private JSONFactory _jsonFactory;

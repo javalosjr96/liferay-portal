@@ -369,8 +369,21 @@ public class FormItemManager {
 			return;
 		}
 
-		if (_hasTypeInputFragmentEntryLink(fragmentEntryLinks)) {
-			throw new FormContainerParentItemRequiredException();
+		for (FragmentEntryLink fragmentEntryLink : fragmentEntryLinks) {
+			LayoutStructureItem layoutStructureItem =
+				layoutStructure.getLayoutStructureItemByFragmentEntryLinkId(
+					fragmentEntryLink.getFragmentEntryLinkId());
+
+			if ((layoutStructureItem != null) &&
+				_hasParentFormStyledLayoutStructureItem(
+					layoutStructureItem.getParentItemId(), layoutStructure)) {
+
+				continue;
+			}
+
+			if (_isTypeInputFragmentEntryLink(fragmentEntryLink)) {
+				throw new FormContainerParentItemRequiredException();
+			}
 		}
 	}
 
@@ -379,17 +392,16 @@ public class FormItemManager {
 			String parentItemId)
 		throws PortalException {
 
+		if (_hasParentFormStyledLayoutStructureItem(
+				parentItemId, layoutStructure)) {
+
+			return;
+		}
+
 		for (String itemId : itemIds) {
-			if (_hasChildFormStyledLayoutStructureItem(
-					itemId, layoutStructure)) {
-
-				continue;
+			if (!_isValidChild(itemId, layoutStructure)) {
+				throw new FormContainerParentItemRequiredException();
 			}
-
-			checkFormContainerParentItemRequired(
-				_fragmentEntryLinkManager.getChildrenFragmentEntryLinks(
-					Collections.singletonList(itemId), layoutStructure),
-				layoutStructure, parentItemId);
 		}
 	}
 
@@ -981,30 +993,6 @@ public class FormItemManager {
 			null);
 	}
 
-	private boolean _hasChildFormStyledLayoutStructureItem(
-		String itemId, LayoutStructure layoutStructure) {
-
-		LayoutStructureItem layoutStructureItem =
-			layoutStructure.getLayoutStructureItem(itemId);
-
-		if (Objects.equals(
-				layoutStructureItem.getItemType(),
-				LayoutDataItemTypeConstants.TYPE_FORM)) {
-
-			return true;
-		}
-
-		for (String childrenItemId : layoutStructureItem.getChildrenItemIds()) {
-			if (_hasChildFormStyledLayoutStructureItem(
-					childrenItemId, layoutStructure)) {
-
-				return true;
-			}
-		}
-
-		return false;
-	}
-
 	private boolean _hasParentFormStyledLayoutStructureItem(
 		String itemId, LayoutStructure layoutStructure) {
 
@@ -1030,27 +1018,57 @@ public class FormItemManager {
 			layoutStructureItem.getParentItemId(), layoutStructure);
 	}
 
-	private boolean _hasTypeInputFragmentEntryLink(
-		List<FragmentEntryLink> fragmentEntryLinks) {
+	private boolean _isTypeInputFragmentEntryLink(
+		FragmentEntryLink fragmentEntryLink) {
 
-		for (FragmentEntryLink fragmentEntryLink : fragmentEntryLinks) {
-			if (!Objects.equals(
-					fragmentEntryLink.getType(),
-					FragmentConstants.TYPE_INPUT)) {
+		if (!Objects.equals(
+				fragmentEntryLink.getType(), FragmentConstants.TYPE_INPUT)) {
 
-				continue;
-			}
+			return false;
+		}
 
-			Set<String> fragmentEntryLinkFieldTypes =
-				_fragmentEntryLinkManager.getFragmentEntryLinkFieldTypes(
-					fragmentEntryLink.getFragmentEntryLinkId());
+		Set<String> fragmentEntryLinkFieldTypes =
+			_fragmentEntryLinkManager.getFragmentEntryLinkFieldTypes(
+				fragmentEntryLink.getFragmentEntryLinkId());
 
-			if (!fragmentEntryLinkFieldTypes.contains("localizationSelect")) {
-				return true;
+		return !fragmentEntryLinkFieldTypes.contains("localizationSelect");
+	}
+
+	private boolean _isValidChild(
+			String itemId, LayoutStructure layoutStructure)
+		throws PortalException {
+
+		LayoutStructureItem layoutStructureItem =
+			layoutStructure.getLayoutStructureItem(itemId);
+
+		if (Objects.equals(
+				layoutStructureItem.getItemType(),
+				LayoutDataItemTypeConstants.TYPE_FORM)) {
+
+			return true;
+		}
+
+		if (layoutStructureItem instanceof FragmentStyledLayoutStructureItem) {
+			FragmentStyledLayoutStructureItem
+				fragmentStyledLayoutStructureItem =
+					(FragmentStyledLayoutStructureItem)layoutStructureItem;
+
+			if (_isTypeInputFragmentEntryLink(
+					_fragmentEntryLinkLocalService.getFragmentEntryLink(
+						fragmentStyledLayoutStructureItem.
+							getFragmentEntryLinkId()))) {
+
+				return false;
 			}
 		}
 
-		return false;
+		for (String childrenItemId : layoutStructureItem.getChildrenItemIds()) {
+			if (!_isValidChild(childrenItemId, layoutStructure)) {
+				return false;
+			}
+		}
+
+		return true;
 	}
 
 	@Reference

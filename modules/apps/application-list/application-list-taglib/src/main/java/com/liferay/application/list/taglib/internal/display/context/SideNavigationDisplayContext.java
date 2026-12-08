@@ -11,10 +11,7 @@ import com.liferay.application.list.PanelCategory;
 import com.liferay.application.list.constants.ApplicationListWebKeys;
 import com.liferay.application.list.constants.PanelCategoryKeys;
 import com.liferay.application.list.display.context.logic.PanelCategoryHelper;
-import com.liferay.item.selector.ItemSelector;
-import com.liferay.item.selector.criteria.URLItemSelectorReturnType;
 import com.liferay.petra.string.StringPool;
-import com.liferay.portal.kernel.module.service.Snapshot;
 import com.liferay.portal.kernel.portlet.LiferayPortletURL;
 import com.liferay.portal.kernel.portlet.RequestBackedPortletURLFactoryUtil;
 import com.liferay.portal.kernel.theme.ThemeDisplay;
@@ -23,7 +20,6 @@ import com.liferay.portal.kernel.util.LocaleUtil;
 import com.liferay.portal.kernel.util.SessionClicks;
 import com.liferay.portal.kernel.util.WebKeys;
 import com.liferay.product.navigation.product.menu.constants.ProductNavigationProductMenuPortletKeys;
-import com.liferay.site.item.selector.SiteItemSelectorCriterion;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -68,11 +64,6 @@ public class SideNavigationDisplayContext {
 			return Collections.emptyMap();
 		}
 
-		String itemSelectedEventName = String.format(
-			"_%s_selectSite",
-			ProductNavigationProductMenuPortletKeys.
-				PRODUCT_NAVIGATION_PRODUCT_MENU);
-
 		return HashMapBuilder.<String, Object>put(
 			"canonicalName", _panelCategory.getLabel(LocaleUtil.ENGLISH)
 		).put(
@@ -80,10 +71,6 @@ public class SideNavigationDisplayContext {
 			String.format(
 				"%s/product_icons/%s_sm.svg",
 				_themeDisplay.getPathThemeImages(), _panelCategory.getKey())
-		).put(
-			"colorScheme", _getColorScheme()
-		).put(
-			"colorSchemeSessionKey", _SESSION_KEY_COLOR_SCHEME
 		).put(
 			"expandedKeys", _getExpandedKeys()
 		).put(
@@ -122,25 +109,6 @@ public class SideNavigationDisplayContext {
 		).put(
 			"sidebarStateSessionKey", _SESSION_KEY_SIDEBAR_STATE
 		).put(
-			"siteAdministrationItemSelectedEventName", itemSelectedEventName
-		).put(
-			"siteAdministrationItemSelectorUrl",
-			() -> {
-				ItemSelector itemSelector = _itemSelectorSnapshot.get();
-
-				SiteItemSelectorCriterion siteItemSelectorCriterion =
-					new SiteItemSelectorCriterion();
-
-				siteItemSelectorCriterion.setDesiredItemSelectorReturnTypes(
-					new URLItemSelectorReturnType());
-
-				return String.valueOf(
-					itemSelector.getItemSelectorURL(
-						RequestBackedPortletURLFactoryUtil.create(
-							_httpServletRequest),
-						itemSelectedEventName, siteItemSelectorCriterion));
-			}
-		).put(
 			"visible", isVisible()
 		).build();
 	}
@@ -150,11 +118,6 @@ public class SideNavigationDisplayContext {
 			_httpServletRequest, _SESSION_KEY_SIDEBAR_STATE, "closed");
 
 		return Objects.equals(state, "open");
-	}
-
-	private String _getColorScheme() {
-		return SessionClicks.get(
-			_httpServletRequest, _SESSION_KEY_COLOR_SCHEME, "light");
 	}
 
 	private List<String> _getExpandedKeys() {
@@ -344,14 +307,9 @@ public class SideNavigationDisplayContext {
 		return scopePropsItems;
 	}
 
-	private static final String _SESSION_KEY_COLOR_SCHEME =
-		"com_liferay_application_list_taglib_SideNavigationColorScheme";
-
 	private static final String _SESSION_KEY_SIDEBAR_STATE =
 		"com.liferay.application.list_sidebarState";
 
-	private static final Snapshot<ItemSelector> _itemSelectorSnapshot =
-		new Snapshot<>(SideNavigationDisplayContext.class, ItemSelector.class);
 	private static final Map<String, String> _scopes = HashMapBuilder.put(
 		PanelCategoryKeys.CONTROL_PANEL_INSTANCE, "instance"
 	).put(

@@ -2,22 +2,16 @@ import * as API from 'shared/api';
 import AddWorkspaceForm from 'shared/components/workspaces/AddWorkspaceForm';
 import BasePage from 'settings/components/base-page/BasePage';
 import React from 'react';
-import {addAlert} from 'shared/actions/alerts';
+import {addAlert} from 'shared/util/alerts';
 import {Alert} from 'shared/types';
-import {compose, withHistory, withQuery} from 'shared/hoc';
+import {compose, withQuery} from 'shared/hoc';
 import {connect, ConnectedProps} from 'react-redux';
 import {Project} from 'shared/util/records';
-import {Routes, toRoute} from 'shared/util/router';
 import {updateProject} from 'shared/actions/projects';
-import {useCurrentUser} from 'shared/hooks/useCurrentUser';
 import {withProject} from 'shared/hoc/WithProject';
-
-type History = {
-	push: (path: string) => void;
-};
+import {usePageConfig} from 'shared/context/pageConfig';
 
 const connector = connect(null, {
-	addAlert,
 	updateProject,
 });
 
@@ -29,18 +23,15 @@ interface IWorkspaceProps
 	emailAddressDomains: string[];
 	groupId: string;
 	project: Project;
-	history: History;
 }
 
 export const Workspace: React.FC<IWorkspaceProps> = ({
-	addAlert,
 	emailAddressDomains,
 	groupId,
-	history,
 	project,
 	updateProject,
 }) => {
-	const currentUser = useCurrentUser();
+	const {currentUser, workspaceSettingsURL} = usePageConfig();
 
 	const handleSubmit = ({
 		emailAddressDomains,
@@ -61,11 +52,7 @@ export const Workspace: React.FC<IWorkspaceProps> = ({
 		)
 			.then(() => {
 				if (friendlyURL !== groupId) {
-					history.push(
-						toRoute(Routes.SETTINGS_WORKSPACE, {
-							groupId: friendlyURL || project.groupId,
-						})
-					);
+					Liferay.Util.navigate(workspaceSettingsURL);
 				}
 
 				addAlert({
@@ -108,7 +95,6 @@ export const Workspace: React.FC<IWorkspaceProps> = ({
 
 export default compose<React.ComponentType<any>>(
 	connector,
-	withHistory,
 	withProject(true),
 	withQuery(
 		({groupId}: {groupId: string}) =>

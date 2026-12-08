@@ -177,6 +177,7 @@ $cadmin-c-root: map-merge(
 		--cadmin-warning-l3: light-dark(#fff4ec, #331600),
 		--cadmin-warning: light-dark(#b95000, #ff7a14),
 		--cadmin-border-color: var(--cadmin-gray-200),
+		--cadmin-c-divider-color: var(--cadmin-secondary-l3),
 		--cadmin-box-shadow-lg:
 			unquote('0 1rem 3rem hsl(from var(--cadmin-black) h s l / 0.175)'),
 		--cadmin-box-shadow-sm:
@@ -191,11 +192,11 @@ $cadmin-c-root: map-merge(
 		--cadmin-component-active-color: var(--cadmin-white),
 		--cadmin-component-focus-box-shadow:
 			unquote(
-				'0 0 0 0.125rem var(--cadmin-white), 0 0 0 0.25rem var(--cadmin-primary-l1)'
+				'0 0 0 0.125rem light-dark(var(--cadmin-white), var(--cadmin-black)), 0 0 0 0.25rem light-dark(var(--cadmin-primary-l1), var(--cadmin-primary-d1))'
 			),
 		--cadmin-component-focus-inset-box-shadow:
 			unquote(
-				'inset 0 0 0 0.125rem var(--cadmin-primary-l1), inset 0 0 0 0.25rem var(--cadmin-white)'
+				'inset 0 0 0 0.125rem light-dark(var(--cadmin-primary-l1), var(--cadmin-primary-d1)), inset 0 0 0 0.25rem light-dark(var(--cadmin-white), var(--cadmin-black))'
 			),
 		--cadmin-body-background-color: var(--cadmin-white),
 		--cadmin-body-bg: var(--cadmin-body-background-color),
@@ -209,11 +210,11 @@ $cadmin-c-root: map-merge(
 		--cadmin-code-color: var(--cadmin-pink),
 		--cadmin-focus-ring-animation-from-box-shadow:
 			unquote(
-				'0 0 0 0.25rem var(--cadmin-white), 0 0 0 0.75rem var(--cadmin-primary-l2)'
+				'0 0 0 0.25rem light-dark(var(--cadmin-white), var(--cadmin-black)), 0 0 0 0.75rem light-dark(var(--cadmin-primary-l2), var(--cadmin-primary-d2))'
 			),
 		--cadmin-focus-ring-animation-to-box-shadow:
 			unquote(
-				'0 0 0 0.125rem var(--cadmin-white), 0 0 0 0.25rem var(--cadmin-primary-l0)'
+				'0 0 0 0.125rem light-dark(var(--cadmin-white), var(--cadmin-black)), 0 0 0 0.25rem light-dark(var(--cadmin-primary-l0), var(--cadmin-primary))'
 			),
 		--cadmin-btn-outline-secondary-border-color:
 			light-dark(var(--cadmin-secondary-l2), var(--cadmin-secondary)),
@@ -437,6 +438,7 @@ $cadmin-c-high-contrast: map-deep-merge(
 		--cadmin-secondary-l2: light-dark(#cdcdda, #a5a7bb),
 		--cadmin-secondary-l3: light-dark(#f0f0f4, #8b8da7),
 		--cadmin-secondary: light-dark(#28282f, #f6f6f8),
+		--cadmin-c-divider-color: var(--cadmin-secondary-l1),
 		--cadmin-success-d1: light-dark(#0e2a14, #a2e1b2),
 		--cadmin-success-d2: light-dark(#071309, #d9f2df),
 		--cadmin-success-l1: light-dark(#319b4b, #26783a),

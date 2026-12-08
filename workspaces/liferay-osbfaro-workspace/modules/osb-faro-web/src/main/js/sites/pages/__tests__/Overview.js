@@ -1,13 +1,8 @@
 import BasePage from 'shared/components/base-page';
-import client from 'shared/apollo/client';
 import Overview from '../Overview';
 import React from 'react';
-import {ApolloProvider} from '@apollo/client';
-import {ChannelContext} from 'shared/context/channel';
-import {cleanup, fireEvent, render} from '@testing-library/react';
-import {MemoryRouter, Route, Routes as RouterRoutes} from 'react-router-dom';
-import {mockChannelContext} from 'test/mock-channel-context';
-import {Routes} from 'shared/util/router';
+import {cleanup, fireEvent, render} from 'test/render';
+import {WorkspacePage} from 'test/mock-page-context';
 
 const MOCK_CONTEXT = {
 	rangeKey: {defaultValue: '30'},
@@ -22,34 +17,20 @@ const MOCK_CONTEXT = {
 	},
 };
 
+const BasePageContext = ({children}) => (
+	<BasePage.Context.Provider value={MOCK_CONTEXT}>
+		{children}
+	</BasePage.Context.Provider>
+);
+
 const renderOverview = () =>
 	render(
-		<ApolloProvider client={client}>
-			<MemoryRouter initialEntries={['/workspace/23/123123/sites']}>
-				<RouterRoutes>
-					<Route
-						element={
-							<ChannelContext.Provider
-								value={mockChannelContext()}
-							>
-								<BasePage.Context.Provider value={MOCK_CONTEXT}>
-									<Overview
-										channelName="Test Channel"
-										router={{
-											params: {
-												channelId: '123123',
-												groupId: '23',
-											},
-										}}
-									/>
-								</BasePage.Context.Provider>
-							</ChannelContext.Provider>
-						}
-						path={Routes.SITES}
-					/>
-				</RouterRoutes>
-			</MemoryRouter>
-		</ApolloProvider>
+		<WorkspacePage channelId="123123">
+			<Overview channelName="Test Channel" />
+		</WorkspacePage>,
+		{
+			wrapper: BasePageContext,
+		}
 	);
 
 describe('Sites Dashboard Overview', () => {
@@ -81,41 +62,14 @@ describe('Sites Dashboard Overview', () => {
 	});
 
 	it('render', () => {
-		const {container, getAllByText, getByLabelText, getByText} = render(
-			<ApolloProvider client={client}>
-				<MemoryRouter initialEntries={['/workspace/23/123123/sites']}>
-					<RouterRoutes>
-						<Route
-							element={
-								<ChannelContext.Provider
-									value={mockChannelContext()}
-								>
-									<BasePage.Context.Provider
-										value={MOCK_CONTEXT}
-									>
-										<Overview
-											channelName="Test Channel"
-											router={{
-												params: {
-													channelId: '123123',
-													groupId: '23',
-												},
-											}}
-										/>
-									</BasePage.Context.Provider>
-								</ChannelContext.Provider>
-							}
-							path={`${Routes.SITES}/*`}
-						/>
-					</RouterRoutes>
-				</MemoryRouter>
-			</ApolloProvider>
-		);
+		const {container, getAllByText, getByLabelText, getByText} =
+			renderOverview();
+
 		fireEvent.click(getByText(/^all visitors$/i));
 
 		expect(getAllByText(/^all visitors$/i)[1]).toBeTruthy();
-		expect(getByText(/^anonymous visitors$/i)).toBeTruthy();
-		expect(getByText(/^known visitors$/i)).toBeTruthy();
+		expect(getByText(/^anonymous visitors$/i)).toBeInTheDocument();
+		expect(getByText(/^known visitors$/i)).toBeInTheDocument();
 		expect(getByLabelText(/^view all pages$/i)).toBeInTheDocument();
 		expect(getByLabelText(/^view all search terms$/i)).toBeInTheDocument();
 		expect(getByLabelText(/^view all interests$/i)).toBeInTheDocument();

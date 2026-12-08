@@ -14,8 +14,10 @@ import com.liferay.commerce.inventory.model.CommerceInventoryWarehouseRel;
 import com.liferay.commerce.inventory.service.CommerceInventoryWarehouseLocalService;
 import com.liferay.commerce.inventory.service.CommerceInventoryWarehouseRelLocalService;
 import com.liferay.commerce.inventory.service.CommerceInventoryWarehouseService;
+import com.liferay.petra.lang.SafeCloseable;
 import com.liferay.petra.string.StringBundler;
 import com.liferay.portal.kernel.dao.orm.QueryUtil;
+import com.liferay.portal.kernel.lazy.referencing.LazyReferencingThreadLocal;
 import com.liferay.portal.kernel.model.Company;
 import com.liferay.portal.kernel.model.ResourceConstants;
 import com.liferay.portal.kernel.model.Role;
@@ -33,6 +35,7 @@ import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
 import com.liferay.portal.kernel.test.util.UserTestUtil;
+import com.liferay.portal.kernel.workflow.WorkflowConstants;
 import com.liferay.portal.test.rule.Inject;
 import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
 import com.liferay.portal.test.rule.PermissionCheckerMethodTestRule;
@@ -414,6 +417,51 @@ public class CommerceInventoryWarehouseServiceTest {
 			_commerceInventoryWarehouseService.
 				getCommerceInventoryWarehousesCount(
 					_user.getCompanyId(), false, null);
+		}
+	}
+
+	@Test
+	public void testGetOrAddEmptyCommerceInventoryWarehouse() throws Exception {
+		String externalReferenceCode = RandomTestUtil.randomString();
+
+		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
+				_user, PermissionCheckerFactoryUtil.create(_user));
+			SafeCloseable safeCloseable =
+				LazyReferencingThreadLocal.setEnabledWithSafeCloseable(true)) {
+
+			_commerceInventoryWarehouseService.
+				getOrAddEmptyCommerceInventoryWarehouse(externalReferenceCode);
+
+			Assert.fail();
+		}
+		catch (Exception exception) {
+			_assertMessage(
+				CommerceInventoryActionKeys.ADD_WAREHOUSE,
+				exception.getMessage(), _user.getUserId());
+		}
+
+		Assert.assertNull(
+			_commerceInventoryWarehouseLocalService.
+				fetchCommerceInventoryWarehouseByExternalReferenceCode(
+					externalReferenceCode, TestPropsValues.getCompanyId()));
+
+		_setResourcePermissions(
+			CommerceInventoryConstants.RESOURCE_NAME,
+			CommerceInventoryActionKeys.ADD_WAREHOUSE);
+
+		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
+				_user, PermissionCheckerFactoryUtil.create(_user));
+			SafeCloseable safeCloseable =
+				LazyReferencingThreadLocal.setEnabledWithSafeCloseable(true)) {
+
+			CommerceInventoryWarehouse commerceInventoryWarehouse =
+				_commerceInventoryWarehouseService.
+					getOrAddEmptyCommerceInventoryWarehouse(
+						externalReferenceCode);
+
+			Assert.assertEquals(
+				WorkflowConstants.STATUS_EMPTY,
+				commerceInventoryWarehouse.getStatus());
 		}
 	}
 

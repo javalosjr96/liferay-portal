@@ -168,6 +168,7 @@ JavaStaticMethodCheck | .java | Finds cases where methods are unnecessarily decl
 JavaStaticVariableDependencyCheck | .java | Checks that static variables in the same class that depend on each other are correctly defined. |
 [JavaStopWatchCheck](check/java_stop_watch_check.md#javastopwatchcheck) | .java | Checks for potential NullPointerException when using `StopWatch`. |
 JavaStringStartsWithSubstringCheck | .java | Checks for uses of `contains` followed by `substring`, which should be `startsWith` instead. |
+[JavaSystemBundleContextCheck](check/java_system_bundle_context_check.md#javasystembundlecontextcheck) | .java | Finds cases where the bundle's own `BundleContext` should be used (instead of `SystemBundleUtil.getBundleContext()`). |
 JavaSystemEventAnnotationCheck | .java | Finds missing method `setDeletionSystemEventStagedModelTypes` in class with annotation @SystemEvent. |
 JavaSystemExceptionCheck | .java | Finds unnecessary SystemExceptions. |
 JavaTaglibMethodCheck | .java | Checks that a `*Tag` class has a `set*` and `get*` or `is*` method for each attribute. |
@@ -199,7 +200,7 @@ ModifiedMethodCheck | .java | Checks for incorrect `modified` method with `@Modi
 ModifiedServiceMethodCheck | .java | Checks for incorrect delegation to a sequence of `removedService()` and `addingService()` calls within `modifiedService()`. |
 NestedFieldAnnotationCheck | .java | Checks for `nested.field.support` in the `property` attribute of the `Component` annotation. |
 [NullAssertionInIfStatementCheck](check/null_assertion_in_if_statement_check.md#nullassertioninifstatementcheck) | .java | Verifies that null check should always be first in if-statement. |
-OSGiCommandsCheck | .java | Perform several checks on `*OSGiCommands` classes. |
+[OSGiCommandsCheck](check/osgi_commands_check.md#osgicommandscheck) | .java | Performs several checks on Gogo commands and `*OSGiCommands` classes. |
 PackageinfoBNDExportPackageCheck | packageinfo | Finds legacy `packageinfo` files. |
 PackageinfoBreakingChangeCommitMessageCheck | packageinfo | Checks that commit message should contain the schematized breaking changes. |
 PersistenceCallCheck | .java, .jsp, .jspf, .jspx, .tag, .tpl, or .vm | Finds illegal persistence calls across component boundaries. |

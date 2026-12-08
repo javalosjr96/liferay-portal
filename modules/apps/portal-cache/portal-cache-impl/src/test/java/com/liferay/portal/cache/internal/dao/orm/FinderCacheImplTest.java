@@ -47,6 +47,7 @@ import org.junit.Test;
 
 import org.osgi.framework.BundleContext;
 import org.osgi.framework.Filter;
+import org.osgi.framework.ServiceRegistration;
 
 /**
  * @author Preston Crary
@@ -101,9 +102,10 @@ public class FinderCacheImplTest {
 		Map<String, PortalCache<Serializable, Serializable>> portalCaches =
 			ReflectionTestUtil.getFieldValue(finderCacheImpl, "_portalCaches");
 
-		Assert.assertEquals(portalCaches.toString(), 1, portalCaches.size());
 		Assert.assertSame(
 			portalCache, portalCaches.get(FinderCacheImplTest.class.getName()));
+
+		Assert.assertEquals(portalCaches.toString(), 1, portalCaches.size());
 
 		finderCacheImpl.notifyPortalCacheRemoved(
 			portalCache.getPortalCacheName());
@@ -301,6 +303,11 @@ public class FinderCacheImplTest {
 				(proxy, method, args) -> {
 					if (Objects.equals(method.getName(), "createFilter")) {
 						return ProxyFactory.newDummyInstance(Filter.class);
+					}
+
+					if (Objects.equals(method.getName(), "registerService")) {
+						return ProxyFactory.newDummyInstance(
+							ServiceRegistration.class);
 					}
 
 					return null;

@@ -65,7 +65,6 @@ public class NamespaceServletRequestTest {
 		Map<String, String[]> parameterMap =
 			dynamicServletRequest.getParameterMap();
 
-		Assert.assertEquals(parameterMap.toString(), 3, parameterMap.size());
 		Assert.assertArrayEquals(
 			new String[] {parameterValue1}, parameterMap.get(parameterName1));
 		Assert.assertArrayEquals(
@@ -73,13 +72,15 @@ public class NamespaceServletRequestTest {
 		Assert.assertArrayEquals(
 			new String[] {parameterValue3}, parameterMap.get(parameterName3));
 
+		Assert.assertEquals(parameterMap.toString(), 3, parameterMap.size());
+
 		Set<String> attributeNames = SetUtil.fromEnumeration(
 			dynamicServletRequest.getAttributeNames());
 
-		Assert.assertEquals(
-			attributeNames.toString(), 1, attributeNames.size());
 		Assert.assertTrue(
 			attributeNames.toString(), attributeNames.contains(attributeName));
+		Assert.assertEquals(
+			attributeNames.toString(), 1, attributeNames.size());
 
 		Assert.assertEquals(
 			attributeValue, dynamicServletRequest.getAttribute(attributeName));

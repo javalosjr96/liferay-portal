@@ -312,9 +312,6 @@ public class CompanyKeyResolverImplTest {
 
 				List<LogEntry> logEntries = logCapture.getLogEntries();
 
-				Assert.assertEquals(
-					logEntries.toString(), 1, logEntries.size());
-
 				LogEntry logEntry = logEntries.get(0);
 
 				Assert.assertEquals(
@@ -323,6 +320,9 @@ public class CompanyKeyResolverImplTest {
 						"identifier is set to an unusable value for company ",
 						_COMPANY_ID_1),
 					logEntry.getMessage());
+
+				Assert.assertEquals(
+					logEntries.toString(), 1, logEntries.size());
 			}
 
 			ReflectionTestUtil.setFieldValue(
@@ -351,19 +351,15 @@ public class CompanyKeyResolverImplTest {
 				Assert.assertFalse(
 					companyKeyResolverImpl.isEnabled(_COMPANY_ID_1));
 
+				_mockCompanyKEKIdentifier(StringPool.SPACE);
+
+				Assert.assertFalse(
+					companyKeyResolverImpl.isEnabled(_COMPANY_ID_1));
+
 				List<LogEntry> logEntries = logCapture.getLogEntries();
 
 				Assert.assertEquals(
-					logEntries.toString(), 1, logEntries.size());
-
-				LogEntry logEntry = logEntries.get(0);
-
-				Assert.assertEquals(
-					StringBundler.concat(
-						"The company key is stored in plaintext in FIPS mode ",
-						"because the KEK identifier is not configured for ",
-						"company ", _COMPANY_ID_1),
-					logEntry.getMessage());
+					logEntries.toString(), 0, logEntries.size());
 			}
 		}
 	}

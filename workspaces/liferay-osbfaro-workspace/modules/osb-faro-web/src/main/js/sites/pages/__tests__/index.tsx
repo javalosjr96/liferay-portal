@@ -1,32 +1,29 @@
-import mockStore from 'test/mock-store';
 import React from 'react';
-import {Dashboard} from '../index';
-import {MemoryRouter} from 'react-router-dom';
-import {Provider} from 'react-redux';
-import {render, screen} from '@testing-library/react';
-import {useLDPEnabled} from 'shared/hooks/useLDPEnabled';
+import {
+	Dashboard,
+	INTERESTS_TAB_ID,
+	OVERVIEW_TAB_ID,
+	PAGES_TAB_ID,
+	SEARCH_TERMS_TAB_ID,
+} from '../index';
+import {mockCurrentUser, WorkspacePage} from 'test/mock-page-context';
+import {render, screen} from 'test/render';
+import {Router} from 'shared/types';
+import {UserRoleNames} from 'shared/util/constants';
 
 jest.mock('shared/components/download-report/DownloadCSVReport', () => ({
 	__esModule: true,
-	default: () => null,
+	default: ({type}: {type: string}) => (
+		<div data-testid={`csv-report-${type}`} />
+	),
 }));
 
 jest.mock('shared/components/download-report/DownloadPDFReport', () => ({
 	__esModule: true,
-	default: () => null,
+	default: () => <div data-testid="pdf-report" />,
 }));
 
 jest.mock('shared/components/Loading', () => ({
-	__esModule: true,
-	default: () => null,
-}));
-
-jest.mock('shared/components/RouteNotFound', () => ({
-	__esModule: true,
-	default: () => null,
-}));
-
-jest.mock('route-middleware/BundleRouter', () => ({
 	__esModule: true,
 	default: () => null,
 }));
@@ -66,6 +63,8 @@ jest.mock('shared/components/SegmentDropdown', () => ({
 }));
 
 jest.mock('shared/context/channel', () => ({
+	__esModule: true,
+	...jest.requireActual('shared/context/channel'),
 	useChannelContext: () => ({selectedChannel: {name: 'test channel'}}),
 }));
 
@@ -73,21 +72,10 @@ jest.mock('shared/context/dataSources', () => ({
 	useDataSources: () => ({empty: false, error: false, loading: false}),
 }));
 
-jest.mock('shared/hooks/useCurrentUser', () => ({
-	useCurrentUser: () => ({isAdmin: () => false}),
-}));
-
-jest.mock('shared/hooks/useLDPEnabled', () => ({
-	useLDPEnabled: jest.fn(),
-}));
-
-jest.mock('react-router-dom', () => ({
-	...jest.requireActual('react-router-dom'),
-	useParams: () => ({channelId: '456', groupId: '789'}),
-}));
+beforeEach(() => mockCurrentUser({roleName: UserRoleNames.Member}));
 
 describe('Dashboard', () => {
-	const router = {
+	const router: Router = {
 		params: {
 			channelId: '456',
 			groupId: '789',
@@ -95,46 +83,40 @@ describe('Dashboard', () => {
 		query: {},
 	};
 
-	it('shows the account filter for LDP workspaces', () => {
-		(useLDPEnabled as jest.Mock).mockReturnValue(true);
-
+	const renderDashboard = ({
+		tabId = OVERVIEW_TAB_ID,
+		...pageProps
+	}: {
+		[name: string]: unknown;
+		tabId?: string;
+	} = {}) =>
 		render(
-			<Provider store={mockStore()}>
-				<MemoryRouter>
-					<Dashboard router={router as any} />
-				</MemoryRouter>
-			</Provider>
+			<WorkspacePage channelId="456" groupId="789" {...pageProps}>
+				<Dashboard
+					renderContent={() => null}
+					router={router}
+					tabId={tabId}
+				/>
+			</WorkspacePage>
 		);
 
-		expect(screen.queryByTestId('filter-by-account')).toBeTruthy();
+	it('shows the account filter for LDP workspaces', () => {
+		renderDashboard({ldpEnabled: true});
+
+		expect(screen.getByTestId('filter-by-account')).toBeInTheDocument();
 	});
 
 	it('hides the account filter for non-LDP workspaces', () => {
-		(useLDPEnabled as jest.Mock).mockReturnValue(false);
-
-		render(
-			<Provider store={mockStore()}>
-				<MemoryRouter>
-					<Dashboard router={router as any} />
-				</MemoryRouter>
-			</Provider>
-		);
+		renderDashboard({ldpEnabled: false});
 
 		expect(screen.queryByTestId('filter-by-account')).toBeNull();
 	});
 
-	it('seeds the account filter from the accountId/accountName URL query params', () => {
-		(useLDPEnabled as jest.Mock).mockReturnValue(true);
-
-		render(
-			<Provider store={mockStore()}>
-				<MemoryRouter
-					initialEntries={['/?accountId=100&accountName=Account+100']}
-				>
-					<Dashboard router={router as any} />
-				</MemoryRouter>
-			</Provider>
-		);
+	it('seeds the account filter from the accountId/accountName page params', () => {
+		renderDashboard({
+			ldpEnabled: true,
+			params: {accountId: '100', accountName: 'Account 100'},
+		});
 
 		expect(screen.getByTestId('filter-by-account')).toHaveAttribute(
 			'data-initial-account-id',
@@ -147,45 +129,22 @@ describe('Dashboard', () => {
 	});
 
 	it('shows the segment filter for LDP workspaces', () => {
-		(useLDPEnabled as jest.Mock).mockReturnValue(true);
+		renderDashboard({ldpEnabled: true});
 
-		render(
-			<Provider store={mockStore()}>
-				<MemoryRouter>
-					<Dashboard router={router as any} />
-				</MemoryRouter>
-			</Provider>
-		);
-
-		expect(screen.queryByTestId('filter-by-segment')).toBeTruthy();
+		expect(screen.getByTestId('filter-by-segment')).toBeInTheDocument();
 	});
 
 	it('hides the segment filter for non-LDP workspaces', () => {
-		(useLDPEnabled as jest.Mock).mockReturnValue(false);
-
-		render(
-			<Provider store={mockStore()}>
-				<MemoryRouter>
-					<Dashboard router={router as any} />
-				</MemoryRouter>
-			</Provider>
-		);
+		renderDashboard({ldpEnabled: false});
 
 		expect(screen.queryByTestId('filter-by-segment')).toBeNull();
 	});
 
-	it('seeds the segment filter from the segmentId/segmentName URL query params', () => {
-		(useLDPEnabled as jest.Mock).mockReturnValue(true);
-
-		render(
-			<Provider store={mockStore()}>
-				<MemoryRouter
-					initialEntries={['/?segmentId=100&segmentName=Segment+100']}
-				>
-					<Dashboard router={router as any} />
-				</MemoryRouter>
-			</Provider>
-		);
+	it('seeds the segment filter from the segmentId/segmentName page params', () => {
+		renderDashboard({
+			ldpEnabled: true,
+			params: {segmentId: '100', segmentName: 'Segment 100'},
+		});
 
 		expect(screen.getByTestId('filter-by-segment')).toHaveAttribute(
 			'data-initial-segment-id',
@@ -195,5 +154,22 @@ describe('Dashboard', () => {
 			'data-initial-segment-name',
 			'Segment 100'
 		);
+	});
+
+	it.each([
+		[OVERVIEW_TAB_ID, 'pdf-report'],
+		[PAGES_TAB_ID, 'csv-report-page'],
+		[SEARCH_TERMS_TAB_ID, 'csv-report-search-terms'],
+	])('shows the report of the %s tab', (tabId, testId) => {
+		renderDashboard({tabId});
+
+		expect(screen.getByTestId(testId)).toBeInTheDocument();
+	});
+
+	it('shows no report on a tab without one', () => {
+		renderDashboard({tabId: INTERESTS_TAB_ID});
+
+		expect(screen.queryByTestId('pdf-report')).toBeNull();
+		expect(screen.queryByTestId(/^csv-report/)).toBeNull();
 	});
 });

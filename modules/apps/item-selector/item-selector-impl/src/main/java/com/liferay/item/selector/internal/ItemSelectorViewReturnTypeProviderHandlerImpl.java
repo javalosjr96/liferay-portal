@@ -9,6 +9,7 @@ import com.liferay.item.selector.ItemSelectorReturnType;
 import com.liferay.item.selector.ItemSelectorView;
 import com.liferay.item.selector.ItemSelectorViewReturnTypeProvider;
 import com.liferay.item.selector.ItemSelectorViewReturnTypeProviderHandler;
+import com.liferay.osgi.service.tracker.collections.ActivationScope;
 import com.liferay.osgi.service.tracker.collections.map.ServiceTrackerMap;
 import com.liferay.osgi.service.tracker.collections.map.ServiceTrackerMapFactory;
 import com.liferay.portal.kernel.util.GetterUtil;
@@ -84,10 +85,9 @@ public class ItemSelectorViewReturnTypeProviderHandlerImpl
 	protected void activate(BundleContext bundleContext) {
 		_bundleContext = bundleContext;
 
-		_itemSelectorViewKeyServiceTrackerMap =
+		_itemSelectorViewKeyServiceTrackerMap = _activationScope.add(
 			ServiceTrackerMapFactory.openSingleValueMap(
-				bundleContext,
-				(Class<ItemSelectorView<?>>)(Class<?>)ItemSelectorView.class,
+				bundleContext, ItemSelectorView.class,
 				"(item.selector.view.key=*)",
 				(serviceReference, emitter) -> {
 					String itemSelectorViewKey = GetterUtil.getString(
@@ -129,20 +129,20 @@ public class ItemSelectorViewReturnTypeProviderHandlerImpl
 						String key) {
 					}
 
-				});
+				}));
 
-		_serviceTrackerMap = ServiceTrackerMapFactory.openMultiValueMap(
-			bundleContext, ItemSelectorViewReturnTypeProvider.class,
-			"item.selector.view.key");
+		_serviceTrackerMap = _activationScope.add(
+			ServiceTrackerMapFactory.openMultiValueMap(
+				bundleContext, ItemSelectorViewReturnTypeProvider.class,
+				"item.selector.view.key"));
 	}
 
 	@Deactivate
 	protected void deactivate() {
-		_serviceTrackerMap.close();
-
-		_itemSelectorViewKeyServiceTrackerMap.close();
+		_activationScope.close();
 	}
 
+	private final ActivationScope _activationScope = new ActivationScope();
 	private BundleContext _bundleContext;
 	private ServiceTrackerMap<String, String>
 		_itemSelectorViewKeyServiceTrackerMap;

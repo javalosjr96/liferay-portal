@@ -7,14 +7,29 @@ set -o pipefail
 function main {
 	local diff_range=""
 	local dry_run=false
+	local groups=""
 	local json=false
+	local pathspecs=(.)
 	local staged=false
 
 	while [ ${#} -gt 0 ]
 	do
-		if [[ ${1} == --dry-run ]]
+		if [[ ${1} == -- ]]
+		then
+			if [ ${#} -gt 1 ]
+			then
+				pathspecs=("${@:2}")
+			fi
+
+			break
+		elif [[ ${1} == --dry-run ]]
 		then
 			dry_run=true
+		elif [[ ${1} == --groups ]]
+		then
+			groups=${2:-}
+
+			shift
 		elif [[ ${1} == --help ]]
 		then
 			_print_help
@@ -105,7 +120,7 @@ function main {
 
 	local diff_file=${work_dir}/review.diff
 
-	_write_diff_file ${diff_args} > ${diff_file}
+	_write_diff_file ${diff_args} "${pathspecs[@]}" > ${diff_file}
 
 	if [ ! -s ${diff_file} ]
 	then
@@ -127,7 +142,7 @@ function main {
 	then
 		echo "Range:  ${diff_label}"
 		echo "Rules:  ${reviewer_dir}/rules"
-		echo "Groups: $(_get_group_labels "${reviewed_files}" | tr "\n" " ")"
+		echo "Groups: $(_get_group_labels "${reviewed_files}" "${groups}" | tr "\n" " ")"
 		echo "Files:"
 		echo "${reviewed_files}" | sed "s/^/  /"
 		echo ""
@@ -149,12 +164,17 @@ function main {
 	local pids=()
 	local reviewed_rule_files=""
 
-	for group_label in $(_get_group_labels "${reviewed_files}")
+	for group_label in $(_get_group_labels "${reviewed_files}" "${groups}")
 	do
 		group_rule_files=$(_get_group_rule_files ${group_label} ${reviewer_dir}/rules)
 		reviewed_rule_files+=" ${group_rule_files}"
 
 		_review_group ${group_label} "${group_rule_files}" ${repo_root} ${reviewer_dir} ${work_dir} &
+
+		if [ ${#pids[@]} -eq 0 ]
+		then
+			sleep 10
+		fi
 
 		pids+=(${!})
 	done
@@ -213,12 +233,18 @@ function main {
 
 function _get_group_labels {
 	local reviewed_files=${1}
+	local groups=${2}
 
 	local group
 	local kinds
 
 	for group in "${_GROUPS[@]}"
 	do
+		if [[ ! -z ${groups} ]] && [[ ,${groups}, != *,${group%%|*},* ]]
+		then
+			continue
+		fi
+
 		kinds=${group##*|}
 
 		if [[ ${kinds} == all ]] || _has_file_kind "${reviewed_files}" ${kinds}
@@ -315,12 +341,14 @@ function _is_regenerated_workspace_file {
 }
 
 function _print_help {
-	echo "Usage: review.sh [--dry-run] [--json] [--staged | <range>]"
+	echo "Usage: review.sh [--dry-run] [--groups <group,...>] [--json] [--staged | <range>] [-- <path>...]"
 	echo ""
 	echo "  --dry-run  Print the filtered diff and the rule groups without calling the model."
+	echo "  --groups   Review only the named rule groups, such as naming-1,ordering-1."
 	echo "  --json     Print the merged verdict as JSON."
 	echo "  --staged   Review the staged changes instead of the branch."
 	echo "  <range>    Review a Git range, such as HEAD~3..HEAD. The default is the merge base with the base branch to HEAD."
+	echo "  <path>     Review only these paths of the range. The default is every changed path."
 }
 
 function _print_report {
@@ -369,9 +397,11 @@ function _review_group {
 
 	echo "{\"chance\": 0, \"cost\": 0, \"group\": \"${group_label}\", \"seconds\": 0, \"tokens\": {\"cache_read\": 0, \"cache_write\": 0, \"input\": 0, \"output\": 0}, \"violations\": []}" > ${group_json}
 
-	local prompt
+	local prompt="# Rules
 
-	prompt="Review the diff below against the rules below, on behalf of the reviewer whose style guide follows. Work through the rules one at a time and check the whole diff against each before moving to the next, so no rule is skipped. Flag violations of these rules only: a rule outside this set is covered by another reviewer, so leave its violations out even when you notice them.
+$(awk 'FNR == 1 && NR > 1 {print ""} {print}' ${rule_files})"
+
+	local shared="Review the diff below against the rules in the user message, on behalf of the reviewer whose style guide follows. Work through the rules one at a time and check the whole diff against each before moving to the next, so no rule is skipped. Flag violations of these rules only: a rule outside this set is covered by another reviewer, so leave its violations out even when you notice them.
 
 For a naming, ordering, or convention question the diff cannot settle, run \`git grep --cached <pattern>\` against the checkout at ${repo_root} before deciding, and read a changed file only when the diff lacks the context to decide. Always pass --cached. Use at most eight tool calls in total, and decide from the diff when they run out.
 
@@ -385,24 +415,25 @@ The chance is your confidence, from 0 to 100, that the reviewer closes a pull re
 
 $(cat ${reviewer_dir}/STYLE.md)
 
-# Rules
-
-$(awk 'FNR == 1 && NR > 1 {print ""} {print}' ${rule_files})
-
 # Diff
 
 $(cat ${work_dir}/review.diff)"
 
 	local raw
 
-	raw=$(echo "${prompt}" | claude \
+	raw=$(echo "${prompt}" | CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 CLAUDE_CODE_DISABLE_CLAUDE_MDS=1 claude \
 		--add-dir ${repo_root} \
 		--allowed-tools "Bash(git grep:*)" Grep Read \
+		--append-system-prompt "${shared}" \
+		--disable-slash-commands \
+		--exclude-dynamic-system-prompt-sections \
 		--json-schema "${_JSON_SCHEMA}" \
 		--model ${_MODEL} \
 		--no-session-persistence \
 		--output-format json \
 		--print \
+		--setting-sources project \
+		--strict-mcp-config \
 		--tools Bash Grep Read 2> ${work_dir}/${group_label}.err || true)
 
 	if ! echo "${raw}" | jq --exit-status ".structured_output | has(\"violations\")" > /dev/null 2>&1
@@ -422,6 +453,7 @@ $(cat ${work_dir}/review.diff)"
 
 function _write_diff_file {
 	local diff_args=${1}
+	local pathspecs=("${@:2}")
 
 	local grep_ref=${diff_args##*..}
 
@@ -436,7 +468,7 @@ function _write_diff_file {
 
 	owned_workspace_paths_regex=$(_get_owned_workspace_paths_regex)
 
-	for reviewed_file in $(git diff --name-only ${diff_args} -- .)
+	for reviewed_file in $(git diff --name-only ${diff_args} -- "${pathspecs[@]}")
 	do
 		if _is_regenerated_workspace_file "${owned_workspace_paths_regex}" ${reviewed_file} ||
 		   git grep --ignore-case --quiet "@generated" ${grep_ref} -- ":(top)${reviewed_file}" 2> /dev/null
@@ -445,7 +477,7 @@ function _write_diff_file {
 		fi
 	done
 
-	git diff --unified=1 ${diff_args} -- . | awk \
+	git diff --unified=1 ${diff_args} -- "${pathspecs[@]}" | awk \
 		-v generated_files="${generated_files}|" \
 		-v ignored_filenames="${_IGNORED_FILENAMES}" \
 		-v ignored_patterns="${_IGNORED_PATTERNS}" \

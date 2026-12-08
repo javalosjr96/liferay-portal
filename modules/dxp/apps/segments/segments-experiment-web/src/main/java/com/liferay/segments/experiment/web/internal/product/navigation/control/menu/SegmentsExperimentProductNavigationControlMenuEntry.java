@@ -8,6 +8,7 @@ package com.liferay.segments.experiment.web.internal.product.navigation.control.
 import com.liferay.analytics.settings.rest.manager.AnalyticsSettingsManager;
 import com.liferay.frontend.taglib.clay.servlet.taglib.ButtonTag;
 import com.liferay.frontend.taglib.clay.servlet.taglib.IconTag;
+import com.liferay.osgi.service.tracker.collections.ActivationScope;
 import com.liferay.petra.reflect.ReflectionUtil;
 import com.liferay.petra.string.StringBundler;
 import com.liferay.petra.string.StringPool;
@@ -43,13 +44,16 @@ import com.liferay.portal.template.react.renderer.ReactRenderer;
 import com.liferay.product.navigation.control.menu.BaseProductNavigationControlMenuEntry;
 import com.liferay.product.navigation.control.menu.ProductNavigationControlMenuEntry;
 import com.liferay.product.navigation.control.menu.constants.ProductNavigationControlMenuCategoryKeys;
+import com.liferay.segments.constants.SegmentsEntryConstants;
 import com.liferay.segments.constants.SegmentsPortletKeys;
 import com.liferay.segments.experiment.web.internal.constants.ProductNavigationControlMenuEntryConstants;
 import com.liferay.segments.experiment.web.internal.events.LogoutPreAction;
 import com.liferay.segments.experiment.web.internal.template.SegmentsExperimentTemplateContextContributor;
 import com.liferay.segments.manager.SegmentsExperienceManager;
+import com.liferay.segments.model.SegmentsEntry;
 import com.liferay.segments.model.SegmentsExperience;
 import com.liferay.segments.model.SegmentsExperiment;
+import com.liferay.segments.service.SegmentsEntryLocalService;
 import com.liferay.segments.service.SegmentsExperienceLocalService;
 import com.liferay.segments.service.SegmentsExperimentService;
 import com.liferay.taglib.util.BodyBottomTag;
@@ -68,10 +72,10 @@ import java.io.Writer;
 
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.ResourceBundle;
 
 import org.osgi.framework.BundleContext;
-import org.osgi.framework.ServiceRegistration;
 import org.osgi.service.component.annotations.Activate;
 import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Deactivate;
@@ -226,6 +230,24 @@ public class SegmentsExperimentProductNavigationControlMenuEntry
 			return false;
 		}
 
+		SegmentsExperience segmentsExperience =
+			_segmentsExperienceLocalService.fetchSegmentsExperience(
+				_getSelectedSegmentsExperienceId(httpServletRequest));
+
+		if (segmentsExperience != null) {
+			SegmentsEntry segmentsEntry =
+				_segmentsEntryLocalService.fetchSegmentsEntry(
+					segmentsExperience.getSegmentsEntryId());
+
+			if ((segmentsEntry != null) &&
+				Objects.equals(
+					segmentsEntry.getSource(),
+					SegmentsEntryConstants.SOURCE_AUDIENCE)) {
+
+				return false;
+			}
+		}
+
 		PortalPreferences portalPreferences =
 			PortletPreferencesFactoryUtil.getPortalPreferences(
 				httpServletRequest);
@@ -256,21 +278,21 @@ public class SegmentsExperimentProductNavigationControlMenuEntry
 		_portletNamespace = _portal.getPortletNamespace(
 			SegmentsPortletKeys.SEGMENTS_EXPERIMENT);
 
-		_logoutPreActionServiceRegistration = bundleContext.registerService(
-			LifecycleAction.class, new LogoutPreAction(this),
-			MapUtil.singletonDictionary("key", "logout.events.pre"));
-		_templateContextContributorServiceRegistration =
+		_activationScope.add(
+			bundleContext.registerService(
+				LifecycleAction.class, new LogoutPreAction(this),
+				MapUtil.singletonDictionary("key", "logout.events.pre")));
+		_activationScope.add(
 			bundleContext.registerService(
 				TemplateContextContributor.class,
 				new SegmentsExperimentTemplateContextContributor(this),
 				MapUtil.singletonDictionary(
-					"type", TemplateContextContributor.TYPE_THEME));
+					"type", TemplateContextContributor.TYPE_THEME)));
 	}
 
 	@Deactivate
 	protected void deactivate() {
-		_logoutPreActionServiceRegistration.unregister();
-		_templateContextContributorServiceRegistration.unregister();
+		_activationScope.close();
 	}
 
 	private Map<String, Object> _getData(
@@ -489,6 +511,8 @@ public class SegmentsExperimentProductNavigationControlMenuEntry
 	private static final Log _log = LogFactoryUtil.getLog(
 		SegmentsExperimentProductNavigationControlMenuEntry.class);
 
+	private final ActivationScope _activationScope = new ActivationScope();
+
 	@Reference
 	private AnalyticsSettingsManager _analyticsSettingsManager;
 
@@ -497,8 +521,6 @@ public class SegmentsExperimentProductNavigationControlMenuEntry
 
 	@Reference
 	private LayoutLocalService _layoutLocalService;
-
-	private ServiceRegistration<?> _logoutPreActionServiceRegistration;
 
 	@Reference
 	private Portal _portal;
@@ -512,12 +534,12 @@ public class SegmentsExperimentProductNavigationControlMenuEntry
 	private ReactRenderer _reactRenderer;
 
 	@Reference
+	private SegmentsEntryLocalService _segmentsEntryLocalService;
+
+	@Reference
 	private SegmentsExperienceLocalService _segmentsExperienceLocalService;
 
 	@Reference
 	private SegmentsExperimentService _segmentsExperimentService;
-
-	private ServiceRegistration<?>
-		_templateContextContributorServiceRegistration;
 
 }

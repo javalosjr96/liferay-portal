@@ -10,17 +10,19 @@ import ClayLabel from '@clayui/label';
 import ClayLayout from '@clayui/layout';
 import ClayLoadingIndicator from '@clayui/loading-indicator';
 import ClayModal from '@clayui/modal';
-import {InputLocalized, openModal} from 'frontend-js-components-web';
+import {
+	Highlight,
+	InputLocalized,
+	OrderableTable,
+	openModal,
+} from 'frontend-js-components-web';
 import {fetch} from 'frontend-js-web';
-import fuzzy from 'fuzzy';
 import React, {useCallback, useEffect, useState} from 'react';
 
-import OrderableTable from '../../components/OrderableTable';
 import RequiredMark from '../../components/RequiredMark';
 import Toggle from '../../components/Toggle';
 import {
 	DEFAULT_FETCH_HEADERS,
-	FUZZY_OPTIONS,
 	OBJECT_RELATIONSHIP,
 } from '../../utils/constants';
 import getDataSetResourceURL from '../../utils/getDataSetResourceURL';
@@ -74,19 +76,9 @@ const LabelComponent = ({item, query}: IContentRendererProps) => {
 		item.label_i18n?.[Liferay.ThemeDisplay.getDefaultLanguageId()] ||
 		'';
 
-	const fuzzyMatch = fuzzy.match(query, label, FUZZY_OPTIONS);
-
 	return (
 		<span className="table-list-title">
-			{fuzzyMatch ? (
-				<span
-					dangerouslySetInnerHTML={{
-						__html: fuzzyMatch.rendered,
-					}}
-				/>
-			) : (
-				<span>{label}</span>
-			)}
+			<Highlight query={query} text={label} />
 		</span>
 	);
 };
@@ -768,6 +760,7 @@ const Sorting = ({
 								name: 'active',
 							},
 						]}
+						getItemId={(item) => item.externalReferenceCode}
 						items={fdsSorts}
 						noItemsButtonLabel={Liferay.Language.get(
 							'new-sorting-option'
@@ -778,8 +771,8 @@ const Sorting = ({
 						noItemsTitle={Liferay.Language.get(
 							'no-sorting-created-yet'
 						)}
-						onOrderChange={({order}: {order: string}) => {
-							updateSortsOrder({sortsOrder: order});
+						onOrderChange={({order}) => {
+							updateSortsOrder({sortsOrder: order.join(',')});
 						}}
 						title={Liferay.Language.get('sorting')}
 					/>

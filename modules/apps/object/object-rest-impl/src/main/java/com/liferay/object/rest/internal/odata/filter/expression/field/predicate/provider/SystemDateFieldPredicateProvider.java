@@ -5,7 +5,7 @@
 
 package com.liferay.object.rest.internal.odata.filter.expression.field.predicate.provider;
 
-import com.liferay.object.odata.filter.expression.field.predicate.provider.FieldPredicateProvider;
+import com.liferay.object.model.ObjectDefinition;
 import com.liferay.petra.sql.dsl.Column;
 import com.liferay.petra.sql.dsl.expression.Expression;
 import com.liferay.petra.sql.dsl.expression.Predicate;
@@ -19,27 +19,17 @@ import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
-import org.osgi.service.component.annotations.Component;
-
 /**
  * @author Daniel Raposo
  */
-@Component(
-	property = {
-		"field.predicate.provider.key=dateCreated",
-		"field.predicate.provider.key=dateModified"
-	},
-	service = FieldPredicateProvider.class
-)
 public class SystemDateFieldPredicateProvider
 	implements FieldPredicateProvider {
 
 	@Override
 	public Predicate getBinaryExpressionPredicate(
-			Object left,
+			Object left, ObjectDefinition objectDefinition,
 			Function<String, Column<?, ?>> objectDefinitionColumnSupplier,
-			long objectDefinitionId, BinaryExpression.Operation operation,
-			Object right)
+			BinaryExpression.Operation operation, Object right)
 		throws ExpressionVisitException {
 
 		Expression<Object> expression =
@@ -60,9 +50,8 @@ public class SystemDateFieldPredicateProvider
 
 	@Override
 	public Predicate getContainsPredicate(
-		String fieldName, Object fieldValue,
-		Function<String, Column<?, ?>> objectDefinitionColumnSupplier,
-		long objectDefinitionId) {
+		String fieldName, Object fieldValue, ObjectDefinition objectDefinition,
+		Function<String, Column<?, ?>> objectDefinitionColumnSupplier) {
 
 		throw new UnsupportedOperationException(
 			"Unsupported method getContainsPredicate for " +
@@ -71,16 +60,16 @@ public class SystemDateFieldPredicateProvider
 
 	@Override
 	public Predicate getInPredicate(
-			Object left,
+			Object left, ObjectDefinition objectDefinition,
 			Function<String, Column<?, ?>> objectDefinitionColumnSupplier,
-			long objectDefinitionId, List<Object> rights)
+			List<Object> rights)
 		throws ExpressionVisitException {
 
 		Predicate predicate = null;
 
 		for (Object right : rights) {
 			Predicate binaryExpressionPredicate = getBinaryExpressionPredicate(
-				left, objectDefinitionColumnSupplier, objectDefinitionId,
+				left, objectDefinition, objectDefinitionColumnSupplier,
 				BinaryExpression.Operation.EQ, right);
 
 			if (predicate == null) {
@@ -97,9 +86,8 @@ public class SystemDateFieldPredicateProvider
 
 	@Override
 	public Predicate getIsNotEmptyPredicate(
-		String fieldName,
-		Function<String, Column<?, ?>> objectDefinitionColumnSupplier,
-		long objectDefinitionId) {
+		String fieldName, ObjectDefinition objectDefinition,
+		Function<String, Column<?, ?>> objectDefinitionColumnSupplier) {
 
 		throw new UnsupportedOperationException(
 			"Unsupported method getIsNotEmptyPredicate for " +
@@ -108,9 +96,8 @@ public class SystemDateFieldPredicateProvider
 
 	@Override
 	public Predicate getStartsWithPredicate(
-		String fieldName, Object fieldValue,
-		Function<String, Column<?, ?>> objectDefinitionColumnSupplier,
-		long objectDefinitionId) {
+		String fieldName, Object fieldValue, ObjectDefinition objectDefinition,
+		Function<String, Column<?, ?>> objectDefinitionColumnSupplier) {
 
 		throw new UnsupportedOperationException(
 			"Unsupported method getStartsWithPredicate for " +
