@@ -9,6 +9,8 @@ import com.liferay.document.library.kernel.service.DLFileEntryTypeLocalServiceUt
 import com.liferay.document.library.kernel.store.Store;
 import com.liferay.petra.lang.SafeCloseable;
 import com.liferay.petra.string.StringBundler;
+import com.liferay.petra.string.StringPool;
+import com.liferay.portal.dao.jdbc.util.ReadOnlyDataSourceUtil;
 import com.liferay.portal.dao.orm.common.SQLTransformer;
 import com.liferay.portal.db.index.IndexUpdaterUtil;
 import com.liferay.portal.db.partition.util.DBPartitionUtil;
@@ -36,6 +38,7 @@ import com.liferay.portal.kernel.service.CompanyLocalServiceUtil;
 import com.liferay.portal.kernel.service.ServiceComponentLocalServiceUtil;
 import com.liferay.portal.kernel.service.configuration.ServiceComponentConfiguration;
 import com.liferay.portal.kernel.upgrade.recorder.UpgradeLogProgressTracker;
+import com.liferay.portal.kernel.upgrade.recorder.UpgradeSQLRecorder;
 import com.liferay.portal.kernel.upgrade.util.UpgradeProcessUtil;
 import com.liferay.portal.kernel.util.ArrayUtil;
 import com.liferay.portal.kernel.util.GetterUtil;
@@ -46,6 +49,7 @@ import com.liferay.portal.kernel.util.PropsKeys;
 import com.liferay.portal.kernel.util.PropsUtil;
 import com.liferay.portal.kernel.util.PropsValues;
 import com.liferay.portal.kernel.util.ReleaseInfo;
+import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.kernel.util.Time;
 import com.liferay.portal.kernel.util.Validator;
 import com.liferay.portal.kernel.version.Version;
@@ -72,6 +76,7 @@ import java.sql.PreparedStatement;
 
 import java.util.Collection;
 import java.util.Date;
+import java.util.List;
 
 import org.apache.commons.lang.time.StopWatch;
 import org.apache.logging.log4j.core.Appender;
@@ -267,6 +272,18 @@ public class DBUpgrader {
 			}
 
 			if (UpgradeProcessUtil.isDescribe()) {
+				List<UpgradeSQLRecorder.FailedSQL> rejectedSQLs =
+					ReadOnlyDataSourceUtil.getRejectedSQLs();
+
+				if (!rejectedSQLs.isEmpty()) {
+					throw new IllegalStateException(
+						StringBundler.concat(
+							"Unable to describe the upgrade without writing ",
+							"to the database:\n",
+							StringUtil.merge(
+								rejectedSQLs, StringPool.NEW_LINE)));
+				}
+
 				File upgradeDescriptionFile = getUpgradeDescriptionFile();
 
 				if (!upgradeDescriptionFile.exists()) {

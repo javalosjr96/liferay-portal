@@ -9,6 +9,7 @@ import com.liferay.petra.io.StreamUtil;
 import com.liferay.petra.string.StringBundler;
 import com.liferay.portal.dao.db.DBManagerImpl;
 import com.liferay.portal.dao.jdbc.util.DynamicDataSource;
+import com.liferay.portal.dao.jdbc.util.ReadOnlyDataSourceUtil;
 import com.liferay.portal.db.partition.util.DBPartitionUtil;
 import com.liferay.portal.events.StartupHelperUtil;
 import com.liferay.portal.kernel.dao.db.DB;
@@ -114,6 +115,8 @@ public class DBInitUtil {
 		DBPartitionUtil.checkDatabasePartitionSchemaNamePrefix();
 
 		dataSource = DBPartitionUtil.wrapDataSource(dataSource);
+
+		dataSource = ReadOnlyDataSourceUtil.wrapDataSource(dataSource);
 
 		InfrastructureUtil.setDataSource(
 			new LazyConnectionDataSourceProxy(dataSource));
