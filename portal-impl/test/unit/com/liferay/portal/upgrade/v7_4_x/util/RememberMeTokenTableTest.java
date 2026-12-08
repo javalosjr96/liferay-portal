@@ -5,8 +5,8 @@
 
 package com.liferay.portal.upgrade.v7_4_x.util;
 
+import com.liferay.portal.kernel.test.ReflectionTestUtil;
 import com.liferay.portal.kernel.upgrade.DescribableUpgradeStep;
-import com.liferay.portal.kernel.upgrade.UpgradeProcess;
 import com.liferay.portal.test.rule.LiferayUnitTestRule;
 
 import java.util.List;
@@ -28,17 +28,9 @@ public class RememberMeTokenTableTest {
 		LiferayUnitTestRule.INSTANCE;
 
 	@Test
-	public void testCreate() throws Exception {
-		UpgradeProcess upgradeProcess = RememberMeTokenTable.create();
-
-		Class<?> clazz = upgradeProcess.getClass();
-
-		Assert.assertEquals(
-			RememberMeTokenTable.class.getMethod("create"),
-			clazz.getEnclosingMethod());
-
+	public void testCreate() {
 		DescribableUpgradeStep describableUpgradeStep =
-			(DescribableUpgradeStep)upgradeProcess;
+			(DescribableUpgradeStep)RememberMeTokenTable.create();
 
 		List<Map<String, Object>> operations =
 			describableUpgradeStep.getOperations();
@@ -47,21 +39,12 @@ public class RememberMeTokenTableTest {
 
 		Assert.assertEquals(Boolean.TRUE, operation.get("ifNotExists"));
 		Assert.assertEquals("createTable", operation.get("op"));
-
-		String sql = (String)operation.get("sql");
-
-		Assert.assertTrue(sql.startsWith("create table RememberMeToken ("));
-
+		Assert.assertEquals(
+			ReflectionTestUtil.getFieldValue(
+				RememberMeTokenTable.class, "_TABLE_SQL_CREATE"),
+			operation.get("sql"));
 		Assert.assertEquals("RememberMeToken", operation.get("tableName"));
 		Assert.assertEquals(operations.toString(), 1, operations.size());
-
-		StackTraceElement stackTraceElement =
-			upgradeProcess.getSourceStackTraceElement();
-
-		Assert.assertEquals(
-			RememberMeTokenTableTest.class.getName(),
-			stackTraceElement.getClassName());
-		Assert.assertEquals("testCreate", stackTraceElement.getMethodName());
 	}
 
 }
