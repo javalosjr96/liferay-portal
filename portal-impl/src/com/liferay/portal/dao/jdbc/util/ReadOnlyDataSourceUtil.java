@@ -61,8 +61,7 @@ public class ReadOnlyDataSourceUtil {
 			public Connection getConnection(String userName, String password)
 				throws SQLException {
 
-				return _wrapConnection(
-					super.getConnection(userName, password));
+				return _wrapConnection(super.getConnection(userName, password));
 			}
 
 		};
@@ -89,9 +88,7 @@ public class ReadOnlyDataSourceUtil {
 		for (StackTraceElement stackTraceElement :
 				currentThread.getStackTrace()) {
 
-			if (!_isInfrastructureClassName(
-					stackTraceElement.getClassName())) {
-
+			if (!_isInfrastructureClassName(stackTraceElement.getClassName())) {
 				return stackTraceElement.toString();
 			}
 		}
@@ -154,9 +151,7 @@ public class ReadOnlyDataSourceUtil {
 					"Rejected write from " + _getCaller(), sql));
 		}
 
-		if (_log.isErrorEnabled()) {
-			_log.error(sqlException);
-		}
+		_log.error(sqlException);
 
 		return sqlException;
 	}
@@ -233,7 +228,8 @@ public class ReadOnlyDataSourceUtil {
 				throws SQLException {
 
 				_checkResultSetConcurrency(
-					resultSetConcurrency, "Statement with an updatable result set");
+					resultSetConcurrency,
+					"Statement with an updatable result set");
 
 				return _wrapStatement(
 					this,
@@ -247,7 +243,8 @@ public class ReadOnlyDataSourceUtil {
 				throws SQLException {
 
 				_checkResultSetConcurrency(
-					resultSetConcurrency, "Statement with an updatable result set");
+					resultSetConcurrency,
+					"Statement with an updatable result set");
 
 				return _wrapStatement(
 					this,
@@ -667,9 +664,10 @@ public class ReadOnlyDataSourceUtil {
 		"org.hibernate.", "org.springframework.", "sun."
 	};
 
-	private static final Pattern _intoPattern = Pattern.compile("\\binto\\b");
 	private static final Log _log = LogFactoryUtil.getLog(
 		ReadOnlyDataSourceUtil.class);
+
+	private static final Pattern _intoPattern = Pattern.compile("\\binto\\b");
 	private static final Map<String, UpgradeSQLRecorder.FailedSQL>
 		_rejectedSQLs = new LinkedHashMap<>();
 	private static final Pattern _selectPattern = Pattern.compile(
