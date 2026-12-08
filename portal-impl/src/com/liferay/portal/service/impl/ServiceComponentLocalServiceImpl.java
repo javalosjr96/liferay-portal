@@ -21,6 +21,7 @@ import com.liferay.portal.kernel.model.ReleaseConstants;
 import com.liferay.portal.kernel.model.ServiceComponent;
 import com.liferay.portal.kernel.service.configuration.ServiceComponentConfiguration;
 import com.liferay.portal.kernel.service.configuration.servlet.ServletServiceContextComponentConfiguration;
+import com.liferay.portal.kernel.upgrade.util.UpgradeProcessUtil;
 import com.liferay.portal.kernel.upgrade.util.UpgradeTable;
 import com.liferay.portal.kernel.util.ListUtil;
 import com.liferay.portal.kernel.util.PropsValues;
@@ -146,6 +147,10 @@ public class ServiceComponentLocalServiceImpl
 
 				return serviceComponent;
 			}
+		}
+
+		if (UpgradeProcessUtil.isDescribe()) {
+			return serviceComponent;
 		}
 
 		try {
