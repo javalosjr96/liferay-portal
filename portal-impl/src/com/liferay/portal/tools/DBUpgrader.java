@@ -47,6 +47,7 @@ import com.liferay.portal.kernel.util.PropsUtil;
 import com.liferay.portal.kernel.util.PropsValues;
 import com.liferay.portal.kernel.util.ReleaseInfo;
 import com.liferay.portal.kernel.util.Time;
+import com.liferay.portal.kernel.util.Validator;
 import com.liferay.portal.kernel.version.Version;
 import com.liferay.portal.transaction.TransactionsUtil;
 import com.liferay.portal.upgrade.PortalUpgradeProcess;
@@ -159,6 +160,11 @@ public class DBUpgrader {
 	}
 
 	public static File getUpgradeDescriptionFile() {
+		if (Validator.isNotNull(PropsValues.UPGRADE_REPORT_DIR)) {
+			return new File(
+				PropsValues.UPGRADE_REPORT_DIR, "upgrade_description.json");
+		}
+
 		return new File("reports", "upgrade_description.json");
 	}
 
@@ -234,12 +240,12 @@ public class DBUpgrader {
 
 			StartupHelperUtil.printPatchLevel();
 
-			File upgradeDescriptionFile = getUpgradeDescriptionFile();
-
 			if (UpgradeProcessUtil.isDescribe()) {
 				if (_log.isInfoEnabled()) {
 					_log.info("Describing the upgrade without running it");
 				}
+
+				File upgradeDescriptionFile = getUpgradeDescriptionFile();
 
 				Files.deleteIfExists(upgradeDescriptionFile.toPath());
 			}
@@ -261,6 +267,8 @@ public class DBUpgrader {
 			}
 
 			if (UpgradeProcessUtil.isDescribe()) {
+				File upgradeDescriptionFile = getUpgradeDescriptionFile();
+
 				if (!upgradeDescriptionFile.exists()) {
 					throw new IllegalStateException(
 						"Unable to write the upgrade description to " +
