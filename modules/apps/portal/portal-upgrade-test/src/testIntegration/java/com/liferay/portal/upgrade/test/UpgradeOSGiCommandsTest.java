@@ -20,10 +20,12 @@ import com.liferay.portal.kernel.test.ReflectionTestUtil;
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.util.PropsValuesTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
+import com.liferay.portal.kernel.upgrade.DescribableUpgradeProcess;
 import com.liferay.portal.kernel.upgrade.DummyUpgradeStep;
 import com.liferay.portal.kernel.upgrade.UpgradeProcess;
 import com.liferay.portal.kernel.upgrade.UpgradeProcessFactory;
 import com.liferay.portal.kernel.upgrade.UpgradeStep;
+import com.liferay.portal.kernel.util.HashMapBuilder;
 import com.liferay.portal.test.log.LogCapture;
 import com.liferay.portal.test.log.LogEntry;
 import com.liferay.portal.test.log.LoggerTestUtil;
@@ -31,6 +33,7 @@ import com.liferay.portal.test.rule.Inject;
 import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
 import com.liferay.portal.upgrade.registry.UpgradeStepRegistrator;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -178,6 +181,71 @@ public class UpgradeOSGiCommandsTest {
 			release = _releaseLocalService.fetchRelease(bundleSymbolicName);
 
 			Assert.assertEquals("1.0.0", release.getSchemaVersion());
+		}
+		finally {
+			_releaseLocalService.deleteRelease(release);
+		}
+	}
+
+	@Test
+	public void testDescribeWithCreateTable() throws Exception {
+		Bundle bundle = FrameworkUtil.getBundle(UpgradeOSGiCommandsTest.class);
+
+		String bundleSymbolicName = bundle.getSymbolicName();
+
+		Release release = _releaseLocalService.addRelease(
+			bundleSymbolicName, "1.0.0");
+
+		try (SafeCloseable safeCloseable =
+				PropsValuesTestUtil.swapWithSafeCloseable(
+					"UPGRADE_DATABASE_AUTO_RUN", false, false)) {
+
+			_registerUpgradeStepRegistrator(
+				bundle,
+				upgradeStepRegistry -> {
+					upgradeStepRegistry.register(
+						"0.0.0", "1.0.0", new DummyUpgradeStep());
+					upgradeStepRegistry.register(
+						"1.0.0", "2.0.0", TestTable.create());
+				});
+
+			JSONObject moduleJSONObject = _getModuleJSONObject(
+				_describe(bundleSymbolicName));
+
+			JSONArray edgesJSONArray = moduleJSONObject.getJSONArray("edges");
+
+			JSONObject edgeJSONObject = edgesJSONArray.getJSONObject(0);
+
+			JSONArray stepsJSONArray = edgeJSONObject.getJSONArray("steps");
+
+			JSONObject stepJSONObject = stepsJSONArray.getJSONObject(0);
+
+			Assert.assertEquals(
+				TestTable.class.getName() + "#create",
+				stepJSONObject.getString("className"));
+
+			JSONArray operationsJSONArray = stepJSONObject.getJSONArray(
+				"operations");
+
+			JSONObject operationJSONObject = operationsJSONArray.getJSONObject(
+				0);
+
+			Assert.assertTrue(operationJSONObject.getBoolean("ifNotExists"));
+			Assert.assertEquals(
+				"createTable", operationJSONObject.getString("op"));
+			Assert.assertEquals(
+				TestTable._TABLE_SQL_CREATE,
+				operationJSONObject.getString("sql"));
+			Assert.assertEquals(
+				TestTable._TABLE_NAME,
+				operationJSONObject.getString("tableName"));
+
+			Assert.assertEquals(
+				operationsJSONArray.toString(), 1,
+				operationsJSONArray.length());
+
+			_assertSourceJSONObject(
+				UpgradeOSGiCommandsTest.class.getName(), stepJSONObject);
 		}
 		finally {
 			_releaseLocalService.deleteRelease(release);
@@ -802,6 +870,39 @@ public class UpgradeOSGiCommandsTest {
 		}
 
 		private final AtomicInteger _upgradesCount;
+
+	}
+
+	private static class TestTable {
+
+		public static UpgradeProcess create() {
+			return new DescribableUpgradeProcess(
+				Collections.singletonList(
+					HashMapBuilder.<String, Object>put(
+						"ifNotExists", true
+					).put(
+						"op", "createTable"
+					).put(
+						"sql", _TABLE_SQL_CREATE
+					).put(
+						"tableName", _TABLE_NAME
+					).build())) {
+
+				@Override
+				protected void doUpgrade() throws Exception {
+					if (!hasTable(_TABLE_NAME)) {
+						runSQL(_TABLE_SQL_CREATE);
+					}
+				}
+
+			};
+		}
+
+		private static final String _TABLE_NAME =
+			RandomTestUtil.randomString();
+
+		private static final String _TABLE_SQL_CREATE =
+			"create table " + _TABLE_NAME + " (id_ LONG not null primary key)";
 
 	}
 
