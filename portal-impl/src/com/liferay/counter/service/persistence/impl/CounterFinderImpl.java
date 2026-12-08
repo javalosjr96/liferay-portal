@@ -253,14 +253,9 @@ public class CounterFinderImpl implements CacheRegistryItem, CounterFinder {
 
 	protected CounterRegister createCounterRegister(String name, long size) {
 		if (UpgradeProcessUtil.isDescribe()) {
-			long currentId = getCurrentId(name);
-
-			if (size > currentId) {
-				currentId = size;
-			}
-
 			return new CounterRegister(
-				name, currentId, Long.MAX_VALUE, getRangeSize(name));
+				name, Math.max(getCurrentId(name), size), Long.MAX_VALUE,
+				getRangeSize(name));
 		}
 
 		long rangeMin = -1;
