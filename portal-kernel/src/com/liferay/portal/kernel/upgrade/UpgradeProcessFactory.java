@@ -52,7 +52,7 @@ public class UpgradeProcessFactory {
 				).build());
 		}
 
-		return new DescribableUpgradeProcess(
+		return new BaseDescribableUpgradeProcess(
 			operations,
 			_getUpgradeInfo(
 				tableName,
@@ -76,7 +76,7 @@ public class UpgradeProcessFactory {
 	public static UpgradeProcess alterColumnName(
 		String tableName, String oldColumnName, String newColumnName) {
 
-		return new DescribableUpgradeProcess(
+		return new BaseDescribableUpgradeProcess(
 			Collections.singletonList(
 				HashMapBuilder.<String, Object>put(
 					"newColumnName", newColumnName
@@ -104,7 +104,7 @@ public class UpgradeProcessFactory {
 	public static UpgradeProcess alterColumnType(
 		String tableName, String columnName, String newColumnType) {
 
-		return new DescribableUpgradeProcess(
+		return new BaseDescribableUpgradeProcess(
 			Collections.singletonList(
 				HashMapBuilder.<String, Object>put(
 					"columnName", columnName
@@ -145,7 +145,7 @@ public class UpgradeProcessFactory {
 				).build());
 		}
 
-		return new DescribableUpgradeProcess(
+		return new BaseDescribableUpgradeProcess(
 			operations,
 			_getUpgradeInfo(
 				tableName,
@@ -173,7 +173,7 @@ public class UpgradeProcessFactory {
 				).build());
 		}
 
-		return new DescribableUpgradeProcess(
+		return new BaseDescribableUpgradeProcess(
 			operations,
 			_getUpgradeInfo("drop tables " + Arrays.toString(tableNames))) {
 
@@ -209,7 +209,7 @@ public class UpgradeProcessFactory {
 			operations.add(operation);
 		}
 
-		return new DescribableUpgradeProcess(
+		return new BaseDescribableUpgradeProcess(
 			operations, _getUpgradeInfo("run SQL updates")) {
 
 			@Override
@@ -229,7 +229,7 @@ public class UpgradeProcessFactory {
 			operations.add(_getSQLOperation(sql));
 		}
 
-		return new DescribableUpgradeProcess(
+		return new BaseDescribableUpgradeProcess(
 			operations, _getUpgradeInfo("run SQL updates")) {
 
 			@Override

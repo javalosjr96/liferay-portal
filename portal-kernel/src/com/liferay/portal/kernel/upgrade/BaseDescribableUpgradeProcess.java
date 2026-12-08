@@ -13,14 +13,14 @@ import java.util.Map;
 /**
  * @author Jorge Avalos
  */
-public abstract class DescribableUpgradeProcess
+public abstract class BaseDescribableUpgradeProcess
 	extends UpgradeProcess implements DescribableUpgradeStep {
 
-	public DescribableUpgradeProcess(List<Map<String, Object>> operations) {
+	public BaseDescribableUpgradeProcess(List<Map<String, Object>> operations) {
 		this(operations, null);
 	}
 
-	public DescribableUpgradeProcess(
+	public BaseDescribableUpgradeProcess(
 		List<Map<String, Object>> operations, String upgradeInfo) {
 
 		super(upgradeInfo);
