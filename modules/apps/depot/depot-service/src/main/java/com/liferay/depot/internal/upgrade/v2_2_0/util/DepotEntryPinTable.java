@@ -5,7 +5,11 @@
 
 package com.liferay.depot.internal.upgrade.v2_2_0.util;
 
+import com.liferay.portal.kernel.upgrade.DescribableUpgradeProcess;
 import com.liferay.portal.kernel.upgrade.UpgradeProcess;
+import com.liferay.portal.kernel.util.HashMapBuilder;
+
+import java.util.Collections;
 
 /**
  * @author Brian Wing Shun Chan
@@ -15,7 +19,17 @@ import com.liferay.portal.kernel.upgrade.UpgradeProcess;
 public class DepotEntryPinTable {
 
 	public static UpgradeProcess create() {
-		return new UpgradeProcess() {
+		return new DescribableUpgradeProcess(
+			Collections.singletonList(
+				HashMapBuilder.<String, Object>put(
+					"ifNotExists", true
+				).put(
+					"op", "createTable"
+				).put(
+					"sql", _TABLE_SQL_CREATE
+				).put(
+					"tableName", _TABLE_NAME
+				).build())) {
 
 			@Override
 			protected void doUpgrade() throws Exception {
