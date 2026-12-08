@@ -199,6 +199,45 @@ public class ReleaseLocalServiceImpl extends ReleaseLocalServiceBaseImpl {
 		return releasePersistence.update(release);
 	}
 
+	private Map<String, Integer> _getDescribeColumns(Connection connection) {
+		Map<String, Integer> columns = _describeColumns;
+
+		if (columns != null) {
+			return columns;
+		}
+
+		columns = new HashMap<>();
+
+		DBInspector dbInspector = new DBInspector(connection);
+
+		try {
+			for (Map.Entry<String, Integer> entry :
+					ReleaseModelImpl.TABLE_COLUMNS_MAP.entrySet()) {
+
+				String columnName = entry.getKey();
+
+				if (dbInspector.hasColumn(
+						ReleaseModelImpl.TABLE_NAME, columnName)) {
+
+					columns.put(columnName, entry.getValue());
+				}
+				else if (_log.isDebugEnabled()) {
+					_log.debug(
+						StringBundler.concat(
+							"Unable to read column ", columnName, " because ",
+							ReleaseModelImpl.TABLE_NAME, " does not have it"));
+				}
+			}
+		}
+		catch (Exception exception) {
+			throw new SystemException(exception);
+		}
+
+		_describeColumns = columns;
+
+		return columns;
+	}
+
 	private List<Release> _getDescribeReleases(String servletContextName) {
 		try (Connection connection = DataAccess.getConnection()) {
 			Map<String, Integer> columns = _getDescribeColumns(connection);
@@ -254,45 +293,6 @@ public class ReleaseLocalServiceImpl extends ReleaseLocalServiceBaseImpl {
 		}
 	}
 
-	private Map<String, Integer> _getDescribeColumns(Connection connection) {
-		Map<String, Integer> columns = _describeColumns;
-
-		if (columns != null) {
-			return columns;
-		}
-
-		columns = new HashMap<>();
-
-		DBInspector dbInspector = new DBInspector(connection);
-
-		try {
-			for (Map.Entry<String, Integer> entry :
-					ReleaseModelImpl.TABLE_COLUMNS_MAP.entrySet()) {
-
-				String columnName = entry.getKey();
-
-				if (dbInspector.hasColumn(
-						ReleaseModelImpl.TABLE_NAME, columnName)) {
-
-					columns.put(columnName, entry.getValue());
-				}
-				else if (_log.isDebugEnabled()) {
-					_log.debug(
-						StringBundler.concat(
-							"Unable to read column ", columnName, " because ",
-							ReleaseModelImpl.TABLE_NAME, " does not have it"));
-				}
-			}
-		}
-		catch (Exception exception) {
-			throw new SystemException(exception);
-		}
-
-		_describeColumns = columns;
-
-		return columns;
-	}
-
 	private Release _toRelease(
 			Map<String, Integer> columns, ResultSet resultSet)
 		throws SQLException {
@@ -308,25 +308,22 @@ public class ReleaseLocalServiceImpl extends ReleaseLocalServiceBaseImpl {
 
 			Object value = null;
 
-			switch (entry.getValue()) {
-				case Types.BIGINT:
-					value = resultSet.getLong(columnName);
+			int type = entry.getValue();
 
-					break;
-				case Types.BOOLEAN:
-					value = resultSet.getBoolean(columnName);
-
-					break;
-				case Types.INTEGER:
-					value = resultSet.getInt(columnName);
-
-					break;
-				case Types.TIMESTAMP:
-					value = resultSet.getTimestamp(columnName);
-
-					break;
-				default:
-					value = resultSet.getString(columnName);
+			if (type == Types.BIGINT) {
+				value = resultSet.getLong(columnName);
+			}
+			else if (type == Types.BOOLEAN) {
+				value = resultSet.getBoolean(columnName);
+			}
+			else if (type == Types.INTEGER) {
+				value = resultSet.getInt(columnName);
+			}
+			else if (type == Types.TIMESTAMP) {
+				value = resultSet.getTimestamp(columnName);
+			}
+			else {
+				value = resultSet.getString(columnName);
 			}
 
 			if (columnName.equals("state_")) {
