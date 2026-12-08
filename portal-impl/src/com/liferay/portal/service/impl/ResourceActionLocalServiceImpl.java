@@ -43,7 +43,6 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -383,10 +382,9 @@ public class ResourceActionLocalServiceImpl
 
 			ResourceAction resourceAction = entry.getValue();
 
-			if (name.equals(resourceAction.getName()) &&
-				Objects.equals(
-					entry.getKey(),
-					encodeKey(name, resourceAction.getActionId()))) {
+			String key = entry.getKey();
+
+			if (key.equals(encodeKey(name, resourceAction.getActionId()))) {
 
 				resourceActions.add(resourceAction);
 			}

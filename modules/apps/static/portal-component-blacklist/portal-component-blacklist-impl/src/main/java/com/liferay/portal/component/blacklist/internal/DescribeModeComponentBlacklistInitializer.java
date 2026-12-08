@@ -8,7 +8,7 @@ package com.liferay.portal.component.blacklist.internal;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.component.blacklist.internal.configuration.ComponentBlacklistConfiguration;
 import com.liferay.portal.kernel.upgrade.util.UpgradeProcessUtil;
-import com.liferay.portal.kernel.util.HashMapDictionaryBuilder;
+import com.liferay.portal.kernel.util.HashMapDictionary;
 
 import java.io.IOException;
 
@@ -38,14 +38,7 @@ public class DescribeModeComponentBlacklistInitializer {
 			return;
 		}
 
-		configuration.update(
-			HashMapDictionaryBuilder.<String, Object>put(
-				"blacklistComponentNames",
-				new String[] {
-					"com.liferay.portal.verify.extender.internal.osgi." +
-						"commands.VerifyOSGiCommands"
-				}
-			).build());
+		configuration.update(new HashMapDictionary<>());
 	}
 
 	@Reference

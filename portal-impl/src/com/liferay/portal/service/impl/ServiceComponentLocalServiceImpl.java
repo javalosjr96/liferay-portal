@@ -150,6 +150,8 @@ public class ServiceComponentLocalServiceImpl
 		}
 
 		if (UpgradeProcessUtil.isDescribe()) {
+			serviceComponents.put(buildNamespace, serviceComponent);
+
 			return serviceComponent;
 		}
 
