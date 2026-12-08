@@ -140,8 +140,8 @@ public class UpgradeDescriber {
 				"advisory. null means not computed in this mode or not ",
 				"applicable; [] means none. A module that cannot be described ",
 				"has only 'bundleSymbolicName' and 'error'. All SQL is ",
-				"Liferay's generic SQL; 'types' maps its column types to ",
-				"each database.")
+				"Liferay's generic SQL; 'types' maps its column types to each ",
+				"database.")
 		).put(
 			"formatVersion", 1
 		).put(
