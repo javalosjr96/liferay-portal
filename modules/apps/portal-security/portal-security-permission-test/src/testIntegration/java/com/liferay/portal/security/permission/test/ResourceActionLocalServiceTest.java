@@ -6,16 +6,19 @@
 package com.liferay.portal.security.permission.test;
 
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
+import com.liferay.portal.kernel.cache.CacheRegistryUtil;
 import com.liferay.portal.kernel.exception.PortalException;
 import com.liferay.portal.kernel.exception.SystemException;
 import com.liferay.portal.kernel.model.ResourceAction;
 import com.liferay.portal.kernel.security.permission.ActionKeys;
 import com.liferay.portal.kernel.service.ResourceActionLocalService;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
+import com.liferay.portal.kernel.upgrade.util.UpgradeProcessUtil;
 import com.liferay.portal.test.rule.Inject;
 import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import org.junit.After;
@@ -90,6 +93,46 @@ public class ResourceActionLocalServiceTest {
 
 		Assert.assertNotNull(
 			_resourceActionLocalService.fetchResourceAction(_NAME, actionId));
+	}
+
+	@Test
+	public void testAddResourceActionWithDescribe() {
+		String actionId1 = RandomTestUtil.randomString();
+		String actionId2 = RandomTestUtil.randomString();
+
+		boolean describe = UpgradeProcessUtil.isDescribe();
+
+		try {
+			UpgradeProcessUtil.setDescribe(true);
+
+			_resourceActionLocalService.checkResourceActions(
+				_NAME, Arrays.asList(ActionKeys.VIEW, actionId1));
+
+			CacheRegistryUtil.clear();
+
+			_resourceActionLocalService.checkResourceActions(
+				_NAME, Arrays.asList(ActionKeys.VIEW, actionId1, actionId2));
+
+			ResourceAction resourceAction1 =
+				_resourceActionLocalService.fetchResourceAction(
+					_NAME, actionId1);
+
+			Assert.assertEquals(8L, resourceAction1.getBitwiseValue());
+
+			ResourceAction resourceAction2 =
+				_resourceActionLocalService.fetchResourceAction(
+					_NAME, actionId2);
+
+			Assert.assertEquals(16L, resourceAction2.getBitwiseValue());
+
+			Assert.assertEquals(
+				3, _resourceActionLocalService.getResourceActionsCount(_NAME));
+		}
+		finally {
+			UpgradeProcessUtil.setDescribe(describe);
+
+			CacheRegistryUtil.clear();
+		}
 	}
 
 	@Test
