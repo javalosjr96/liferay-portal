@@ -11,7 +11,7 @@ import com.liferay.portal.kernel.dao.db.DB;
 import com.liferay.portal.kernel.dao.db.DBManagerUtil;
 import com.liferay.portal.kernel.dao.db.DBType;
 import com.liferay.portal.kernel.json.JSONArray;
-import com.liferay.portal.kernel.json.JSONFactoryUtil;
+import com.liferay.portal.kernel.json.JSONFactory;
 import com.liferay.portal.kernel.json.JSONObject;
 import com.liferay.portal.kernel.json.JSONUtil;
 import com.liferay.portal.kernel.log.Log;
@@ -303,7 +303,7 @@ public class UpgradeDescriber {
 		DescribableUpgradeStep describableUpgradeStep =
 			(DescribableUpgradeStep)upgradeStep;
 
-		return JSONFactoryUtil.createJSONArray(
+		return _jsonFactory.createJSONArray(
 			describableUpgradeStep.getOperations());
 	}
 
@@ -371,6 +371,9 @@ public class UpgradeDescriber {
 
 	private static final Log _log = LogFactoryUtil.getLog(
 		UpgradeDescriber.class);
+
+	@Reference
+	private JSONFactory _jsonFactory;
 
 	@Reference
 	private ReleaseLocalService _releaseLocalService;
