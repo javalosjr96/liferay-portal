@@ -5,7 +5,6 @@
 
 package com.liferay.portal.upgrade.internal.release;
 
-import com.liferay.portal.kernel.json.JSONObject;
 import com.liferay.portal.kernel.log.Log;
 import com.liferay.portal.kernel.log.LogFactoryUtil;
 import com.liferay.portal.kernel.module.framework.ModuleServiceLifecycle;
@@ -49,13 +48,12 @@ public class UpgradeDescriptionWriter {
 
 			Files.createDirectories(parentFile.toPath());
 
-			JSONObject jsonObject = _upgradeDescriber.describeUpgradePlans(
-				Collections.emptySet());
+			String json = String.valueOf(
+				_upgradeDescriber.describeUpgradePlans(
+					Collections.emptySet()));
 
 			path = Files.createTempFile(
 				parentFile.toPath(), file.getName(), ".tmp");
-
-			String json = jsonObject.toString();
 
 			Files.write(path, json.getBytes(StandardCharsets.UTF_8));
 
