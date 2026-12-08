@@ -14,6 +14,7 @@ import com.liferay.portal.configuration.test.util.ConfigurationTestUtil;
 import com.liferay.portal.file.install.constants.FileInstallConstants;
 import com.liferay.portal.kernel.test.ReflectionTestUtil;
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
+import com.liferay.portal.kernel.upgrade.util.UpgradeProcessUtil;
 import com.liferay.portal.kernel.util.HashMapBuilder;
 import com.liferay.portal.kernel.util.HashMapDictionaryBuilder;
 import com.liferay.portal.test.rule.Inject;
@@ -206,6 +207,20 @@ public class ConfigurationPersistenceManagerTest {
 	@Test
 	public void testCreateFactoryConfiguration() throws Exception {
 		_assertConfiguration(true, true);
+	}
+
+	@Test
+	public void testDescribeConfiguration() throws Exception {
+		boolean describe = UpgradeProcessUtil.isDescribe();
+
+		try {
+			UpgradeProcessUtil.setDescribe(true);
+
+			_assertConfiguration(false, false);
+		}
+		finally {
+			UpgradeProcessUtil.setDescribe(describe);
+		}
 	}
 
 	@Test
