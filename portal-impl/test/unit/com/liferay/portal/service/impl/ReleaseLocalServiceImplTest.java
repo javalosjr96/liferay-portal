@@ -100,6 +100,19 @@ public class ReleaseLocalServiceImplTest {
 		_testGetReleases(true, false);
 	}
 
+	private String _getSQL(Connection connection) throws Exception {
+		ArgumentCaptor<String> argumentCaptor = ArgumentCaptor.forClass(
+			String.class);
+
+		Mockito.verify(
+			connection
+		).prepareStatement(
+			argumentCaptor.capture()
+		);
+
+		return argumentCaptor.getValue();
+	}
+
 	private Connection _mockConnection(
 			DatabaseMetaData databaseMetaData,
 			PreparedStatement preparedStatement)
@@ -211,19 +224,6 @@ public class ReleaseLocalServiceImplTest {
 		return preparedStatement;
 	}
 
-	private String _getSQL(Connection connection) throws Exception {
-		ArgumentCaptor<String> argumentCaptor = ArgumentCaptor.forClass(
-			String.class);
-
-		Mockito.verify(
-			connection
-		).prepareStatement(
-			argumentCaptor.capture()
-		);
-
-		return argumentCaptor.getValue();
-	}
-
 	private void _testGetReleases(
 			boolean storesLowerCaseIdentifiers,
 			boolean storesUpperCaseIdentifiers)
@@ -272,12 +272,11 @@ public class ReleaseLocalServiceImplTest {
 	}
 
 	private static final String[] _COLUMN_NAMES = {
-		"buildDate", "buildNumber", "createDate", "modifiedDate",
-		"mvccVersion", "releaseId", "schemaVersion", "servletContextName",
-		"testString", "verified"
+		"buildDate", "buildNumber", "createDate", "modifiedDate", "mvccVersion",
+		"releaseId", "schemaVersion", "servletContextName", "testString",
+		"verified"
 	};
 
-	private static final String _SCHEMA_VERSION =
-		RandomTestUtil.randomString();
+	private static final String _SCHEMA_VERSION = RandomTestUtil.randomString();
 
 }
