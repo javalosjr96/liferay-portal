@@ -384,10 +384,11 @@ public class ResourceActionLocalServiceImpl
 
 			String key = entry.getKey();
 
-			if (key.equals(encodeKey(name, resourceAction.getActionId()))) {
-
-				resourceActions.add(resourceAction);
+			if (!key.equals(encodeKey(name, resourceAction.getActionId()))) {
+				continue;
 			}
+
+			resourceActions.add(resourceAction);
 		}
 
 		return resourceActions;
@@ -457,7 +458,6 @@ public class ResourceActionLocalServiceImpl
 
 	private static final Map<String, ResourceAction> _describeResourceActions =
 		new ConcurrentHashMap<>();
-
 	private static final Map<String, ResourceAction> _resourceActions =
 		new ConcurrentHashMap<>();
 
