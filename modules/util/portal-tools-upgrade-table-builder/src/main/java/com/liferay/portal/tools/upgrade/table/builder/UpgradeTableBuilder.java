@@ -262,14 +262,17 @@ public class UpgradeTableBuilder {
 			String packagePath, String className, String content, String author)
 		throws IOException {
 
-		StringBundler sb = new StringBundler(34);
+		StringBundler sb = new StringBundler(47);
 
 		sb.append(_getCopyright());
 		sb.append("\n\npackage ");
 		sb.append(packagePath);
 		sb.append(";\n\n");
 		sb.append(
-			"import com.liferay.portal.kernel.upgrade.UpgradeProcess;\n\n");
+			"import com.liferay.portal.kernel.upgrade.DescribableUpgradeProcess;");
+		sb.append("\nimport com.liferay.portal.kernel.upgrade.UpgradeProcess;\n");
+		sb.append("import com.liferay.portal.kernel.util.HashMapBuilder;\n\n");
+		sb.append("import java.util.Collections;\n\n");
 		sb.append("/**\n");
 		sb.append(" * @author ");
 		sb.append(author);
@@ -283,7 +286,17 @@ public class UpgradeTableBuilder {
 		sb.append(className);
 		sb.append(" {\n\n");
 		sb.append("\tpublic static UpgradeProcess create() {\n");
-		sb.append("\t\treturn new UpgradeProcess() {\n\n");
+		sb.append("\t\treturn new DescribableUpgradeProcess(\n");
+		sb.append("\t\t\tCollections.singletonList(\n");
+		sb.append("\t\t\t\tHashMapBuilder.<String, Object>put(\n");
+		sb.append("\t\t\t\t\t\"ifNotExists\", true\n");
+		sb.append("\t\t\t\t).put(\n");
+		sb.append("\t\t\t\t\t\"op\", \"createTable\"\n");
+		sb.append("\t\t\t\t).put(\n");
+		sb.append("\t\t\t\t\t\"sql\", _TABLE_SQL_CREATE\n");
+		sb.append("\t\t\t\t).put(\n");
+		sb.append("\t\t\t\t\t\"tableName\", _TABLE_NAME\n");
+		sb.append("\t\t\t\t).build())) {\n\n");
 		sb.append("\t\t\t@Override\n");
 		sb.append("\t\t\tprotected void doUpgrade() throws Exception {\n");
 		sb.append("\t\t\t\tif (!hasTable(_TABLE_NAME)) {\n");
