@@ -24,7 +24,6 @@ import com.liferay.portal.upgrade.internal.executor.UpgradePlan;
 import com.liferay.portal.upgrade.internal.graph.ReleaseGraphManager;
 import com.liferay.portal.upgrade.internal.registry.UpgradeInfo;
 import com.liferay.portal.upgrade.internal.registry.UpgradeStepRegistry;
-import com.liferay.portal.upgrade.internal.release.util.ReleaseManagerUtil;
 
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
@@ -211,7 +210,8 @@ public class UpgradeDescriber {
 		return _getModuleJSONObject(
 			new UpgradePlan(
 				bundleSymbolicName,
-				upgradeStepRegistry.getReleaseCreationSourceStackTraceElements(),
+				upgradeStepRegistry.
+					getReleaseCreationSourceStackTraceElements(),
 				upgradeStepRegistry.getReleaseCreationUpgradeSteps(), null,
 				null, targetSchemaVersion, null, upgradeInfos,
 				upgradeStepRegistry.getUpgradeStepRegistratorClassName()));

@@ -255,7 +255,8 @@ public class DBUpgradeClient {
 			while ((line = bufferedReader.readLine()) != null) {
 				if (line.startsWith(_UPGRADE_DESCRIPTION_WRITTEN_TO)) {
 					upgradeDescriptionFile = new File(
-						line.substring(_UPGRADE_DESCRIPTION_WRITTEN_TO.length()));
+						line.substring(
+							_UPGRADE_DESCRIPTION_WRITTEN_TO.length()));
 				}
 
 				if (line.contains("UpgradeRecorder") &&
@@ -656,6 +657,18 @@ public class DBUpgradeClient {
 		return true;
 	}
 
+	private String _readLine() throws IOException {
+		_validateInteractive();
+
+		return _consoleReader.readLine();
+	}
+
+	private String _readPassword() throws IOException {
+		_validateInteractive();
+
+		return _consoleReader.readLine('*');
+	}
+
 	private Properties _readProperties(File file) {
 		Properties properties = new Properties();
 
@@ -804,18 +817,6 @@ public class DBUpgradeClient {
 				System.err.println(response + " is not a valid port number.");
 			}
 		}
-	}
-
-	private String _readLine() throws IOException {
-		_validateInteractive();
-
-		return _consoleReader.readLine();
-	}
-
-	private String _readPassword() throws IOException {
-		_validateInteractive();
-
-		return _consoleReader.readLine('*');
 	}
 
 	private void _saveProperties() throws IOException {

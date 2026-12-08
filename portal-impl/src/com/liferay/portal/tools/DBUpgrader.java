@@ -151,14 +151,6 @@ public class DBUpgrader {
 		}
 	}
 
-	public static long getUpgradeTime() {
-		if (_stopWatch == null) {
-			return 0;
-		}
-
-		return _stopWatch.getTime();
-	}
-
 	public static File getUpgradeDescriptionFile() {
 		if (Validator.isNotNull(PropsValues.UPGRADE_REPORT_DIR)) {
 			return new File(
@@ -166,6 +158,14 @@ public class DBUpgrader {
 		}
 
 		return new File("reports", "upgrade_description.json");
+	}
+
+	public static long getUpgradeTime() {
+		if (_stopWatch == null) {
+			return 0;
+		}
+
+		return _stopWatch.getTime();
 	}
 
 	public static boolean isUpgradeDatabaseAutoRunEnabled() {

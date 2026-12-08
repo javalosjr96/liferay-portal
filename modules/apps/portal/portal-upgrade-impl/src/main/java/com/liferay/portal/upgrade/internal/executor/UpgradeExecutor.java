@@ -61,28 +61,6 @@ import org.osgi.service.component.annotations.Reference;
 @Component(service = UpgradeExecutor.class)
 public class UpgradeExecutor {
 
-	public void execute(Bundle bundle, List<UpgradeInfo> upgradeInfos) {
-		ReleaseGraphManager releaseGraphManager = new ReleaseGraphManager(
-			upgradeInfos);
-
-		Release release = _releaseLocalService.fetchRelease(
-			bundle.getSymbolicName());
-
-		List<UpgradeInfo> pendingUpgradeInfos =
-			releaseGraphManager.getUpgradeInfos(
-				ReleaseManagerUtil.getSchemaVersionString(release));
-
-		if (!pendingUpgradeInfos.isEmpty()) {
-			release = executeUpgradeInfos(bundle, pendingUpgradeInfos);
-		}
-
-		_failedBundleSymbolicNames.remove(bundle.getSymbolicName());
-
-		if (release != null) {
-			_validateRequiredSchemaVersion(bundle, release.getSchemaVersion());
-		}
-	}
-
 	public UpgradePlan createUpgradePlan(
 		Release release, UpgradeStepRegistry upgradeStepRegistry) {
 
@@ -124,7 +102,30 @@ public class UpgradeExecutor {
 			bundle.getSymbolicName(), releaseCreationSourceStackTraceElements,
 			releaseCreationUpgradeSteps, schemaVersion, state,
 			targetSchemaVersion, isUpdateIndexesRequired(bundle, upgradeInfos),
-			upgradeInfos, upgradeStepRegistry.getUpgradeStepRegistratorClassName());
+			upgradeInfos,
+			upgradeStepRegistry.getUpgradeStepRegistratorClassName());
+	}
+
+	public void execute(Bundle bundle, List<UpgradeInfo> upgradeInfos) {
+		ReleaseGraphManager releaseGraphManager = new ReleaseGraphManager(
+			upgradeInfos);
+
+		Release release = _releaseLocalService.fetchRelease(
+			bundle.getSymbolicName());
+
+		List<UpgradeInfo> pendingUpgradeInfos =
+			releaseGraphManager.getUpgradeInfos(
+				ReleaseManagerUtil.getSchemaVersionString(release));
+
+		if (!pendingUpgradeInfos.isEmpty()) {
+			release = executeUpgradeInfos(bundle, pendingUpgradeInfos);
+		}
+
+		_failedBundleSymbolicNames.remove(bundle.getSymbolicName());
+
+		if (release != null) {
+			_validateRequiredSchemaVersion(bundle, release.getSchemaVersion());
+		}
 	}
 
 	public Release executeUpgradeInfos(
@@ -335,8 +336,7 @@ public class UpgradeExecutor {
 	private void _recordUpgradePlan(
 		String bundleSymbolicName, UpgradeStepRegistry upgradeStepRegistry) {
 
-		UpgradePlan recordedUpgradePlan = _upgradePlans.get(
-			bundleSymbolicName);
+		UpgradePlan recordedUpgradePlan = _upgradePlans.get(bundleSymbolicName);
 
 		if ((recordedUpgradePlan != null) &&
 			(recordedUpgradePlan.getError() == null)) {
@@ -349,8 +349,7 @@ public class UpgradeExecutor {
 				bundleSymbolicName);
 
 			if (release == null) {
-				release = _releaseLocalService.fetchRelease(
-					bundleSymbolicName);
+				release = _releaseLocalService.fetchRelease(bundleSymbolicName);
 			}
 
 			UpgradePlan upgradePlan = createUpgradePlan(

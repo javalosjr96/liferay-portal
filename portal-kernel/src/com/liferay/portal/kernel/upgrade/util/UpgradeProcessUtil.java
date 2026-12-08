@@ -115,6 +115,10 @@ public class UpgradeProcessUtil {
 		return _createIGImageDocumentType;
 	}
 
+	public static boolean isDescribe() {
+		return _describe;
+	}
+
 	public static boolean isRequiredSchemaVersion(
 		Version currentSchemaVersion, Version newSchemaVersion) {
 
@@ -128,10 +132,6 @@ public class UpgradeProcessUtil {
 		}
 
 		return false;
-	}
-
-	public static boolean isDescribe() {
-		return _describe;
 	}
 
 	public static boolean isUpgradeClient() {
