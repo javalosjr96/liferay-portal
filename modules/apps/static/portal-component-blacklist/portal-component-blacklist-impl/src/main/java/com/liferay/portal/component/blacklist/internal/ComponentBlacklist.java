@@ -10,6 +10,7 @@ import com.liferay.portal.component.blacklist.internal.configuration.ComponentBl
 import com.liferay.portal.configuration.metatype.bnd.util.ConfigurableUtil;
 import com.liferay.portal.kernel.log.Log;
 import com.liferay.portal.kernel.log.LogFactoryUtil;
+import com.liferay.portal.kernel.upgrade.util.UpgradeProcessUtil;
 
 import java.util.Arrays;
 import java.util.Collections;
@@ -127,6 +128,12 @@ public class ComponentBlacklist {
 		_blacklistComponentNames = new HashSet<>(
 			Arrays.asList(
 				componentBlacklistConfiguration.blacklistComponentNames()));
+
+		if (UpgradeProcessUtil.isDescribe()) {
+			_blacklistComponentNames.add(
+				"com.liferay.portal.verify.extender.internal.osgi.commands." +
+					"VerifyOSGiCommands");
+		}
 
 		Set<String> reactivateComponentNames = new HashSet<>();
 
