@@ -58,6 +58,27 @@ public class UpgradeProcessFactoryTest {
 	}
 
 	@Test
+	public void testAddColumnsWithoutColumnType() {
+		String columnDefinition = RandomTestUtil.randomString();
+		String tableName = RandomTestUtil.randomString();
+
+		DescribableUpgradeStep describableUpgradeStep =
+			(DescribableUpgradeStep)UpgradeProcessFactory.addColumns(
+				tableName, columnDefinition);
+
+		List<Map<String, Object>> operations =
+			describableUpgradeStep.getOperations();
+
+		Map<String, Object> operation = operations.get(0);
+
+		Assert.assertEquals(columnDefinition, operation.get("columnName"));
+		Assert.assertTrue(operation.containsKey("columnType"));
+		Assert.assertNull(operation.get("columnType"));
+
+		Assert.assertEquals(operations.toString(), 1, operations.size());
+	}
+
+	@Test
 	public void testAlterColumnName() {
 		String newColumnName = RandomTestUtil.randomString();
 		String oldColumnName = RandomTestUtil.randomString();
