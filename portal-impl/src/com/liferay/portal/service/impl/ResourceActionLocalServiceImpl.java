@@ -380,9 +380,8 @@ public class ResourceActionLocalServiceImpl
 		for (Map.Entry<String, ResourceAction> entry :
 				_describeResourceActions.entrySet()) {
 
-			ResourceAction resourceAction = entry.getValue();
-
 			String key = entry.getKey();
+			ResourceAction resourceAction = entry.getValue();
 
 			if (!key.equals(encodeKey(name, resourceAction.getActionId()))) {
 				continue;
