@@ -9,14 +9,20 @@ import com.liferay.portal.kernel.log.Log;
 import com.liferay.portal.kernel.log.LogFactoryUtil;
 import com.liferay.portal.kernel.model.Release;
 import com.liferay.portal.kernel.service.ReleaseLocalService;
+import com.liferay.portal.kernel.util.ArrayUtil;
 import com.liferay.portal.kernel.util.Validator;
 import com.liferay.portal.upgrade.internal.executor.UpgradeExecutor;
 import com.liferay.portal.upgrade.internal.graph.ReleaseGraphManager;
 import com.liferay.portal.upgrade.internal.registry.UpgradeInfo;
+import com.liferay.portal.upgrade.registry.UpgradeStepRegistrator;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+
+import org.osgi.service.component.runtime.ServiceComponentRuntime;
+import org.osgi.service.component.runtime.dto.ComponentDescriptionDTO;
 
 /**
  * @author João Victor Alves
@@ -35,6 +41,27 @@ public class ReleaseManagerUtil {
 		}
 
 		return "0.0.0";
+	}
+
+	public static List<ComponentDescriptionDTO>
+		getUpgradeStepRegistratorComponentDescriptionDTOs(
+			ServiceComponentRuntime serviceComponentRuntime) {
+
+		List<ComponentDescriptionDTO> componentDescriptionDTOs =
+			new ArrayList<>();
+
+		for (ComponentDescriptionDTO componentDescriptionDTO :
+				serviceComponentRuntime.getComponentDescriptionDTOs()) {
+
+			if (ArrayUtil.contains(
+					componentDescriptionDTO.serviceInterfaces,
+					UpgradeStepRegistrator.class.getName())) {
+
+				componentDescriptionDTOs.add(componentDescriptionDTO);
+			}
+		}
+
+		return componentDescriptionDTOs;
 	}
 
 	public static Set<String> getUpgradableBundleSymbolicNames(

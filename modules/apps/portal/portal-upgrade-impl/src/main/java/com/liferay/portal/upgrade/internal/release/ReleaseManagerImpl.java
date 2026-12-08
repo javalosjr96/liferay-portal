@@ -18,7 +18,6 @@ import com.liferay.portal.kernel.upgrade.ReleaseManager;
 import com.liferay.portal.kernel.upgrade.UpgradeProcess;
 import com.liferay.portal.kernel.upgrade.UpgradeStep;
 import com.liferay.portal.kernel.upgrade.util.UpgradeProcessUtil;
-import com.liferay.portal.kernel.util.ArrayUtil;
 import com.liferay.portal.kernel.util.SetUtil;
 import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.kernel.util.Validator;
@@ -28,7 +27,6 @@ import com.liferay.portal.upgrade.internal.executor.UpgradeExecutor;
 import com.liferay.portal.upgrade.internal.graph.ReleaseGraphManager;
 import com.liferay.portal.upgrade.internal.registry.UpgradeInfo;
 import com.liferay.portal.upgrade.internal.release.util.ReleaseManagerUtil;
-import com.liferay.portal.upgrade.registry.UpgradeStepRegistrator;
 import com.liferay.portal.upgrade.release.SchemaCreator;
 
 import java.sql.Connection;
@@ -414,14 +412,9 @@ public class ReleaseManagerImpl implements ReleaseManager {
 		List<String> unsatisfiedUpgradeStepRegistrators = new ArrayList<>();
 
 		for (ComponentDescriptionDTO componentDescriptionDTO :
-				_serviceComponentRuntime.getComponentDescriptionDTOs()) {
-
-			if (!ArrayUtil.contains(
-					componentDescriptionDTO.serviceInterfaces,
-					UpgradeStepRegistrator.class.getName())) {
-
-				continue;
-			}
+				ReleaseManagerUtil.
+					getUpgradeStepRegistratorComponentDescriptionDTOs(
+						_serviceComponentRuntime)) {
 
 			for (ComponentConfigurationDTO componentConfigurationDTO :
 					_serviceComponentRuntime.getComponentConfigurationDTOs(
