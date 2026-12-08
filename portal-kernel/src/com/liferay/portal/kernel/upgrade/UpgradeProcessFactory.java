@@ -289,8 +289,7 @@ public class UpgradeProcessFactory {
 		for (String keyword : _DML_KEYWORDS) {
 			if (lowerCaseSQL.startsWith(keyword) &&
 				(lowerCaseSQL.length() > keyword.length()) &&
-				Character.isWhitespace(
-					lowerCaseSQL.charAt(keyword.length()))) {
+				Character.isWhitespace(lowerCaseSQL.charAt(keyword.length()))) {
 
 				return true;
 			}
