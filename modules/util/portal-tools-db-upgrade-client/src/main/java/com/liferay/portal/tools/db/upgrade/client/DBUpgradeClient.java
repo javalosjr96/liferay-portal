@@ -234,7 +234,6 @@ public class DBUpgradeClient {
 
 		Process process = processBuilder.start();
 
-		boolean upgradeCompleted = false;
 		File upgradeDescriptionFile = null;
 		boolean upgradeFailed = false;
 
@@ -254,10 +253,6 @@ public class DBUpgradeClient {
 			String line = null;
 
 			while ((line = bufferedReader.readLine()) != null) {
-				if (line.startsWith("Completed Liferay upgrade process")) {
-					upgradeCompleted = true;
-				}
-
 				if (line.startsWith(_UPGRADE_DESCRIPTION_WRITTEN_TO)) {
 					upgradeDescriptionFile = new File(
 						line.substring(_UPGRADE_DESCRIPTION_WRITTEN_TO.length()));
@@ -327,7 +322,7 @@ public class DBUpgradeClient {
 			return;
 		}
 
-		if (!upgradeCompleted || (upgradeDescriptionFile == null) ||
+		if ((upgradeDescriptionFile == null) ||
 			!upgradeDescriptionFile.exists()) {
 
 			System.err.println("Unable to describe the upgrade");
