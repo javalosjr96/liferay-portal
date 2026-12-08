@@ -146,8 +146,8 @@ public class UpgradeOSGiCommandsTest {
 			JSONArray operationsJSONArray = stepJSONObject.getJSONArray(
 				"operations");
 
-			JSONObject operationJSONObject =
-				operationsJSONArray.getJSONObject(0);
+			JSONObject operationJSONObject = operationsJSONArray.getJSONObject(
+				0);
 
 			Assert.assertEquals(
 				"dropTable", operationJSONObject.getString("op"));

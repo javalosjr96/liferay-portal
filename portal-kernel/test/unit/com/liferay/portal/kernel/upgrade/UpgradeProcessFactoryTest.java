@@ -160,7 +160,8 @@ public class UpgradeProcessFactoryTest {
 
 	@Test
 	public void testRunSQL() {
-		String sql1 = "  Update " + RandomTestUtil.randomString() + " set a = 1";
+		String sql1 =
+			"  Update " + RandomTestUtil.randomString() + " set a = 1";
 		String sql2 = "create index IX_" + RandomTestUtil.randomString();
 		String sql3 = "updateX " + RandomTestUtil.randomString();
 
