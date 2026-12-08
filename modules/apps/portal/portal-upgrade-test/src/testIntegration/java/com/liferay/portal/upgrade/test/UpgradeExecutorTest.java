@@ -587,15 +587,15 @@ public class UpgradeExecutorTest {
 	private ServiceRegistration<UpgradeStepRegistrator> _serviceRegistration;
 
 	@Inject(
-		filter = "component.name=com.liferay.portal.upgrade.internal.executor.UpgradeExecutor",
-		type = Inject.NoType.class
-	)
-	private Object _upgradeExecutor;
-
-	@Inject(
 		filter = "component.name=com.liferay.portal.upgrade.internal.release.UpgradeDescriber",
 		type = Inject.NoType.class
 	)
 	private Object _upgradeDescriber;
+
+	@Inject(
+		filter = "component.name=com.liferay.portal.upgrade.internal.executor.UpgradeExecutor",
+		type = Inject.NoType.class
+	)
+	private Object _upgradeExecutor;
 
 }
