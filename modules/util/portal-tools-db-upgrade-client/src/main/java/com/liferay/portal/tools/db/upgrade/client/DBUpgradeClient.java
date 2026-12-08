@@ -135,8 +135,17 @@ public class DBUpgradeClient {
 				shell = true;
 			}
 
+			boolean describe = commandLine.hasOption("describe");
+
+			if (describe && shell) {
+				System.err.println(
+					"The describe and shell options cannot be used together.");
+
+				_printHelpAndExit(_LIFERAY_COMMON_EXIT_CODE_HELP, options);
+			}
+
 			DBUpgradeClient dbUpgradeClient = new DBUpgradeClient(
-				jvmOpts, logFile, shell);
+				describe, jvmOpts, logFile, shell);
 
 			dbUpgradeClient.upgrade();
 		}
@@ -154,9 +163,11 @@ public class DBUpgradeClient {
 		}
 	}
 
-	public DBUpgradeClient(List<String> jvmOpts, File logFile, boolean shell)
+	public DBUpgradeClient(
+			boolean describe, List<String> jvmOpts, File logFile, boolean shell)
 		throws IOException {
 
+		_describe = describe;
 		_jvmOpts = jvmOpts;
 		_logFile = logFile;
 		_shell = shell;
@@ -208,6 +219,10 @@ public class DBUpgradeClient {
 
 		commands.add(DBUpgraderLauncher.class.getName());
 
+		if (_describe) {
+			commands.add("describe");
+		}
+
 		processBuilder.command(commands);
 		processBuilder.directory(_jarDir);
 
@@ -219,6 +234,8 @@ public class DBUpgradeClient {
 
 		Process process = processBuilder.start();
 
+		boolean upgradeCompleted = false;
+		File upgradeDescriptionFile = null;
 		boolean upgradeFailed = false;
 
 		try (ObjectOutputStream bootstrapObjectOutputStream =
@@ -237,6 +254,15 @@ public class DBUpgradeClient {
 			String line = null;
 
 			while ((line = bufferedReader.readLine()) != null) {
+				if (line.startsWith("Completed Liferay upgrade process")) {
+					upgradeCompleted = true;
+				}
+
+				if (line.startsWith(_UPGRADE_DESCRIPTION_WRITTEN_TO)) {
+					upgradeDescriptionFile = new File(
+						line.substring(_UPGRADE_DESCRIPTION_WRITTEN_TO.length()));
+				}
+
 				if (line.contains("UpgradeRecorder") &&
 					(line.contains("fail") || line.contains("unresolved"))) {
 
@@ -256,7 +282,7 @@ public class DBUpgradeClient {
 			ioException.printStackTrace();
 		}
 
-		if (upgradeFailed || _shell) {
+		if (!_describe && (upgradeFailed || _shell)) {
 			String message = "Connecting to Gogo shell";
 
 			if (upgradeFailed) {
@@ -296,6 +322,18 @@ public class DBUpgradeClient {
 		_close(process.getOutputStream());
 
 		process.destroy();
+
+		if (!_describe) {
+			return;
+		}
+
+		if (!upgradeCompleted || (upgradeDescriptionFile == null) ||
+			!upgradeDescriptionFile.exists()) {
+
+			System.err.println("Unable to describe the upgrade");
+
+			System.exit(_LIFERAY_COMMON_EXIT_CODE_BAD);
+		}
 	}
 
 	public void verifyProperties() {
@@ -317,7 +355,9 @@ public class DBUpgradeClient {
 
 			_verifyPortalUpgradeExtPropertiesDatabase();
 
-			_saveProperties();
+			if (!_describe) {
+				_saveProperties();
+			}
 		}
 		catch (IOException ioException) {
 			System.err.println(ioException.getMessage());
@@ -364,6 +404,10 @@ public class DBUpgradeClient {
 
 		options.addOption(
 			new Option("d", "debug", false, "Debug the upgrade JVM."));
+		options.addOption(
+			new Option(
+				null, "describe", false,
+				"Describe the upgrade without running it."));
 		options.addOption(
 			new Option("h", "help", false, "Print help message."));
 		options.addOption(
@@ -640,7 +684,7 @@ public class DBUpgradeClient {
 		while (true) {
 			System.out.println(prompt + " (" + defaultDirName + "): ");
 
-			String response = _consoleReader.readLine();
+			String response = _readLine();
 
 			if (response.isEmpty()) {
 				return null;
@@ -669,7 +713,7 @@ public class DBUpgradeClient {
 		while (true) {
 			System.out.println(prompt + " (" + defaultDirNames + "): ");
 
-			String response = _consoleReader.readLine();
+			String response = _readLine();
 
 			if (response.isEmpty()) {
 				return null;
@@ -704,7 +748,7 @@ public class DBUpgradeClient {
 		while (true) {
 			System.out.println(prompt + " (" + defaultHost + "): ");
 
-			String response = _consoleReader.readLine();
+			String response = _readLine();
 
 			if (response.isEmpty()) {
 				return null;
@@ -740,7 +784,7 @@ public class DBUpgradeClient {
 		while (true) {
 			System.out.println(prompt + " (" + port + "): ");
 
-			String response = _consoleReader.readLine();
+			String response = _readLine();
 
 			if (response.isEmpty()) {
 				return null;
@@ -767,9 +811,29 @@ public class DBUpgradeClient {
 		}
 	}
 
+	private String _readLine() throws IOException {
+		_validateInteractive();
+
+		return _consoleReader.readLine();
+	}
+
+	private String _readPassword() throws IOException {
+		_validateInteractive();
+
+		return _consoleReader.readLine('*');
+	}
+
 	private void _saveProperties() throws IOException {
 		_appServerProperties.store(_appServerPropertiesFile);
 		_portalUpgradeExtProperties.store(_portalUpgradeExtPropertiesFile);
+	}
+
+	private void _validateInteractive() throws IOException {
+		if (_describe) {
+			throw new IOException(
+				"Unable to describe the upgrade because a required property " +
+					"is not set");
+		}
 	}
 
 	private void _verifyAppServerProperties() throws IOException {
@@ -790,7 +854,7 @@ public class DBUpgradeClient {
 				System.out.println(
 					"Please enter your application server (tomcat): ");
 
-				response = _consoleReader.readLine();
+				response = _readLine();
 
 				if (response.isEmpty()) {
 					response = "tomcat";
@@ -1057,7 +1121,7 @@ public class DBUpgradeClient {
 
 			System.out.println("\nUse existing JDBC properties (y/N):");
 
-			response = _consoleReader.readLine();
+			response = _readLine();
 
 			if (response.equalsIgnoreCase("y") ||
 				response.equalsIgnoreCase("yes")) {
@@ -1088,7 +1152,7 @@ public class DBUpgradeClient {
 
 			System.out.println("Please enter your database (postgresql): ");
 
-			response = _consoleReader.readLine();
+			response = _readLine();
 
 			if (response.isEmpty()) {
 				response = "postgresql";
@@ -1107,7 +1171,7 @@ public class DBUpgradeClient {
 			"Please enter your database JDBC driver class name (" +
 				dataSource.getClassName() + "): ");
 
-		response = _consoleReader.readLine();
+		response = _readLine();
 
 		if (!response.isEmpty()) {
 			dataSource.setClassName(response);
@@ -1117,7 +1181,7 @@ public class DBUpgradeClient {
 			"Please enter your database JDBC driver protocol (" +
 				dataSource.getProtocol() + "): ");
 
-		response = _consoleReader.readLine();
+		response = _readLine();
 
 		if (!response.isEmpty()) {
 			dataSource.setProtocol(response);
@@ -1141,7 +1205,7 @@ public class DBUpgradeClient {
 			"Please enter your database name (" + dataSource.getSchemaName() +
 				"): ");
 
-		response = _consoleReader.readLine();
+		response = _readLine();
 
 		if (!response.isEmpty()) {
 			dataSource.setSchemaName(response);
@@ -1149,11 +1213,11 @@ public class DBUpgradeClient {
 
 		System.out.println("Please enter your database username: ");
 
-		userName = _consoleReader.readLine();
+		userName = _readLine();
 
 		System.out.println("Please enter your database password: ");
 
-		password = _consoleReader.readLine('*');
+		password = _readPassword();
 
 		_portalUpgradeExtProperties.setProperty(
 			"jdbc.default.driverClassName", dataSource.getClassName());
@@ -1235,6 +1299,9 @@ public class DBUpgradeClient {
 
 	private static final int _LIFERAY_COMMON_EXIT_CODE_OK = 0;
 
+	private static final String _UPGRADE_DESCRIPTION_WRITTEN_TO =
+		"Upgrade description written to ";
+
 	private static final Pattern _gogoShellAddressPattern = Pattern.compile(
 		"^([^\\:]+):([0-9]{1,5})$");
 	private static File _jarDir;
@@ -1273,6 +1340,7 @@ public class DBUpgradeClient {
 	private final Properties _appServerProperties;
 	private final File _appServerPropertiesFile;
 	private final ConsoleReader _consoleReader = new ConsoleReader();
+	private final boolean _describe;
 	private final FileOutputStream _fileOutputStream;
 	private List<String> _jvmOpts = new ArrayList<>();
 	private final File _logFile;
