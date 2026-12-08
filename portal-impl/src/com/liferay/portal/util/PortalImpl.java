@@ -159,6 +159,7 @@ import com.liferay.portal.kernel.servlet.filters.compoundsessionid.CompoundSessi
 import com.liferay.portal.kernel.servlet.taglib.ui.BreadcrumbEntry;
 import com.liferay.portal.kernel.theme.PortletDisplay;
 import com.liferay.portal.kernel.theme.ThemeDisplay;
+import com.liferay.portal.kernel.upgrade.util.UpgradeProcessUtil;
 import com.liferay.portal.kernel.upload.UploadPortletRequest;
 import com.liferay.portal.kernel.upload.UploadServletRequest;
 import com.liferay.portal.kernel.util.ArrayUtil;
@@ -1839,7 +1840,9 @@ public class PortalImpl implements Portal {
 
 	@Override
 	public long getClassNameId(String value) {
-		if (!StartupHelperUtil.isUpgrading()) {
+		if (!StartupHelperUtil.isUpgrading() ||
+			UpgradeProcessUtil.isDescribe()) {
+
 			return ClassNameLocalServiceUtil.getClassNameId(value);
 		}
 

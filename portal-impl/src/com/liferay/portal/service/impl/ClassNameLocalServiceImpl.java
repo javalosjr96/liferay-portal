@@ -18,6 +18,7 @@ import com.liferay.portal.kernel.model.ModelHintsUtil;
 import com.liferay.portal.kernel.security.auth.CompanyThreadLocal;
 import com.liferay.portal.kernel.transaction.Propagation;
 import com.liferay.portal.kernel.transaction.Transactional;
+import com.liferay.portal.kernel.upgrade.util.UpgradeProcessUtil;
 import com.liferay.portal.kernel.util.ListUtil;
 import com.liferay.portal.kernel.util.PropsValues;
 import com.liferay.portal.kernel.util.Validator;
@@ -42,6 +43,10 @@ public class ClassNameLocalServiceImpl
 		ClassName className = classNamePersistence.fetchByValue(value);
 
 		if (className == null) {
+			if (UpgradeProcessUtil.isDescribe()) {
+				return _addDescribeClassName(value);
+			}
+
 			long classNameId = counterLocalService.increment();
 
 			className = classNamePersistence.create(classNameId);
@@ -84,6 +89,14 @@ public class ClassNameLocalServiceImpl
 
 	@Override
 	public ClassName fetchByClassNameId(long classNameId) {
+		if (UpgradeProcessUtil.isDescribe()) {
+			ClassName className = _fetchDescribeClassName(classNameId);
+
+			if (className != null) {
+				return className;
+			}
+		}
+
 		ClassName className = ClassNamePool.fetchByClassNameId(classNameId);
 
 		if (className != null) {
@@ -98,6 +111,19 @@ public class ClassNameLocalServiceImpl
 	}
 
 	@Override
+	public ClassName fetchClassName(long classNameId) {
+		if (UpgradeProcessUtil.isDescribe()) {
+			ClassName className = _fetchDescribeClassName(classNameId);
+
+			if (className != null) {
+				return className;
+			}
+		}
+
+		return super.fetchClassName(classNameId);
+	}
+
+	@Override
 	public ClassName fetchClassName(String value) {
 		if (Validator.isNull(value)) {
 			return _nullClassName;
@@ -107,6 +133,16 @@ public class ClassNameLocalServiceImpl
 
 		if (className != null) {
 			return className;
+		}
+
+		if (UpgradeProcessUtil.isDescribe()) {
+			Map<String, ClassName> classNames = _getDescribeClassNames();
+
+			className = classNames.get(value);
+
+			if (className != null) {
+				return className;
+			}
 		}
 
 		className = classNamePersistence.fetchByValue(value);
@@ -122,6 +158,14 @@ public class ClassNameLocalServiceImpl
 
 	@Override
 	public ClassName getClassName(long classNameId) throws PortalException {
+		if (UpgradeProcessUtil.isDescribe()) {
+			ClassName className = _fetchDescribeClassName(classNameId);
+
+			if (className != null) {
+				return className;
+			}
+		}
+
 		try {
 			return classNamePersistence.findByPrimaryKey(classNameId);
 		}
@@ -237,6 +281,38 @@ public class ClassNameLocalServiceImpl
 		ClassNamePool.invalidate();
 	}
 
+	private ClassName _addDescribeClassName(String value) {
+		Map<String, ClassName> classNames = _getDescribeClassNames();
+
+		return classNames.computeIfAbsent(
+			value,
+			key -> {
+				ClassName className = classNamePersistence.create(
+					counterLocalService.increment());
+
+				className.setValue(key);
+
+				return className;
+			});
+	}
+
+	private ClassName _fetchDescribeClassName(long classNameId) {
+		Map<String, ClassName> classNames = _getDescribeClassNames();
+
+		for (ClassName className : classNames.values()) {
+			if (className.getClassNameId() == classNameId) {
+				return className;
+			}
+		}
+
+		return null;
+	}
+
+	private static Map<String, ClassName> _getDescribeClassNames() {
+		return _describeClassNamesMap.computeIfAbsent(
+			_getCompanyId(), companyId -> new ConcurrentHashMap<>());
+	}
+
 	private static long _getCompanyId() {
 		if (PropsValues.DATABASE_PARTITION_ENABLED) {
 			return CompanyThreadLocal.getNonsystemCompanyId();
@@ -248,6 +324,8 @@ public class ClassNameLocalServiceImpl
 	private static final Log _log = LogFactoryUtil.getLog(
 		ClassNameLocalServiceImpl.class);
 
+	private static final Map<Long, Map<String, ClassName>>
+		_describeClassNamesMap = new ConcurrentHashMap<>();
 	private static final ClassName _nullClassName = new ClassNameImpl();
 
 	private static class ClassNamePool {
