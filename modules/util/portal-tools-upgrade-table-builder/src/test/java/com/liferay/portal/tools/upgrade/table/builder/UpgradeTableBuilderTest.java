@@ -66,7 +66,7 @@ public class UpgradeTableBuilderTest {
 			Files.readAllBytes(tablePath), StandardCharsets.UTF_8);
 
 		Assert.assertTrue(
-			content, content.contains("return new DescribableUpgradeProcess("));
+			content, content.contains("return new BaseDescribableUpgradeProcess("));
 		Assert.assertTrue(content, content.contains("\"ifNotExists\", true"));
 		Assert.assertTrue(content, content.contains("\"op\", \"createTable\""));
 		Assert.assertTrue(
@@ -74,8 +74,7 @@ public class UpgradeTableBuilderTest {
 		Assert.assertTrue(
 			content, content.contains("\"tableName\", _TABLE_NAME"));
 		Assert.assertTrue(
-			content,
-			content.contains("_TABLE_SQL_CREATE = \"" + sql + "\";"));
+			content, content.contains("_TABLE_SQL_CREATE = \"" + sql + "\";"));
 	}
 
 	@Rule

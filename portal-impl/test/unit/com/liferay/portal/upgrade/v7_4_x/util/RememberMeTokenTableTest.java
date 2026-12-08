@@ -44,6 +44,7 @@ public class RememberMeTokenTableTest {
 				RememberMeTokenTable.class, "_TABLE_SQL_CREATE"),
 			operation.get("sql"));
 		Assert.assertEquals("RememberMeToken", operation.get("tableName"));
+
 		Assert.assertEquals(operations.toString(), 1, operations.size());
 	}
 
