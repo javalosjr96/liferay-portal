@@ -262,15 +262,16 @@ public class UpgradeTableBuilder {
 			String packagePath, String className, String content, String author)
 		throws IOException {
 
-		StringBundler sb = new StringBundler(47);
+		StringBundler sb = new StringBundler(48);
 
 		sb.append(_getCopyright());
 		sb.append("\n\npackage ");
 		sb.append(packagePath);
 		sb.append(";\n\n");
+		sb.append("import com.liferay.portal.kernel.upgrade.");
+		sb.append("BaseDescribableUpgradeProcess;\n");
 		sb.append(
-			"import com.liferay.portal.kernel.upgrade.DescribableUpgradeProcess;");
-		sb.append("\nimport com.liferay.portal.kernel.upgrade.UpgradeProcess;\n");
+			"import com.liferay.portal.kernel.upgrade.UpgradeProcess;\n");
 		sb.append("import com.liferay.portal.kernel.util.HashMapBuilder;\n\n");
 		sb.append("import java.util.Collections;\n\n");
 		sb.append("/**\n");
@@ -286,7 +287,7 @@ public class UpgradeTableBuilder {
 		sb.append(className);
 		sb.append(" {\n\n");
 		sb.append("\tpublic static UpgradeProcess create() {\n");
-		sb.append("\t\treturn new DescribableUpgradeProcess(\n");
+		sb.append("\t\treturn new BaseDescribableUpgradeProcess(\n");
 		sb.append("\t\t\tCollections.singletonList(\n");
 		sb.append("\t\t\t\tHashMapBuilder.<String, Object>put(\n");
 		sb.append("\t\t\t\t\t\"ifNotExists\", true\n");
