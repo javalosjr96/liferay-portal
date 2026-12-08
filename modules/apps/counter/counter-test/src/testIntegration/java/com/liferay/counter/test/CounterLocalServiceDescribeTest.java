@@ -60,15 +60,14 @@ public class CounterLocalServiceDescribeTest {
 		}
 
 		try (Connection connection = DataAccess.getConnection();
+
 			PreparedStatement preparedStatement = connection.prepareStatement(
-				"select count(*) from Counter where name = ?")) {
+				"select currentId from Counter where name = ?")) {
 
 			preparedStatement.setString(1, name);
 
 			try (ResultSet resultSet = preparedStatement.executeQuery()) {
-				resultSet.next();
-
-				Assert.assertEquals(0, resultSet.getInt(1));
+				Assert.assertFalse(resultSet.next());
 			}
 		}
 	}
