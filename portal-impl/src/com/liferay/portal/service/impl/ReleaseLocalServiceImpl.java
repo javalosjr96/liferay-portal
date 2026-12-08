@@ -31,10 +31,8 @@ import java.sql.Types;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 /**
  * @author Brian Wing Shun Chan
@@ -203,32 +201,11 @@ public class ReleaseLocalServiceImpl extends ReleaseLocalServiceBaseImpl {
 
 	private List<Release> _getDescribeReleases(String servletContextName) {
 		try (Connection connection = DataAccess.getConnection()) {
-			DBInspector dbInspector = new DBInspector(connection);
+			List<Object[]> tableColumns = _getDescribeTableColumns(
+				connection);
 
-			Set<String> columnNames = new HashSet<>();
-
-			try (ResultSet resultSet = dbInspector.getColumnsResultSet(
-					ReleaseModelImpl.TABLE_NAME)) {
-
-				while (resultSet.next()) {
-					columnNames.add(
-						StringUtil.toLowerCase(
-							resultSet.getString("COLUMN_NAME")));
-				}
-			}
-
-			List<Object[]> tableColumns = new ArrayList<>();
-
-			for (Object[] tableColumn : ReleaseModelImpl.TABLE_COLUMNS) {
-				if (columnNames.contains(
-						StringUtil.toLowerCase((String)tableColumn[0]))) {
-
-					tableColumns.add(tableColumn);
-				}
-				else if (_log.isDebugEnabled()) {
-					_log.debug(
-						"Reading Release_ without column " + tableColumn[0]);
-				}
+			if (tableColumns.isEmpty()) {
+				return new ArrayList<>();
 			}
 
 			StringBundler sb = new StringBundler((tableColumns.size() * 2) + 3);
@@ -243,7 +220,8 @@ public class ReleaseLocalServiceImpl extends ReleaseLocalServiceBaseImpl {
 				sb.append(tableColumn[0]);
 			}
 
-			sb.append(" from Release_");
+			sb.append(" from ");
+			sb.append(ReleaseModelImpl.TABLE_NAME);
 
 			if (servletContextName != null) {
 				if (servletContextName.equals(
@@ -288,6 +266,42 @@ public class ReleaseLocalServiceImpl extends ReleaseLocalServiceBaseImpl {
 		}
 	}
 
+	private List<Object[]> _getDescribeTableColumns(Connection connection) {
+		List<Object[]> tableColumns = _describeTableColumns;
+
+		if (tableColumns != null) {
+			return tableColumns;
+		}
+
+		tableColumns = new ArrayList<>();
+
+		DBInspector dbInspector = new DBInspector(connection);
+
+		for (Object[] tableColumn : ReleaseModelImpl.TABLE_COLUMNS) {
+			try {
+				if (dbInspector.hasColumn(
+						ReleaseModelImpl.TABLE_NAME, (String)tableColumn[0])) {
+
+					tableColumns.add(tableColumn);
+				}
+				else if (_log.isDebugEnabled()) {
+					_log.debug(
+						StringBundler.concat(
+							"Unable to read column ", tableColumn[0],
+							" because ", ReleaseModelImpl.TABLE_NAME,
+							" does not have it"));
+				}
+			}
+			catch (Exception exception) {
+				throw new SystemException(exception);
+			}
+		}
+
+		_describeTableColumns = tableColumns;
+
+		return tableColumns;
+	}
+
 	private Release _toRelease(ResultSet resultSet, List<Object[]> tableColumns)
 		throws SQLException {
 
@@ -329,10 +343,15 @@ public class ReleaseLocalServiceImpl extends ReleaseLocalServiceBaseImpl {
 
 		release.setModelAttributes(attributes);
 
+		release.resetOriginalValues();
+		release.setNew(false);
+
 		return release;
 	}
 
 	private static final Log _log = LogFactoryUtil.getLog(
 		ReleaseLocalServiceImpl.class);
+
+	private volatile List<Object[]> _describeTableColumns;
 
 }

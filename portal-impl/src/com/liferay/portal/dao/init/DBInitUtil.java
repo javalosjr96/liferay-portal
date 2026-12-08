@@ -129,6 +129,10 @@ public class DBInitUtil {
 	private static boolean _checkDefaultRelease(Connection connection) {
 		try {
 			if (!PortalUpgradeProcess.hasPortalRelease(connection)) {
+				if (UpgradeProcessUtil.isDescribe()) {
+					return false;
+				}
+
 				PortalUpgradeProcess.createPortalRelease(connection);
 
 				_setDBNew();
