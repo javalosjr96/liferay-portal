@@ -231,8 +231,7 @@ public class ReleaseLocalServiceImpl extends ReleaseLocalServiceBaseImpl {
 				}
 			}
 
-			StringBundler sb = new StringBundler(
-				(tableColumns.size() * 2) + 3);
+			StringBundler sb = new StringBundler((tableColumns.size() * 2) + 3);
 
 			sb.append("select ");
 
