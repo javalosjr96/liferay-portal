@@ -7,7 +7,10 @@ package com.liferay.portal.aop.internal;
 
 import com.liferay.petra.string.StringBundler;
 import com.liferay.portal.aop.AopService;
+import com.liferay.portal.kernel.log.Log;
+import com.liferay.portal.kernel.log.LogFactoryUtil;
 import com.liferay.portal.kernel.module.util.BundleUtil;
+import com.liferay.portal.kernel.upgrade.util.UpgradeProcessUtil;
 import com.liferay.portal.kernel.util.ArrayUtil;
 import com.liferay.portal.kernel.util.GetterUtil;
 import com.liferay.portal.kernel.util.HashMapDictionary;
@@ -142,10 +145,24 @@ public class AopServiceRegistrar {
 			aopServiceClass.getClassLoader(), _aopServiceInterfaces,
 			_aopInvocationHandler);
 
-		_aopService.setAopProxy(aopProxy);
+		try {
+			_aopService.setAopProxy(aopProxy);
+		}
+		catch (RuntimeException runtimeException) {
+			if (!UpgradeProcessUtil.isDescribe()) {
+				throw runtimeException;
+			}
+
+			_log.error(
+				"Unable to set the AOP proxy of " + aopServiceClass.getName(),
+				runtimeException);
+		}
 
 		return aopProxy;
 	}
+
+	private static final Log _log = LogFactoryUtil.getLog(
+		AopServiceRegistrar.class);
 
 	private static final Set<String> _frameworkKeys = new HashSet<>(
 		Arrays.asList(
