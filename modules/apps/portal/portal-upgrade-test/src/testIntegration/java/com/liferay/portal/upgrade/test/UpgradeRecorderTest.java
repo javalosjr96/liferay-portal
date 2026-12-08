@@ -342,7 +342,8 @@ public class UpgradeRecorderTest {
 			Writer writer = ReflectionTestUtil.getFieldValue(
 				_upgradeRecorder, "_sqlAuditWriter");
 
-			_startUpgrade();
+			ReflectionTestUtil.invoke(
+				_upgradeRecorder, "start", new Class<?>[0]);
 
 			try {
 				writer.write(RandomTestUtil.randomString());
@@ -351,6 +352,23 @@ public class UpgradeRecorderTest {
 			}
 			catch (IOException ioException) {
 			}
+		}
+		finally {
+			_stopUpgrade();
+		}
+	}
+
+	@Test
+	public void testSQLAuditWriterNotCreatedWhenDisabled() {
+		try (SafeCloseable safeCloseable =
+				PropsValuesTestUtil.swapWithSafeCloseable(
+					"UPGRADE_REPORT_SQL_AUDIT_ENABLED", false)) {
+
+			_startUpgrade();
+
+			Assert.assertNull(
+				ReflectionTestUtil.getFieldValue(
+					_upgradeRecorder, "_sqlAuditWriter"));
 		}
 		finally {
 			_stopUpgrade();
