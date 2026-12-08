@@ -272,19 +272,20 @@ public class DBUpgrader {
 			}
 
 			if (UpgradeProcessUtil.isDescribe()) {
+				File upgradeDescriptionFile = getUpgradeDescriptionFile();
+
 				List<UpgradeSQLRecorder.FailedSQL> rejectedSQLs =
 					ReadOnlyDataSourceUtil.getRejectedSQLs();
 
 				if (!rejectedSQLs.isEmpty()) {
+					Files.deleteIfExists(upgradeDescriptionFile.toPath());
+
 					throw new IllegalStateException(
 						StringBundler.concat(
 							"Unable to describe the upgrade without writing ",
 							"to the database:\n",
-							StringUtil.merge(
-								rejectedSQLs, StringPool.NEW_LINE)));
+							StringUtil.merge(rejectedSQLs, StringPool.BLANK)));
 				}
-
-				File upgradeDescriptionFile = getUpgradeDescriptionFile();
 
 				if (!upgradeDescriptionFile.exists()) {
 					throw new IllegalStateException(
