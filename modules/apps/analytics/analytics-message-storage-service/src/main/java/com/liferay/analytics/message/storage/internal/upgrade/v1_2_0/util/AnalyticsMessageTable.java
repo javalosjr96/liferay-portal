@@ -14,7 +14,7 @@
 
 package com.liferay.analytics.message.storage.internal.upgrade.v1_2_0.util;
 
-import com.liferay.portal.kernel.upgrade.DescribableUpgradeProcess;
+import com.liferay.portal.kernel.upgrade.BaseDescribableUpgradeProcess;
 import com.liferay.portal.kernel.upgrade.UpgradeProcess;
 import com.liferay.portal.kernel.util.HashMapBuilder;
 
@@ -28,7 +28,7 @@ import java.util.Collections;
 public class AnalyticsMessageTable {
 
 	public static UpgradeProcess create() {
-		return new DescribableUpgradeProcess(
+		return new BaseDescribableUpgradeProcess(
 			Collections.singletonList(
 				HashMapBuilder.<String, Object>put(
 					"ifNotExists", true

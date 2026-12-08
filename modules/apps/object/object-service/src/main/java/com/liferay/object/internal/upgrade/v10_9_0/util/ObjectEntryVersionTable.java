@@ -5,7 +5,7 @@
 
 package com.liferay.object.internal.upgrade.v10_9_0.util;
 
-import com.liferay.portal.kernel.upgrade.DescribableUpgradeProcess;
+import com.liferay.portal.kernel.upgrade.BaseDescribableUpgradeProcess;
 import com.liferay.portal.kernel.upgrade.UpgradeProcess;
 import com.liferay.portal.kernel.util.HashMapBuilder;
 
@@ -19,7 +19,7 @@ import java.util.Collections;
 public class ObjectEntryVersionTable {
 
 	public static UpgradeProcess create() {
-		return new DescribableUpgradeProcess(
+		return new BaseDescribableUpgradeProcess(
 			Collections.singletonList(
 				HashMapBuilder.<String, Object>put(
 					"ifNotExists", true
