@@ -9,6 +9,7 @@ import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
 import com.liferay.petra.io.StreamUtil;
 import com.liferay.petra.io.unsync.UnsyncByteArrayInputStream;
 import com.liferay.petra.io.unsync.UnsyncByteArrayOutputStream;
+import com.liferay.petra.lang.SafeCloseable;
 import com.liferay.petra.string.CharPool;
 import com.liferay.petra.string.StringBundler;
 import com.liferay.petra.string.StringPool;
@@ -19,6 +20,7 @@ import com.liferay.portal.kernel.model.Release;
 import com.liferay.portal.kernel.service.ReleaseLocalService;
 import com.liferay.portal.kernel.test.ReflectionTestUtil;
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
+import com.liferay.portal.kernel.test.util.PropsValuesTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.upgrade.ReleaseManager;
 import com.liferay.portal.kernel.upgrade.UpgradeProcess;
@@ -40,6 +42,7 @@ import com.liferay.portal.verify.VerifyProcess;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.Writer;
 
 import java.sql.Connection;
 
@@ -326,6 +329,32 @@ public class UpgradeRecorderTest {
 		_testUpgrade("qualifier");
 
 		Assert.assertEquals("micro", _getType());
+	}
+
+	@Test
+	public void testSQLAuditWriterClosedOnRestart() {
+		try (SafeCloseable safeCloseable =
+				PropsValuesTestUtil.swapWithSafeCloseable(
+					"UPGRADE_REPORT_SQL_AUDIT_ENABLED", true)) {
+
+			_startUpgrade();
+
+			Writer writer = ReflectionTestUtil.getFieldValue(
+				_upgradeRecorder, "_sqlAuditWriter");
+
+			_startUpgrade();
+
+			try {
+				writer.write(RandomTestUtil.randomString());
+
+				Assert.fail();
+			}
+			catch (IOException ioException) {
+			}
+		}
+		finally {
+			_stopUpgrade();
+		}
 	}
 
 	@Test
