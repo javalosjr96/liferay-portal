@@ -27,6 +27,7 @@ import com.liferay.portal.kernel.dao.db.DBInspector;
 import com.liferay.portal.kernel.dao.db.DBManagerUtil;
 import com.liferay.portal.kernel.log.Log;
 import com.liferay.portal.kernel.log.LogFactoryUtil;
+import com.liferay.portal.kernel.upgrade.util.UpgradeProcessUtil;
 import com.liferay.portal.kernel.util.GetterUtil;
 import com.liferay.portal.kernel.util.HashMapDictionary;
 import com.liferay.portal.kernel.util.PropsValues;
@@ -357,6 +358,10 @@ public class ConfigurationPersistenceManager
 	}
 
 	private void _deleteFromDatabase(String pid) throws IOException {
+		if (UpgradeProcessUtil.isDescribe()) {
+			return;
+		}
+
 		try (Connection connection = _dataSource.getConnection();
 
 			PreparedStatement preparedStatement = connection.prepareStatement(
@@ -559,6 +564,10 @@ public class ConfigurationPersistenceManager
 
 	private void _storeInDatabase(String pid, Dictionary<?, ?> dictionary)
 		throws IOException {
+
+		if (UpgradeProcessUtil.isDescribe()) {
+			return;
+		}
 
 		UnsyncByteArrayOutputStream unsyncByteArrayOutputStream =
 			new UnsyncByteArrayOutputStream();
