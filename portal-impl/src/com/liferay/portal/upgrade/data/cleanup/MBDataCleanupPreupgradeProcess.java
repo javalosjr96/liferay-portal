@@ -10,6 +10,7 @@ import com.liferay.portal.kernel.dao.db.DBInspector;
 import com.liferay.portal.kernel.upgrade.data.cleanup.DataCleanupPreupgradeProcess;
 import com.liferay.portal.kernel.upgrade.data.cleanup.FilterableAllTablesOrphanReferencesDataCleanupPreupgradeProcess;
 import com.liferay.portal.kernel.upgrade.data.cleanup.TableOrphanReferencesDataCleanupPreupgradeProcess;
+import com.liferay.portal.kernel.util.StringUtil;
 
 /**
  * @author Jorge Avalos
@@ -55,7 +56,26 @@ public class MBDataCleanupPreupgradeProcess
 					"from ClassName_ where value = 'com.liferay.message.",
 					"boards.model.MBMessage')"),
 				new String[] {"classNameId"}, "classPK",
-				new String[] {"messageId"}, "MBMessage"));
+				new String[] {"messageId"}, "MBMessage") {
+
+				@Override
+				protected void cleanUp(
+						String sourceColumnName, String sourceTableName,
+						String[] targetColumnNames, String targetTableName)
+					throws Exception {
+
+					if (StringUtil.equalsIgnoreCase(
+							sourceTableName, "DLFileEntry")) {
+
+						return;
+					}
+
+					super.cleanUp(
+						sourceColumnName, sourceTableName, targetColumnNames,
+						targetTableName);
+				}
+
+			});
 		upgrade(
 			new FilterableAllTablesOrphanReferencesDataCleanupPreupgradeProcess(
 				StringBundler.concat(
