@@ -12,6 +12,7 @@ import com.liferay.changeset.model.ChangesetCollection;
 import com.liferay.changeset.model.ChangesetEntry;
 import com.liferay.changeset.service.ChangesetCollectionLocalService;
 import com.liferay.changeset.service.ChangesetEntryLocalService;
+import com.liferay.document.library.kernel.service.DLFileEntryLocalService;
 import com.liferay.dynamic.data.mapping.service.DDMFieldLocalService;
 import com.liferay.dynamic.data.mapping.service.DDMStructureLocalService;
 import com.liferay.dynamic.data.mapping.service.DDMTemplateLocalService;
@@ -32,6 +33,7 @@ import com.liferay.portal.kernel.comment.CommentManagerUtil;
 import com.liferay.portal.kernel.dao.orm.EntityCacheUtil;
 import com.liferay.portal.kernel.dao.orm.FinderCacheUtil;
 import com.liferay.portal.kernel.model.Group;
+import com.liferay.portal.kernel.repository.model.FileEntry;
 import com.liferay.portal.kernel.service.ClassNameLocalService;
 import com.liferay.portal.kernel.service.ServiceContext;
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
@@ -42,6 +44,8 @@ import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
 import com.liferay.portal.kernel.upgrade.data.cleanup.DataCleanupPreupgradeProcess;
+import com.liferay.portal.kernel.util.ContentTypes;
+import com.liferay.portal.kernel.util.FileUtil;
 import com.liferay.portal.test.rule.Inject;
 import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
 import com.liferay.portal.upgrade.data.cleanup.JournalDataCleanupPreupgradeProcess;
@@ -51,6 +55,7 @@ import com.liferay.ratings.kernel.service.RatingsEntryLocalService;
 import com.liferay.ratings.kernel.service.RatingsStatsLocalService;
 
 import java.util.Collections;
+import java.util.List;
 
 import org.junit.After;
 import org.junit.Assert;
@@ -108,6 +113,17 @@ public class MBDataCleanupPreupgradeProcessTest
 
 		MBMessage deletedMBMessage = _mbMessageLocalService.getMessage(
 			deletedCommentId);
+
+		_mbMessageLocalService.addMessageAttachment(
+			TestPropsValues.getUserId(), deletedMBMessage.getMessageId(),
+			RandomTestUtil.randomString() + ".txt",
+			FileUtil.createTempFile(RandomTestUtil.randomBytes()),
+			ContentTypes.TEXT_PLAIN);
+
+		List<FileEntry> attachmentsFileEntries =
+			deletedMBMessage.getAttachmentsFileEntries();
+
+		FileEntry attachmentFileEntry = attachmentsFileEntries.get(0);
 
 		MBDiscussion deletedMBDiscussion =
 			_mbDiscussionLocalService.getThreadDiscussion(
@@ -202,6 +218,9 @@ public class MBDataCleanupPreupgradeProcessTest
 				_fetchChangesetEntry(
 					mbThreadFlag.getThreadFlagId(), MBThreadFlag.class));
 
+			Assert.assertNotNull(
+				_dlFileEntryLocalService.fetchDLFileEntry(
+					attachmentFileEntry.getFileEntryId()));
 			Assert.assertNull(
 				_mbThreadLocalService.fetchMBThread(
 					deletedMBMessage.getThreadId()));
@@ -287,6 +306,9 @@ public class MBDataCleanupPreupgradeProcessTest
 
 	@Inject
 	private DDMTemplateLocalService _ddmTemplateLocalService;
+
+	@Inject
+	private DLFileEntryLocalService _dlFileEntryLocalService;
 
 	private Group _group;
 
