@@ -11,14 +11,14 @@ function main {
 
 	if [[ -z "${UPGRADE_DATA_ARCHIVE_PORTAL_VERSION}" ]]
 	then
-		echo "Unable to generate the upgrade data archive because \"UPGRADE_DATA_ARCHIVE_PORTAL_VERSION\" is not set."
+		echo "Unable to generate the upgrade data archive because \"UPGRADE_DATA_ARCHIVE_PORTAL_VERSION\" is not set"
 
 		exit 1
 	fi
 
 	if [[ "${DATABASE_TYPE}" != "postgresql" ]]
 	then
-		echo "Unable to generate the upgrade data archive because only PostgreSQL is supported."
+		echo "Unable to generate the upgrade data archive because only PostgreSQL is supported"
 
 		exit 1
 	fi
@@ -31,7 +31,7 @@ function main {
 
 	if [[ -z "${jdbc_url}" ]]
 	then
-		echo "Unable to generate the upgrade data archive because \"jdbc.default.url\" is not set in \"portal-impl/src/portal-ext.properties\"."
+		echo "Unable to generate the upgrade data archive because \"jdbc.default.url\" is not set in \"portal-impl/src/portal-ext.properties\""
 
 		exit 1
 	fi
@@ -48,7 +48,7 @@ function main {
 
 	if ! docker inspect "${database_container}" > /dev/null 2>&1
 	then
-		echo "Unable to generate the upgrade data archive because the database \"${database_container}\" is not a Docker container."
+		echo "Unable to generate the upgrade data archive because the database \"${database_container}\" is not a Docker container"
 
 		exit 1
 	fi
