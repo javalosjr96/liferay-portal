@@ -13,11 +13,13 @@ import com.liferay.message.boards.exception.RequiredMessageException;
 import com.liferay.message.boards.model.MBMessage;
 import com.liferay.message.boards.service.MBMessageLocalService;
 import com.liferay.message.boards.service.MBMessageService;
+import com.liferay.portal.kernel.exception.PortalException;
 import com.liferay.portal.kernel.feature.flag.FeatureFlagManagerUtil;
 import com.liferay.portal.kernel.portlet.bridges.mvc.MVCPortlet;
 import com.liferay.portal.kernel.security.auth.PrincipalException;
 import com.liferay.portal.kernel.service.ServiceContext;
 import com.liferay.portal.kernel.service.ServiceContextFactory;
+import com.liferay.portal.kernel.servlet.SessionErrors;
 import com.liferay.portal.kernel.theme.ThemeDisplay;
 import com.liferay.portal.kernel.util.ParamUtil;
 import com.liferay.portal.kernel.util.Portal;
@@ -30,10 +32,12 @@ import jakarta.portlet.Portlet;
 import jakarta.portlet.PortletException;
 import jakarta.portlet.RenderRequest;
 import jakarta.portlet.RenderResponse;
+import jakarta.portlet.WindowState;
 
 import java.io.IOException;
 
 import java.util.HashMap;
+import java.util.Objects;
 
 import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Reference;
@@ -127,6 +131,56 @@ public class ModerationPortlet extends MVCPortlet {
 		}
 
 		super.render(renderRequest, renderResponse);
+	}
+
+	@Override
+	protected void doDispatch(
+			RenderRequest renderRequest, RenderResponse renderResponse)
+		throws IOException, PortletException {
+
+		String path = getPath(renderRequest, renderResponse);
+
+		if (!Objects.equals(path, "/view_thread_message.jsp") &&
+			!Objects.equals(
+				path, "/META-INF/resources/view_thread_message.jsp")) {
+
+			super.doDispatch(renderRequest, renderResponse);
+
+			return;
+		}
+
+		WindowState windowState = renderRequest.getWindowState();
+
+		if (windowState.equals(WindowState.MINIMIZED)) {
+			return;
+		}
+
+		ThemeDisplay themeDisplay = (ThemeDisplay)renderRequest.getAttribute(
+			WebKeys.THEME_DISPLAY);
+
+		try {
+			MBMessage mbMessage = _mbMessageLocalService.getMessage(
+				ParamUtil.getLong(renderRequest, "messageId"));
+
+			ModerationUtil.checkMBMessage(
+				mbMessage, themeDisplay.getPermissionChecker(),
+				themeDisplay.getScopeGroupId());
+
+			renderRequest.setAttribute(
+				WebKeys.MESSAGE_BOARDS_MESSAGE, mbMessage);
+		}
+		catch (NoSuchMessageException | PrincipalException exception) {
+			SessionErrors.add(renderRequest, exception.getClass());
+
+			include(viewTemplate, renderRequest, renderResponse);
+
+			return;
+		}
+		catch (PortalException portalException) {
+			throw new PortletException(portalException);
+		}
+
+		super.doDispatch(renderRequest, renderResponse);
 	}
 
 	@Override

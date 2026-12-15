@@ -14,7 +14,7 @@ request.setAttribute("view.jsp-portletURL", portletURL);
 %>
 
 <liferay-ui:error exception="<%= NoSuchMessageException.class %>" message="the-message-could-not-be-found" />
-<liferay-ui:error exception="<%= PrincipalException.class %>" message="you-do-not-have-the-required-permissions" />
+<liferay-ui:error-principal />
 <liferay-ui:error exception="<%= RequiredMessageException.class %>" message="you-cannot-delete-a-root-message-that-has-more-than-one-immediate-reply" />
 
 <%@ include file="/message_boards.jspf" %>
