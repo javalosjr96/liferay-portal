@@ -8,17 +8,22 @@ package com.liferay.akismet.web.internal.portlet.test;
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
 import com.liferay.layout.test.util.LayoutTestUtil;
 import com.liferay.message.boards.constants.MBCategoryConstants;
+import com.liferay.message.boards.exception.NoSuchMessageException;
 import com.liferay.message.boards.model.MBMessage;
 import com.liferay.message.boards.service.MBMessageLocalService;
 import com.liferay.osgi.util.ServiceTrackerFactory;
+import com.liferay.petra.lang.SafeCloseable;
 import com.liferay.petra.string.StringBundler;
 import com.liferay.portal.configuration.test.util.ConfigurationTemporarySwapper;
+import com.liferay.portal.kernel.model.Company;
 import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.model.Layout;
 import com.liferay.portal.kernel.model.LayoutTypePortlet;
 import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.model.role.RoleConstants;
 import com.liferay.portal.kernel.portlet.PortletConfigFactoryUtil;
+import com.liferay.portal.kernel.portlet.bridges.mvc.constants.MVCRenderConstants;
+import com.liferay.portal.kernel.security.auth.CompanyThreadLocal;
 import com.liferay.portal.kernel.security.auth.PrincipalException;
 import com.liferay.portal.kernel.security.permission.PermissionThreadLocal;
 import com.liferay.portal.kernel.service.CompanyLocalService;
@@ -27,8 +32,12 @@ import com.liferay.portal.kernel.service.UserLocalService;
 import com.liferay.portal.kernel.servlet.SessionErrors;
 import com.liferay.portal.kernel.test.portlet.MockLiferayPortletActionRequest;
 import com.liferay.portal.kernel.test.portlet.MockLiferayPortletActionResponse;
+import com.liferay.portal.kernel.test.portlet.MockLiferayPortletRenderRequest;
+import com.liferay.portal.kernel.test.portlet.MockLiferayPortletRenderResponse;
 import com.liferay.portal.kernel.test.portlet.MockPortletSession;
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
+import com.liferay.portal.kernel.test.rule.DeleteAfterTestRun;
+import com.liferay.portal.kernel.test.util.CompanyTestUtil;
 import com.liferay.portal.kernel.test.util.GroupTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
@@ -40,9 +49,12 @@ import com.liferay.portal.kernel.util.JavaConstants;
 import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.kernel.util.WebKeys;
 import com.liferay.portal.kernel.workflow.WorkflowConstants;
+import com.liferay.portal.test.rule.FeatureFlag;
+import com.liferay.portal.test.rule.FeatureFlags;
 import com.liferay.portal.test.rule.Inject;
 import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
 import com.liferay.portal.test.rule.PermissionCheckerMethodTestRule;
+import com.liferay.portlet.test.MockLiferayPortletContext;
 
 import jakarta.portlet.ActionRequest;
 import jakarta.portlet.Portlet;
@@ -132,20 +144,105 @@ public class ModerationPortletTest {
 		}
 	}
 
+	@FeatureFlags(featureFlags = @FeatureFlag("LPD-40706"))
+	@Test
+	public void testRender() throws Exception {
+		try (ConfigurationTemporarySwapper configurationTemporarySwapper =
+				new ConfigurationTemporarySwapper(
+					"com.liferay.akismet.internal.configuration." +
+						"AkismetServiceConfiguration",
+					HashMapDictionaryBuilder.<String, Object>put(
+						"akismetApiKey", RandomTestUtil.randomString()
+					).put(
+						"messageBoardsEnabled", false
+					).build())) {
+
+			Group group = GroupTestUtil.addGroup();
+
+			User user = UserTestUtil.addGroupUser(
+				group, RoleConstants.SITE_ADMINISTRATOR);
+
+			MBMessage mbMessage = _addDeniedMessage(group);
+
+			Portlet portlet = _getPortlet();
+
+			MockLiferayPortletRenderRequest mockLiferayPortletRenderRequest =
+				_render(
+					group, mbMessage.getMessageId(), "/view_thread_message.jsp",
+					portlet, user);
+
+			Assert.assertTrue(
+				SessionErrors.isEmpty(mockLiferayPortletRenderRequest));
+			Assert.assertEquals(
+				mbMessage,
+				mockLiferayPortletRenderRequest.getAttribute(
+					WebKeys.MESSAGE_BOARDS_MESSAGE));
+
+			Group otherGroup = GroupTestUtil.addGroup();
+
+			_userLocalService.addGroupUser(
+				otherGroup.getGroupId(), user.getUserId());
+
+			UserTestUtil.addUserGroupRole(
+				user.getUserId(), otherGroup.getGroupId(),
+				RoleConstants.SITE_ADMINISTRATOR);
+
+			MBMessage otherMBMessage = _addDeniedMessage(otherGroup);
+
+			_testRender(
+				PrincipalException.class, group, otherMBMessage.getMessageId(),
+				"/view_thread_message.jsp", portlet, user);
+			_testRender(
+				PrincipalException.class, group, otherMBMessage.getMessageId(),
+				"/META-INF/resources/view_thread_message.jsp", portlet, user);
+
+			_testRender(
+				NoSuchMessageException.class, group,
+				RandomTestUtil.randomLong(), "/view_thread_message.jsp",
+				portlet, user);
+
+			_company = CompanyTestUtil.addCompany();
+
+			User companyUser = UserTestUtil.getAdminUser(
+				_company.getCompanyId());
+
+			Group companyGroup = GroupTestUtil.addGroup(
+				_company.getCompanyId(), companyUser.getUserId(), 0);
+
+			MBMessage companyMBMessage = null;
+
+			try (SafeCloseable safeCloseable =
+					CompanyThreadLocal.setCompanyIdWithSafeCloseable(
+						_company.getCompanyId())) {
+
+				companyMBMessage = _addDeniedMessage(companyGroup);
+			}
+
+			_testRender(
+				PrincipalException.MustHavePermission.class, group,
+				companyMBMessage.getMessageId(), "/view_thread_message.jsp",
+				portlet, user);
+			_testRender(
+				PrincipalException.MustHavePermission.class,
+				_company.getGroup(), companyMBMessage.getMessageId(),
+				"/view_thread_message.jsp", portlet, user);
+		}
+	}
+
 	private MBMessage _addDeniedMessage(Group group) throws Exception {
 		MBMessage mbMessage = _mbMessageLocalService.addMessage(
-			TestPropsValues.getUserId(), RandomTestUtil.randomString(),
+			group.getCreatorUserId(), RandomTestUtil.randomString(),
 			group.getGroupId(), MBCategoryConstants.DEFAULT_PARENT_CATEGORY_ID,
 			RandomTestUtil.randomString(), RandomTestUtil.randomString(),
 			"html", Collections.emptyList(), false, 0, false,
 			ServiceContextTestUtil.getServiceContext(
-				group.getGroupId(), TestPropsValues.getUserId()));
+				group.getGroupId(), group.getCreatorUserId()));
 
 		_mbMessageLocalService.updateStatus(
-			TestPropsValues.getUserId(), mbMessage.getMessageId(),
+			group.getCreatorUserId(), mbMessage.getMessageId(),
 			WorkflowConstants.STATUS_DENIED,
 			ServiceContextTestUtil.getServiceContext(
-				group.getGroupId(), TestPropsValues.getUserId()),
+				group.getGroupId(), group.getCreatorUserId()),
 			new HashMap<>());
 
 		return mbMessage;
@@ -242,8 +339,72 @@ public class ModerationPortletTest {
 		return mockLiferayPortletActionRequest;
 	}
 
+	private MockLiferayPortletRenderRequest _render(
+			Group group, long messageId, String mvcPath, Portlet portlet,
+			User user)
+		throws Exception {
+
+		UserTestUtil.setUser(user);
+
+		MockLiferayPortletRenderRequest mockLiferayPortletRenderRequest =
+			new MockLiferayPortletRenderRequest();
+
+		mockLiferayPortletRenderRequest.setAttribute(
+			JavaConstants.JAKARTA_PORTLET_CONFIG,
+			PortletConfigFactoryUtil.create(
+				_portletLocalService.getPortletById(_PORTLET_NAME), null));
+		mockLiferayPortletRenderRequest.setAttribute(
+			MVCRenderConstants.
+				PORTLET_CONTEXT_OVERRIDE_REQUEST_ATTIBUTE_NAME_PREFIX +
+					"/view.jsp",
+			new MockLiferayPortletContext("/view.jsp"));
+		mockLiferayPortletRenderRequest.setAttribute(
+			MVCRenderConstants.
+				PORTLET_CONTEXT_OVERRIDE_REQUEST_ATTIBUTE_NAME_PREFIX + mvcPath,
+			new MockLiferayPortletContext(mvcPath));
+		mockLiferayPortletRenderRequest.setAttribute(
+			WebKeys.PORTLET_ID, _PORTLET_NAME);
+		mockLiferayPortletRenderRequest.setAttribute(
+			WebKeys.THEME_DISPLAY,
+			_getThemeDisplay(
+				group,
+				LayoutTestUtil.addTypePortletLayout(
+					TestPropsValues.getGroupId()),
+				user));
+		mockLiferayPortletRenderRequest.setParameter(
+			"messageId", String.valueOf(messageId));
+		mockLiferayPortletRenderRequest.setParameter("mvcPath", mvcPath);
+		mockLiferayPortletRenderRequest.setPortletSession(
+			new MockPortletSession());
+
+		portlet.render(
+			mockLiferayPortletRenderRequest,
+			new MockLiferayPortletRenderResponse());
+
+		return mockLiferayPortletRenderRequest;
+	}
+
+	private void _testRender(
+			Class<?> exceptionClass, Group group, long messageId,
+			String mvcPath, Portlet portlet, User user)
+		throws Exception {
+
+		MockLiferayPortletRenderRequest mockLiferayPortletRenderRequest =
+			_render(group, messageId, mvcPath, portlet, user);
+
+		Assert.assertTrue(
+			SessionErrors.contains(
+				mockLiferayPortletRenderRequest, exceptionClass));
+		Assert.assertNull(
+			mockLiferayPortletRenderRequest.getAttribute(
+				WebKeys.MESSAGE_BOARDS_MESSAGE));
+	}
+
 	private static final String _PORTLET_NAME =
 		"com_liferay_akismet_web_portlet_ModerationPortlet";
+
+	@DeleteAfterTestRun
+	private Company _company;
 
 	@Inject
 	private CompanyLocalService _companyLocalService;
