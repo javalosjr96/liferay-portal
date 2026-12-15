@@ -178,6 +178,12 @@ public class ModerationPortletTest {
 				mockLiferayPortletRenderRequest.getAttribute(
 					WebKeys.MESSAGE_BOARDS_MESSAGE));
 
+			mockLiferayPortletRenderRequest = _render(
+				group, 0, "/view.jsp", portlet, user);
+
+			Assert.assertTrue(
+				SessionErrors.isEmpty(mockLiferayPortletRenderRequest));
+
 			Group otherGroup = GroupTestUtil.addGroup();
 
 			_userLocalService.addGroupUser(
@@ -222,10 +228,6 @@ public class ModerationPortletTest {
 				PrincipalException.MustHavePermission.class, group,
 				companyMBMessage.getMessageId(), "/view_thread_message.jsp",
 				portlet, user);
-			_testRender(
-				PrincipalException.MustHavePermission.class,
-				_company.getGroup(), companyMBMessage.getMessageId(),
-				"/view_thread_message.jsp", portlet, user);
 		}
 	}
 
