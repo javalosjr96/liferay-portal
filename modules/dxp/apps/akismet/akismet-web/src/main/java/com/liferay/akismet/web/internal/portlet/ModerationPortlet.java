@@ -155,10 +155,10 @@ public class ModerationPortlet extends MVCPortlet {
 			return;
 		}
 
-		ThemeDisplay themeDisplay = (ThemeDisplay)renderRequest.getAttribute(
-			WebKeys.THEME_DISPLAY);
-
 		try {
+			ThemeDisplay themeDisplay =
+				(ThemeDisplay)renderRequest.getAttribute(WebKeys.THEME_DISPLAY);
+
 			MBMessage mbMessage = _mbMessageLocalService.getMessage(
 				ParamUtil.getLong(renderRequest, "messageId"));
 
