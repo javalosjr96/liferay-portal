@@ -10,17 +10,20 @@ import com.liferay.layout.test.util.LayoutTestUtil;
 import com.liferay.message.boards.constants.MBCategoryConstants;
 import com.liferay.message.boards.model.MBMessage;
 import com.liferay.message.boards.service.MBMessageLocalService;
+import com.liferay.osgi.util.ServiceTrackerFactory;
 import com.liferay.portal.configuration.test.util.ConfigurationTemporarySwapper;
 import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.model.Layout;
 import com.liferay.portal.kernel.model.LayoutTypePortlet;
 import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.model.role.RoleConstants;
-import com.liferay.portal.kernel.module.service.Snapshot;
 import com.liferay.portal.kernel.portlet.PortletConfigFactoryUtil;
+import com.liferay.portal.kernel.security.auth.PrincipalException;
 import com.liferay.portal.kernel.security.permission.PermissionThreadLocal;
 import com.liferay.portal.kernel.service.CompanyLocalService;
 import com.liferay.portal.kernel.service.PortletLocalService;
+import com.liferay.portal.kernel.service.UserLocalService;
+import com.liferay.portal.kernel.servlet.SessionErrors;
 import com.liferay.portal.kernel.test.portlet.MockLiferayPortletActionRequest;
 import com.liferay.portal.kernel.test.portlet.MockLiferayPortletActionResponse;
 import com.liferay.portal.kernel.test.portlet.MockPortletSession;
@@ -52,6 +55,10 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import org.osgi.framework.Bundle;
+import org.osgi.framework.FrameworkUtil;
+import org.osgi.util.tracker.ServiceTracker;
+
 /**
  * @author Jorge Avalos
  */
@@ -77,29 +84,47 @@ public class ModerationPortletTest {
 						"messageBoardsEnabled", false
 					).build())) {
 
-			Portlet portlet = _getPortlet();
-
 			Group group = GroupTestUtil.addGroup();
 
 			User user = UserTestUtil.addGroupUser(
 				group, RoleConstants.SITE_ADMINISTRATOR);
 
-			// Message in the scope group
-
 			MBMessage message = _addDeniedMessage(group);
 
-			_processAction(group, portlet, user, message);
+			Portlet portlet = _getPortlet();
+
+			// Message in the scope group
+
+			MockLiferayPortletActionRequest mockLiferayPortletActionRequest =
+				_processAction(group, portlet, user, message);
+
+			Assert.assertTrue(
+				SessionErrors.isEmpty(mockLiferayPortletActionRequest));
 
 			_assertStatus(message, WorkflowConstants.STATUS_APPROVED);
 
 			// Messages in the scope group and in another group
 
+			Group otherGroup = GroupTestUtil.addGroup();
+
+			_userLocalService.addGroupUser(
+				otherGroup.getGroupId(), user.getUserId());
+
+			UserTestUtil.addUserGroupRole(
+				user.getUserId(), otherGroup.getGroupId(),
+				RoleConstants.SITE_ADMINISTRATOR);
+
 			message = _addDeniedMessage(group);
 
-			MBMessage otherMessage = _addDeniedMessage(
-				GroupTestUtil.addGroup());
+			MBMessage otherMessage = _addDeniedMessage(otherGroup);
 
-			_processAction(group, portlet, user, message, otherMessage);
+			mockLiferayPortletActionRequest = _processAction(
+				group, portlet, user, message, otherMessage);
+
+			Assert.assertTrue(
+				SessionErrors.contains(
+					mockLiferayPortletActionRequest,
+					PrincipalException.class.getName()));
 
 			_assertStatus(message, WorkflowConstants.STATUS_DENIED);
 			_assertStatus(otherMessage, WorkflowConstants.STATUS_DENIED);
@@ -130,17 +155,21 @@ public class ModerationPortletTest {
 	}
 
 	private Portlet _getPortlet() throws Exception {
-		for (int i = 0; i < 100; i++) {
-			Portlet portlet = _portletSnapshot.get();
+		Bundle bundle = FrameworkUtil.getBundle(ModerationPortletTest.class);
 
-			if (portlet != null) {
-				return portlet;
-			}
+		ServiceTracker<Portlet, Portlet> serviceTracker =
+			ServiceTrackerFactory.open(
+				bundle.getBundleContext(),
+				"(&(jakarta.portlet.name=" + _PORTLET_NAME + ")(objectClass=" +
+					Portlet.class.getName() + "))",
+				null);
 
-			Thread.sleep(100);
+		try {
+			return serviceTracker.waitForService(10_000);
 		}
-
-		throw new IllegalStateException();
+		finally {
+			serviceTracker.close();
+		}
 	}
 
 	private ThemeDisplay _getThemeDisplay(Group group, Layout layout, User user)
@@ -164,7 +193,7 @@ public class ModerationPortletTest {
 		return themeDisplay;
 	}
 
-	private void _processAction(
+	private MockLiferayPortletActionRequest _processAction(
 			Group group, Portlet portlet, User user, MBMessage... messages)
 		throws Exception {
 
@@ -179,6 +208,7 @@ public class ModerationPortletTest {
 				_portletLocalService.getPortletById(_PORTLET_NAME), null));
 		mockLiferayPortletActionRequest.setAttribute(
 			WebKeys.PORTLET_ID, _PORTLET_NAME);
+
 		mockLiferayPortletActionRequest.setAttribute(
 			WebKeys.THEME_DISPLAY,
 			_getThemeDisplay(
@@ -192,9 +222,7 @@ public class ModerationPortletTest {
 		long[] messageIds = new long[messages.length];
 
 		for (int i = 0; i < messages.length; i++) {
-			MBMessage message = messages[i];
-
-			messageIds[i] = message.getMessageId();
+			messageIds[i] = messages[i].getMessageId();
 		}
 
 		mockLiferayPortletActionRequest.setParameter(
@@ -205,14 +233,12 @@ public class ModerationPortletTest {
 		portlet.processAction(
 			mockLiferayPortletActionRequest,
 			new MockLiferayPortletActionResponse());
+
+		return mockLiferayPortletActionRequest;
 	}
 
 	private static final String _PORTLET_NAME =
 		"com_liferay_akismet_web_portlet_ModerationPortlet";
-
-	private static final Snapshot<Portlet> _portletSnapshot = new Snapshot<>(
-		ModerationPortletTest.class, Portlet.class,
-		"(jakarta.portlet.name=" + _PORTLET_NAME + ")", true);
 
 	@Inject
 	private CompanyLocalService _companyLocalService;
@@ -222,5 +248,8 @@ public class ModerationPortletTest {
 
 	@Inject
 	private PortletLocalService _portletLocalService;
+
+	@Inject
+	private UserLocalService _userLocalService;
 
 }
