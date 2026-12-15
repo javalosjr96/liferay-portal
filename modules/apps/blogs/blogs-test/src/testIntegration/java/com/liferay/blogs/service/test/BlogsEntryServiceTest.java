@@ -1087,6 +1087,7 @@ public class BlogsEntryServiceTest {
 	}
 
 	@Test
+	@TestInfo("LPD-121761")
 	public void testOwnerCanUpdateEntry() throws Exception {
 		BlogsEntry entry = _addEntry(_groupUser);
 
@@ -1095,6 +1096,8 @@ public class BlogsEntryServiceTest {
 
 			_updateEntry(entry.getEntryId());
 		}
+
+		_testUpdateEntryWithOwnerPermission();
 	}
 
 	@Test
@@ -1194,6 +1197,7 @@ public class BlogsEntryServiceTest {
 	}
 
 	@Test
+	@TestInfo("LPD-121761")
 	public void testUpdateEntryWithUpdatePermission1() throws Exception {
 		BlogsEntry entry = _addEntry();
 
@@ -1204,6 +1208,9 @@ public class BlogsEntryServiceTest {
 
 			_updateEntry(entry.getEntryId());
 		}
+
+		_testUpdateEntryWithoutPermissionsPermission();
+		_testUpdateEntryWithPermissionsPermission();
 	}
 
 	@Test
@@ -1327,6 +1334,17 @@ public class BlogsEntryServiceTest {
 			actionId);
 	}
 
+	private boolean _hasResourcePermission(BlogsEntry entry) throws Exception {
+		Role guestRole = _roleLocalService.getRole(
+			TestPropsValues.getCompanyId(), RoleConstants.GUEST);
+
+		return _resourcePermissionLocalService.hasResourcePermission(
+			TestPropsValues.getCompanyId(), _CLASS_NAME_BLOGS_ENTRY,
+			ResourceConstants.SCOPE_INDIVIDUAL,
+			String.valueOf(entry.getEntryId()), guestRole.getRoleId(),
+			ActionKeys.VIEW);
+	}
+
 	private void _removeOwnerResourcePermission(
 			String actionId, BlogsEntry entry)
 		throws Exception {
@@ -1372,14 +1390,93 @@ public class BlogsEntryServiceTest {
 		}
 	}
 
+	private void _testUpdateEntryWithOwnerPermission() throws Exception {
+		BlogsEntry entry = _addEntry(_groupUser);
+
+		_removeViewResourcePermission(entry);
+
+		Assert.assertFalse(_hasResourcePermission(entry));
+
+		ServiceContext serviceContext =
+			ServiceContextTestUtil.getServiceContext(
+				_group, _groupUser.getUserId());
+
+		serviceContext.setAttribute("addEntryResources", Boolean.TRUE);
+
+		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
+				_groupUser, PermissionCheckerFactoryUtil.create(_groupUser))) {
+
+			_updateEntry(entry.getEntryId(), serviceContext);
+		}
+
+		Assert.assertTrue(_hasResourcePermission(entry));
+	}
+
+	private void _testUpdateEntryWithPermissionsPermission() throws Exception {
+		BlogsEntry entry = _addEntry();
+
+		_removeViewResourcePermission(entry);
+
+		Assert.assertFalse(_hasResourcePermission(entry));
+
+		_addResourcePermission(ActionKeys.PERMISSIONS, _CLASS_NAME_BLOGS_ENTRY);
+
+		ServiceContext serviceContext =
+			ServiceContextTestUtil.getServiceContext(
+				_group, _groupUser.getUserId());
+
+		serviceContext.setAttribute("addEntryResources", Boolean.TRUE);
+
+		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
+				_groupUser, _permissionChecker)) {
+
+			_updateEntry(entry.getEntryId(), serviceContext);
+		}
+
+		Assert.assertTrue(_hasResourcePermission(entry));
+	}
+
+	private void _testUpdateEntryWithoutPermissionsPermission()
+		throws Exception {
+
+		BlogsEntry entry = _addEntry();
+
+		ServiceContext serviceContext =
+			ServiceContextTestUtil.getServiceContext(
+				_group, _groupUser.getUserId());
+
+		serviceContext.setAttribute("addEntryResources", Boolean.TRUE);
+
+		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
+				_groupUser, _permissionChecker)) {
+
+			PrincipalException.MustHavePermission mustHavePermission =
+				Assert.assertThrows(
+					PrincipalException.MustHavePermission.class,
+					() -> _updateEntry(entry.getEntryId(), serviceContext));
+
+			Assert.assertArrayEquals(
+				new String[] {ActionKeys.PERMISSIONS},
+				mustHavePermission.actionId);
+		}
+	}
+
 	private void _updateEntry(long entryId) throws PortalException {
+		_updateEntry(
+			entryId,
+			ServiceContextTestUtil.getServiceContext(
+				_group, _groupUser.getUserId()));
+	}
+
+	private void _updateEntry(long entryId, ServiceContext serviceContext)
+		throws PortalException {
+
 		_blogsEntryService.updateEntry(
 			entryId, RandomTestUtil.randomString(),
 			RandomTestUtil.randomString(), RandomTestUtil.randomString(),
 			RandomTestUtil.randomString(), 1, 1, 1990, 1, 1, true, false,
 			new String[0], RandomTestUtil.randomString(), null, null,
-			ServiceContextTestUtil.getServiceContext(
-				_group, _groupUser.getUserId()));
+			serviceContext);
 	}
 
 	private static final String _CLASS_NAME_BLOGS_ENTRY =
