@@ -12,13 +12,7 @@ portletDisplay.setShowBackIcon(true);
 portletDisplay.setURLBack(portletURL.toString());
 renderResponse.setTitle(LanguageUtil.get(request, "view-message"));
 
-long messageId = ParamUtil.getLong(request, "messageId");
-
-MBMessage message = null;
-
-if (messageId > 0) {
-	message = MBMessageLocalServiceUtil.getMessage(messageId);
-}
+MBMessage message = (MBMessage)request.getAttribute(WebKeys.MESSAGE_BOARDS_MESSAGE);
 %>
 
 <a id="<portlet:namespace />message_<%= message.getMessageId() %>"></a>
