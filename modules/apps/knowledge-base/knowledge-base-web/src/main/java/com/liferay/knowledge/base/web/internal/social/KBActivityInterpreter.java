@@ -202,7 +202,25 @@ public class KBActivityInterpreter extends BaseSocialActivityInterpreter {
 				permissionChecker, kbArticle, KBActionKeys.VIEW);
 		}
 		else if (className.equals(KBComment.class.getName())) {
-			return true;
+			KBComment kbComment = _kbCommentLocalService.getKBComment(
+				activity.getClassPK());
+
+			String kbCommentClassName = kbComment.getClassName();
+
+			if (kbCommentClassName.equals(KBArticle.class.getName())) {
+				KBArticle kbArticle = _kbArticleLocalService.getLatestKBArticle(
+					kbComment.getClassPK(), WorkflowConstants.STATUS_APPROVED);
+
+				return _kbArticleModelResourcePermission.contains(
+					permissionChecker, kbArticle, KBActionKeys.VIEW);
+			}
+			else if (kbCommentClassName.equals(KBTemplate.class.getName())) {
+				return _kbTemplateModelResourcePermission.contains(
+					permissionChecker,
+					_kbTemplateLocalService.getKBTemplate(
+						kbComment.getClassPK()),
+					KBActionKeys.VIEW);
+			}
 		}
 		else if (className.equals(KBTemplate.class.getName())) {
 			return _kbTemplateModelResourcePermission.contains(
