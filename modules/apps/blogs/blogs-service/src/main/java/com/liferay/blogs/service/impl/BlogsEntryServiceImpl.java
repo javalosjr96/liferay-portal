@@ -30,6 +30,7 @@ import com.liferay.portal.kernel.service.OrganizationLocalService;
 import com.liferay.portal.kernel.service.ServiceContext;
 import com.liferay.portal.kernel.servlet.taglib.ui.ImageSelector;
 import com.liferay.portal.kernel.theme.ThemeDisplay;
+import com.liferay.portal.kernel.util.GetterUtil;
 import com.liferay.portal.kernel.util.HtmlParser;
 import com.liferay.portal.kernel.util.ListUtil;
 import com.liferay.portal.kernel.util.OrderByComparator;
@@ -671,6 +672,13 @@ public class BlogsEntryServiceImpl extends BlogsEntryServiceBaseImpl {
 
 		_blogsEntryModelResourcePermission.check(
 			getPermissionChecker(), entryId, ActionKeys.UPDATE);
+
+		if (GetterUtil.getBoolean(
+				serviceContext.getAttribute("addEntryResources"))) {
+
+			_blogsEntryModelResourcePermission.check(
+				getPermissionChecker(), entryId, ActionKeys.PERMISSIONS);
+		}
 
 		return blogsEntryLocalService.updateEntry(
 			getUserId(), entryId, title, subtitle, urlTitle, description,
