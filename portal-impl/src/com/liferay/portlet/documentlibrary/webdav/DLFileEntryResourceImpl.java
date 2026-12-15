@@ -12,6 +12,10 @@ import com.liferay.portal.kernel.log.Log;
 import com.liferay.portal.kernel.log.LogFactoryUtil;
 import com.liferay.portal.kernel.repository.model.FileEntry;
 import com.liferay.portal.kernel.repository.model.FileVersion;
+import com.liferay.portal.kernel.security.permission.ActionKeys;
+import com.liferay.portal.kernel.security.permission.PermissionThreadLocal;
+import com.liferay.portal.kernel.security.permission.resource.ModelResourcePermission;
+import com.liferay.portal.kernel.security.permission.resource.ModelResourcePermissionRegistryUtil;
 import com.liferay.portal.kernel.webdav.BaseResourceImpl;
 import com.liferay.portal.kernel.webdav.WebDAVException;
 import com.liferay.portal.kernel.webdav.WebDAVRequest;
@@ -42,6 +46,15 @@ public class DLFileEntryResourceImpl extends BaseResourceImpl {
 		FileEntry fileEntry = getModel();
 
 		try {
+			ModelResourcePermission<FileEntry>
+				fileEntryModelResourcePermission =
+					ModelResourcePermissionRegistryUtil.
+						getModelResourcePermission(FileEntry.class.getName());
+
+			fileEntryModelResourcePermission.check(
+				PermissionThreadLocal.getPermissionChecker(), fileEntry,
+				ActionKeys.DOWNLOAD);
+
 			FileVersion fileVersion = fileEntry.getLatestFileVersion();
 
 			return fileVersion.getContentStream(true);

@@ -7,6 +7,7 @@ package com.liferay.portal.webdav.methods;
 
 import com.liferay.portal.kernel.log.Log;
 import com.liferay.portal.kernel.log.LogFactoryUtil;
+import com.liferay.portal.kernel.security.auth.PrincipalException;
 import com.liferay.portal.kernel.servlet.HttpHeaders;
 import com.liferay.portal.kernel.servlet.ServletResponseUtil;
 import com.liferay.portal.kernel.webdav.Resource;
@@ -42,6 +43,14 @@ public class GetMethodImpl implements Method {
 				inputStream = resource.getContentAsStream();
 			}
 			catch (Exception exception) {
+				if (exception.getCause() instanceof PrincipalException) {
+					if (_log.isDebugEnabled()) {
+						_log.debug(exception);
+					}
+
+					return HttpServletResponse.SC_FORBIDDEN;
+				}
+
 				_log.error(exception);
 			}
 
