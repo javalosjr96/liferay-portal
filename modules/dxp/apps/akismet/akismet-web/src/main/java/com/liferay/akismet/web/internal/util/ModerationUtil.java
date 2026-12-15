@@ -42,20 +42,16 @@ public class ModerationUtil {
 		Group group = GroupLocalServiceUtil.getGroup(scopeGroupId);
 
 		if (group.isCompany()) {
-			if (mbMessage.getCompanyId() == group.getCompanyId()) {
-				return;
+			if (mbMessage.getCompanyId() != group.getCompanyId()) {
+				throw new PrincipalException();
 			}
 		}
-		else if (ArrayUtil.contains(
+		else if (!ArrayUtil.contains(
 					_getChildScopeGroupIds(scopeGroupId),
 					mbMessage.getGroupId())) {
 
-			return;
+			throw new PrincipalException();
 		}
-
-		throw new PrincipalException.MustHavePermission(
-			permissionChecker, MBMessage.class.getName(),
-			mbMessage.getMessageId(), ActionKeys.BAN_USER);
 	}
 
 	public static List<MBMessage> getMBMessages(
