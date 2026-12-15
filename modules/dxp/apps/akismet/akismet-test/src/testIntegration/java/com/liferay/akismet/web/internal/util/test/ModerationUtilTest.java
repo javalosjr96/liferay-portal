@@ -14,6 +14,7 @@ import com.liferay.portal.kernel.dao.orm.QueryUtil;
 import com.liferay.portal.kernel.model.Company;
 import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.model.User;
+import com.liferay.portal.kernel.module.util.BundleUtil;
 import com.liferay.portal.kernel.security.auth.CompanyThreadLocal;
 import com.liferay.portal.kernel.service.CompanyLocalService;
 import com.liferay.portal.kernel.test.ReflectionTestUtil;
@@ -31,16 +32,15 @@ import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Objects;
 
 import org.junit.Assert;
+import org.junit.BeforeClass;
 import org.junit.ClassRule;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import org.osgi.framework.Bundle;
-import org.osgi.framework.BundleContext;
 import org.osgi.framework.FrameworkUtil;
 
 /**
@@ -54,23 +54,32 @@ public class ModerationUtilTest {
 	public static final AggregateTestRule aggregateTestRule =
 		new LiferayIntegrationTestRule();
 
+	@BeforeClass
+	public static void setUpClass() throws Exception {
+		Bundle bundle = FrameworkUtil.getBundle(ModerationUtilTest.class);
+
+		bundle = BundleUtil.getBundle(
+			bundle.getBundleContext(), "com.liferay.akismet.web");
+
+		_clazz = bundle.loadClass(
+			"com.liferay.akismet.web.internal.util.ModerationUtil");
+	}
+
 	@Test
 	public void testGetMBMessages() throws Exception {
-		Class<?> clazz = _getModerationUtilClass();
-
 		Group group = GroupTestUtil.addGroup();
 
 		MBMessage mbMessage = _addDeniedMessage(group);
 
 		Company company = _companyLocalService.getCompany(group.getCompanyId());
 
-		List<MBMessage> mbMessages = _getMBMessages(
-			clazz, company.getGroupId());
+		List<MBMessage> mbMessages = _getMBMessages(company.getGroupId());
 
-		Assert.assertTrue(
-			mbMessages.toString(), mbMessages.contains(mbMessage));
+		Assert.assertTrue(mbMessages.contains(mbMessage));
 
-		int count = _getMBMessagesCount(clazz, company.getGroupId());
+		int count = _getMBMessagesCount(company.getGroupId());
+
+		Assert.assertEquals(mbMessages.toString(), mbMessages.size(), count);
 
 		_company = CompanyTestUtil.addCompany();
 
@@ -88,13 +97,11 @@ public class ModerationUtilTest {
 			companyMBMessage = _addDeniedMessage(companyGroup);
 		}
 
-		mbMessages = _getMBMessages(clazz, company.getGroupId());
+		mbMessages = _getMBMessages(company.getGroupId());
 
-		Assert.assertFalse(
-			mbMessages.toString(), mbMessages.contains(companyMBMessage));
+		Assert.assertFalse(mbMessages.contains(companyMBMessage));
 
-		Assert.assertEquals(
-			count, _getMBMessagesCount(clazz, company.getGroupId()));
+		Assert.assertEquals(count, _getMBMessagesCount(company.getGroupId()));
 	}
 
 	private MBMessage _addDeniedMessage(Group group) throws Exception {
@@ -114,36 +121,20 @@ public class ModerationUtilTest {
 			new HashMap<>());
 	}
 
-	private List<MBMessage> _getMBMessages(Class<?> clazz, long scopeGroupId) {
+	private List<MBMessage> _getMBMessages(long scopeGroupId) {
 		return ReflectionTestUtil.invoke(
-			clazz, "getMBMessages",
+			_clazz, "getMBMessages",
 			new Class<?>[] {long.class, int.class, int.class}, scopeGroupId,
 			QueryUtil.ALL_POS, QueryUtil.ALL_POS);
 	}
 
-	private int _getMBMessagesCount(Class<?> clazz, long scopeGroupId) {
+	private int _getMBMessagesCount(long scopeGroupId) {
 		return ReflectionTestUtil.invoke(
-			clazz, "getMBMessagesCount", new Class<?>[] {long.class},
+			_clazz, "getMBMessagesCount", new Class<?>[] {long.class},
 			scopeGroupId);
 	}
 
-	private Class<?> _getModerationUtilClass() throws Exception {
-		Bundle testBundle = FrameworkUtil.getBundle(ModerationUtilTest.class);
-
-		BundleContext bundleContext = testBundle.getBundleContext();
-
-		for (Bundle bundle : bundleContext.getBundles()) {
-			if (Objects.equals(
-					bundle.getSymbolicName(), "com.liferay.akismet.web")) {
-
-				return bundle.loadClass(
-					"com.liferay.akismet.web.internal.util.ModerationUtil");
-			}
-		}
-
-		throw new IllegalStateException(
-			"Unable to find bundle \"com.liferay.akismet.web\"");
-	}
+	private static Class<?> _clazz;
 
 	@DeleteAfterTestRun
 	private Company _company;
