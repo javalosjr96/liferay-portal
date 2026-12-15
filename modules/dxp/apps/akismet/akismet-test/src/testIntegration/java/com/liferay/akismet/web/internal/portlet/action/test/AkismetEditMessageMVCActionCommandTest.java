@@ -11,6 +11,7 @@ import com.liferay.message.boards.constants.MBCategoryConstants;
 import com.liferay.message.boards.constants.MBPortletKeys;
 import com.liferay.message.boards.model.MBMessage;
 import com.liferay.message.boards.service.MBMessageLocalService;
+import com.liferay.osgi.util.ServiceTrackerFactory;
 import com.liferay.portal.configuration.test.util.ConfigurationTemporarySwapper;
 import com.liferay.portal.kernel.feature.flag.FeatureFlagManagerUtil;
 import com.liferay.portal.kernel.model.Company;
@@ -20,7 +21,6 @@ import com.liferay.portal.kernel.model.Layout;
 import com.liferay.portal.kernel.model.LayoutTypePortlet;
 import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.model.role.RoleConstants;
-import com.liferay.portal.kernel.module.service.Snapshot;
 import com.liferay.portal.kernel.portlet.PortletConfigFactoryUtil;
 import com.liferay.portal.kernel.portlet.bridges.mvc.MVCActionCommand;
 import com.liferay.portal.kernel.security.auth.PrincipalException;
@@ -58,6 +58,10 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import org.osgi.framework.Bundle;
+import org.osgi.framework.FrameworkUtil;
+import org.osgi.util.tracker.ServiceTracker;
+
 /**
  * @author Jorge Avalos
  */
@@ -87,16 +91,29 @@ public class AkismetEditMessageMVCActionCommandTest {
 				FeatureFlagManagerUtil.isEnabled(
 					TestPropsValues.getCompanyId(), "LPD-40706"));
 
-			MVCActionCommand mvcActionCommand = _getMVCActionCommand();
-
 			Group group = GroupTestUtil.addGroup();
 
 			User user = UserTestUtil.addGroupUser(
 				group, RoleConstants.SITE_ADMINISTRATOR);
 
+			MBMessage message = _addMessage(group);
+
+			MVCActionCommand mvcActionCommand = _getMVCActionCommand();
+
 			// Message in the scope group
 
-			MBMessage message = _addMessage(group);
+			_processAction(
+				group, message.getMessageId(), mvcActionCommand, user);
+
+			_assertStatus(message, WorkflowConstants.STATUS_DENIED);
+
+			// Message in a child group
+
+			Group childGroup = GroupTestUtil.addGroup(group.getGroupId());
+
+			_addGroupAdministrator(childGroup, user);
+
+			message = _addMessage(childGroup);
 
 			_processAction(
 				group, message.getMessageId(), mvcActionCommand, user);
@@ -105,54 +122,30 @@ public class AkismetEditMessageMVCActionCommandTest {
 
 			// Message in a child group without permission
 
-			Group childGroup = GroupTestUtil.addGroup(group.getGroupId());
+			_assertProcessActionFails(
+				group, _addMessage(GroupTestUtil.addGroup(group.getGroupId())),
+				mvcActionCommand, user);
 
-			message = _addMessage(childGroup);
+			// Message in a grandchild group
 
-			_assertProcessActionFails(group, message, mvcActionCommand, user);
+			Group grandchildGroup = GroupTestUtil.addGroup(
+				childGroup.getGroupId());
 
-			// Message in a child group with permission
+			_addGroupAdministrator(grandchildGroup, user);
 
-			_userLocalService.addGroupUser(
-				childGroup.getGroupId(), user.getUserId());
-
-			UserTestUtil.addUserGroupRole(
-				user.getUserId(), childGroup.getGroupId(),
-				RoleConstants.SITE_ADMINISTRATOR);
-
-			_processAction(
-				group, message.getMessageId(), mvcActionCommand, user);
-
-			_assertStatus(message, WorkflowConstants.STATUS_DENIED);
+			_assertProcessActionFails(
+				group, _addMessage(grandchildGroup), mvcActionCommand, user);
 
 			// Message in another group
 
+			Group otherGroup = GroupTestUtil.addGroup();
+
+			_addGroupAdministrator(otherGroup, user);
+
 			_assertProcessActionFails(
-				group, _addMessage(GroupTestUtil.addGroup()), mvcActionCommand,
-				user);
+				group, _addMessage(otherGroup), mvcActionCommand, user);
 
-			// Message in another company
-
-			Company otherCompany = CompanyTestUtil.addCompany();
-
-			try {
-				User adminUser = UserTestUtil.getAdminUser(
-					otherCompany.getCompanyId());
-
-				message = _addMessage(
-					GroupTestUtil.addGroup(
-						otherCompany.getCompanyId(), adminUser.getUserId(),
-						GroupConstants.DEFAULT_PARENT_GROUP_ID),
-					adminUser.getUserId());
-
-				_assertProcessActionFails(
-					group, message, mvcActionCommand, user);
-			}
-			finally {
-				_companyLocalService.deleteCompany(otherCompany);
-			}
-
-			// Message in the scope group from the company group
+			// Message in the company scope
 
 			Company company = _companyLocalService.getCompany(
 				group.getCompanyId());
@@ -164,7 +157,38 @@ public class AkismetEditMessageMVCActionCommandTest {
 				user);
 
 			_assertStatus(message, WorkflowConstants.STATUS_DENIED);
+
+			// Message in another company from the company scope
+
+			Company otherCompany = CompanyTestUtil.addCompany();
+
+			try {
+				User adminUser = UserTestUtil.getAdminUser(
+					otherCompany.getCompanyId());
+
+				_assertProcessActionFails(
+					company.getGroup(),
+					_addMessage(
+						GroupTestUtil.addGroup(
+							otherCompany.getCompanyId(), adminUser.getUserId(),
+							GroupConstants.DEFAULT_PARENT_GROUP_ID),
+						adminUser.getUserId()),
+					mvcActionCommand, TestPropsValues.getUser());
+			}
+			finally {
+				_companyLocalService.deleteCompany(otherCompany);
+			}
 		}
+	}
+
+	private void _addGroupAdministrator(Group group, User user)
+		throws Exception {
+
+		_userLocalService.addGroupUser(group.getGroupId(), user.getUserId());
+
+		UserTestUtil.addUserGroupRole(
+			user.getUserId(), group.getGroupId(),
+			RoleConstants.SITE_ADMINISTRATOR);
 	}
 
 	private MBMessage _addMessage(Group group) throws Exception {
@@ -207,17 +231,23 @@ public class AkismetEditMessageMVCActionCommandTest {
 	}
 
 	private MVCActionCommand _getMVCActionCommand() throws Exception {
-		for (int i = 0; i < 100; i++) {
-			MVCActionCommand mvcActionCommand = _mvcActionCommandSnapshot.get();
+		Bundle bundle = FrameworkUtil.getBundle(
+			AkismetEditMessageMVCActionCommandTest.class);
 
-			if (mvcActionCommand != null) {
-				return mvcActionCommand;
-			}
+		ServiceTracker<MVCActionCommand, MVCActionCommand> serviceTracker =
+			ServiceTrackerFactory.open(
+				bundle.getBundleContext(),
+				"(&(component.name=com.liferay.akismet.web.internal.portlet." +
+					"action.AkismetEditMessageMVCActionCommand)(objectClass=" +
+						MVCActionCommand.class.getName() + "))",
+				null);
 
-			Thread.sleep(100);
+		try {
+			return serviceTracker.waitForService(10_000);
 		}
-
-		throw new IllegalStateException();
+		finally {
+			serviceTracker.close();
+		}
 	}
 
 	private ThemeDisplay _getThemeDisplay(Group group, Layout layout, User user)
@@ -259,6 +289,7 @@ public class AkismetEditMessageMVCActionCommandTest {
 				null));
 		mockLiferayPortletActionRequest.setAttribute(
 			WebKeys.PORTLET_ID, MBPortletKeys.MESSAGE_BOARDS_ADMIN);
+
 		mockLiferayPortletActionRequest.setAttribute(
 			WebKeys.THEME_DISPLAY,
 			_getThemeDisplay(
@@ -278,14 +309,6 @@ public class AkismetEditMessageMVCActionCommandTest {
 			mockLiferayPortletActionRequest,
 			new MockLiferayPortletActionResponse());
 	}
-
-	private static final Snapshot<MVCActionCommand> _mvcActionCommandSnapshot =
-		new Snapshot<>(
-			AkismetEditMessageMVCActionCommandTest.class,
-			MVCActionCommand.class,
-			"(component.name=com.liferay.akismet.web.internal.portlet.action." +
-				"AkismetEditMessageMVCActionCommand)",
-			true);
 
 	@Inject
 	private CompanyLocalService _companyLocalService;
