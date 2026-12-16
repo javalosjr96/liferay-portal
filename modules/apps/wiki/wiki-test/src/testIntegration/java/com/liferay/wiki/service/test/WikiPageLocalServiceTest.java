@@ -667,6 +667,39 @@ public class WikiPageLocalServiceTest {
 	}
 
 	@Test
+	@TestInfo("LPD-122515")
+	public void testGetOrphans() throws Exception {
+		ServiceContext serviceContext =
+			ServiceContextTestUtil.getServiceContext(_group.getGroupId());
+
+		WikiPage linkedPage = WikiTestUtil.addPage(
+			TestPropsValues.getUserId(), _node.getNodeId(),
+			RandomTestUtil.randomString(), RandomTestUtil.randomString(),
+			true, serviceContext);
+
+		WikiPage linkingPage = WikiTestUtil.addPage(
+			TestPropsValues.getUserId(), _node.getNodeId(),
+			RandomTestUtil.randomString(),
+			"[[" + linkedPage.getTitle() + "]]", true, serviceContext);
+
+		String selfLinkingTitle = RandomTestUtil.randomString();
+
+		WikiTestUtil.addPage(
+			TestPropsValues.getUserId(), _node.getNodeId(), selfLinkingTitle,
+			"[[" + selfLinkingTitle + "]]", true, serviceContext);
+
+		WikiPage unlinkedPage = WikiTestUtil.addPage(
+			_group.getGroupId(), _node.getNodeId(), true);
+
+		List<WikiPage> orphans = _wikiPageLocalService.getOrphans(
+			_node.getNodeId());
+
+		Assert.assertEquals(
+			ListUtil.sort(ListUtil.fromArray(linkingPage, unlinkedPage)),
+			orphans);
+	}
+
+	@Test
 	public void testGetPage() throws Exception {
 		WikiPage page = WikiTestUtil.addPage(
 			_group.getGroupId(), _node.getNodeId(), true);
