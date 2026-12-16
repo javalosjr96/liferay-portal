@@ -25,6 +25,7 @@ import com.liferay.expando.kernel.model.ExpandoColumn;
 import com.liferay.expando.kernel.model.ExpandoColumnConstants;
 import com.liferay.expando.kernel.model.ExpandoValue;
 import com.liferay.expando.test.util.ExpandoTestUtil;
+import com.liferay.petra.function.UnsafeRunnable;
 import com.liferay.petra.string.CharPool;
 import com.liferay.petra.string.StringBundler;
 import com.liferay.petra.string.StringPool;
@@ -38,6 +39,7 @@ import com.liferay.portal.kernel.model.ResourceConstants;
 import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.model.role.RoleConstants;
 import com.liferay.portal.kernel.repository.model.FileEntry;
+import com.liferay.portal.kernel.security.auth.CompanyInheritableThreadLocalCallable;
 import com.liferay.portal.kernel.security.permission.ActionKeys;
 import com.liferay.portal.kernel.security.permission.PermissionChecker;
 import com.liferay.portal.kernel.security.permission.PermissionCheckerFactoryUtil;
@@ -61,9 +63,12 @@ import com.liferay.portal.kernel.workflow.WorkflowConstants;
 import com.liferay.portal.kernel.workflow.WorkflowThreadLocal;
 import com.liferay.portal.test.rule.Inject;
 import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
+import com.liferay.wiki.constants.WikiPageConstants;
+import com.liferay.wiki.engine.WikiEngine;
 import com.liferay.wiki.exception.DuplicatePageException;
 import com.liferay.wiki.exception.DuplicateWikiPageExternalReferenceCodeException;
 import com.liferay.wiki.exception.NoSuchPageResourceException;
+import com.liferay.wiki.exception.PageContentException;
 import com.liferay.wiki.exception.PageTitleException;
 import com.liferay.wiki.exception.PageVersionException;
 import com.liferay.wiki.model.WikiNode;
@@ -73,13 +78,27 @@ import com.liferay.wiki.service.WikiPageLocalServiceUtil;
 import com.liferay.wiki.service.WikiPageServiceUtil;
 import com.liferay.wiki.test.util.WikiTestUtil;
 
+import jakarta.portlet.PortletURL;
+
+import jakarta.servlet.ServletRequest;
+import jakarta.servlet.ServletResponse;
+
 import java.io.Serializable;
 
 import java.util.Arrays;
 import java.util.Calendar;
+import java.util.Collections;
 import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.Assert;
 import org.junit.Before;
@@ -87,6 +106,11 @@ import org.junit.ClassRule;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+
+import org.osgi.framework.Bundle;
+import org.osgi.framework.BundleContext;
+import org.osgi.framework.FrameworkUtil;
+import org.osgi.framework.ServiceRegistration;
 
 /**
  * @author Manuel de la Peña
@@ -674,13 +698,13 @@ public class WikiPageLocalServiceTest {
 
 		WikiPage linkedPage = WikiTestUtil.addPage(
 			TestPropsValues.getUserId(), _node.getNodeId(),
-			RandomTestUtil.randomString(), RandomTestUtil.randomString(),
-			true, serviceContext);
+			RandomTestUtil.randomString(), RandomTestUtil.randomString(), true,
+			serviceContext);
 
 		WikiPage linkingPage = WikiTestUtil.addPage(
 			TestPropsValues.getUserId(), _node.getNodeId(),
-			RandomTestUtil.randomString(),
-			"[[" + linkedPage.getTitle() + "]]", true, serviceContext);
+			RandomTestUtil.randomString(), "[[" + linkedPage.getTitle() + "]]",
+			true, serviceContext);
 
 		String selfLinkingTitle = RandomTestUtil.randomString();
 
@@ -691,12 +715,26 @@ public class WikiPageLocalServiceTest {
 		WikiPage unlinkedPage = WikiTestUtil.addPage(
 			_group.getGroupId(), _node.getNodeId(), true);
 
-		List<WikiPage> orphans = _wikiPageLocalService.getOrphans(
-			_node.getNodeId());
-
 		Assert.assertEquals(
 			ListUtil.sort(ListUtil.fromArray(linkingPage, unlinkedPage)),
-			orphans);
+			_wikiPageLocalService.getOrphans(_node.getNodeId()));
+
+		_testGetOrphansWithConcurrentRequests(
+			1,
+			() -> {
+			});
+		_testGetOrphansWithConcurrentRequests(
+			2,
+			() -> WikiTestUtil.addPage(
+				_group.getGroupId(), _node.getNodeId(), true));
+
+		WikiPage trashedPage = WikiTestUtil.addPage(
+			_group.getGroupId(), _node.getNodeId(), true);
+
+		_testGetOrphansWithConcurrentRequests(
+			2,
+			() -> _wikiPageLocalService.moveDependentToTrash(
+				trashedPage, RandomTestUtil.randomLong()));
 	}
 
 	@Test
@@ -1447,6 +1485,91 @@ public class WikiPageLocalServiceTest {
 		}
 	}
 
+	private void _testGetOrphansWithConcurrentRequests(
+			int expectedCount, UnsafeRunnable<Exception> unsafeRunnable)
+		throws Exception {
+
+		Bundle bundle = FrameworkUtil.getBundle(WikiPageLocalServiceTest.class);
+
+		BundleContext bundleContext = bundle.getBundleContext();
+
+		TestWikiEngine testWikiEngine = new TestWikiEngine(
+			RandomTestUtil.randomString());
+
+		ServiceRegistration<WikiEngine> serviceRegistration =
+			bundleContext.registerService(
+				WikiEngine.class, testWikiEngine, null);
+
+		ExecutorService executorService = Executors.newFixedThreadPool(2);
+
+		WikiPage page = null;
+
+		try {
+			page = _wikiPageLocalService.addPage(
+				TestPropsValues.getUserId(), _node.getNodeId(),
+				RandomTestUtil.randomString(),
+				WikiPageConstants.VERSION_DEFAULT,
+				RandomTestUtil.randomString(), RandomTestUtil.randomString(),
+				false, testWikiEngine.getFormat(), true, null, null,
+				ServiceContextTestUtil.getServiceContext(_group.getGroupId()));
+
+			Future<List<WikiPage>> future1 = executorService.submit(
+				new CompanyInheritableThreadLocalCallable<>(
+					() -> _wikiPageLocalService.getOrphans(_node.getNodeId())));
+
+			testWikiEngine.awaitStarted();
+
+			unsafeRunnable.run();
+
+			AtomicReference<Thread> threadReference = new AtomicReference<>();
+
+			Future<List<WikiPage>> future2 = executorService.submit(
+				new CompanyInheritableThreadLocalCallable<>(
+					() -> {
+						threadReference.set(Thread.currentThread());
+
+						return _wikiPageLocalService.getOrphans(
+							_node.getNodeId());
+					}));
+
+			long deadline = System.currentTimeMillis() + 30000;
+
+			while (testWikiEngine.getCount() < 2) {
+				Thread thread = threadReference.get();
+
+				if ((thread != null) &&
+					(thread.getState() == Thread.State.WAITING)) {
+
+					break;
+				}
+
+				Assert.assertTrue(System.currentTimeMillis() < deadline);
+
+				Thread.sleep(10);
+			}
+
+			testWikiEngine.release();
+
+			future1.get(30, TimeUnit.SECONDS);
+			future2.get(30, TimeUnit.SECONDS);
+
+			_wikiPageLocalService.getOrphans(_node.getNodeId());
+
+			Assert.assertEquals(expectedCount, testWikiEngine.getCount());
+		}
+		finally {
+			testWikiEngine.release();
+
+			executorService.shutdownNow();
+
+			if (page != null) {
+				_wikiPageLocalService.deletePage(page);
+			}
+
+			serviceRegistration.unregister();
+		}
+	}
+
 	private void _testRestorePageFromTrash(boolean hasExpandoValues)
 		throws Exception {
 
@@ -1542,6 +1665,86 @@ public class WikiPageLocalServiceTest {
 	private WikiPageLocalService _wikiPageLocalService;
 
 	private static class AssetCategoryTestException extends PortalException {
+	}
+
+	private static class TestWikiEngine implements WikiEngine {
+
+		public TestWikiEngine(String format) {
+			_format = format;
+		}
+
+		public void awaitStarted() throws InterruptedException {
+			Assert.assertTrue(
+				_startedCountDownLatch.await(30, TimeUnit.SECONDS));
+		}
+
+		@Override
+		public String convert(
+			WikiPage page, PortletURL viewPageURL, PortletURL editPageURL,
+			String attachmentURLPrefix) {
+
+			return page.getContent();
+		}
+
+		public int getCount() {
+			return _count.get();
+		}
+
+		@Override
+		public String getFormat() {
+			return _format;
+		}
+
+		@Override
+		public String getFormatLabel(Locale locale) {
+			return _format;
+		}
+
+		@Override
+		public Map<String, Boolean> getOutgoingLinks(WikiPage page)
+			throws PageContentException {
+
+			_count.incrementAndGet();
+
+			_startedCountDownLatch.countDown();
+
+			try {
+				_releaseCountDownLatch.await(30, TimeUnit.SECONDS);
+			}
+			catch (InterruptedException interruptedException) {
+				throw new PageContentException(interruptedException);
+			}
+
+			return Collections.emptyMap();
+		}
+
+		@Override
+		public String getToolbarSet() {
+			return null;
+		}
+
+		public void release() {
+			_releaseCountDownLatch.countDown();
+		}
+
+		@Override
+		public void renderEditPage(
+			ServletRequest servletRequest, ServletResponse servletResponse,
+			WikiNode node, WikiPage page) {
+		}
+
+		@Override
+		public boolean validate(long nodeId, String content) {
+			return true;
+		}
+
+		private final AtomicInteger _count = new AtomicInteger();
+		private final String _format;
+		private final CountDownLatch _releaseCountDownLatch =
+			new CountDownLatch(1);
+		private final CountDownLatch _startedCountDownLatch =
+			new CountDownLatch(1);
+
 	}
 
 }
