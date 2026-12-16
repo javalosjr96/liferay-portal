@@ -6,6 +6,7 @@
 package com.liferay.bookmarks.service.test;
 
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
+import com.liferay.bookmarks.exception.NoSuchFolderException;
 import com.liferay.bookmarks.model.BookmarksEntry;
 import com.liferay.bookmarks.model.BookmarksFolder;
 import com.liferay.bookmarks.service.BookmarksFolderLocalServiceUtil;
@@ -77,6 +78,8 @@ public class BookmarksFolderServiceTest {
 	public void testAddFolder() throws Exception {
 		BookmarksTestUtil.addFolder(
 			_group.getGroupId(), RandomTestUtil.randomString());
+
+		_testAddFolderWithParentFolderInDifferentGroup();
 	}
 
 	@Test
@@ -360,8 +363,28 @@ public class BookmarksFolderServiceTest {
 		}
 	}
 
+	private void _testAddFolderWithParentFolderInDifferentGroup()
+		throws Exception {
+
+		BookmarksFolder parentFolder = BookmarksTestUtil.addFolder(
+			_group.getGroupId(), RandomTestUtil.randomString());
+
+		_group2 = GroupTestUtil.addGroup();
+
+		Assert.assertThrows(
+			NoSuchFolderException.class,
+			() -> BookmarksFolderServiceUtil.addFolder(
+				parentFolder.getFolderId(), RandomTestUtil.randomString(),
+				RandomTestUtil.randomString(),
+				ServiceContextTestUtil.getServiceContext(
+					_group2.getGroupId())));
+	}
+
 	@DeleteAfterTestRun
 	private Group _group;
+
+	@DeleteAfterTestRun
+	private Group _group2;
 
 	@Inject
 	private ResourcePermissionLocalService _resourcePermissionLocalService;
