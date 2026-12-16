@@ -5,6 +5,7 @@
 
 package com.liferay.journal.internal.exportimport.data.handler;
 
+import com.liferay.depot.group.provider.SiteConnectedGroupGroupProvider;
 import com.liferay.dynamic.data.mapping.model.DDMStructure;
 import com.liferay.dynamic.data.mapping.service.DDMStructureLocalService;
 import com.liferay.exportimport.data.handler.base.BaseStagedModelDataHandler;
@@ -22,6 +23,8 @@ import com.liferay.portal.kernel.dao.orm.QueryUtil;
 import com.liferay.portal.kernel.exception.PortalException;
 import com.liferay.portal.kernel.log.Log;
 import com.liferay.portal.kernel.log.LogFactoryUtil;
+import com.liferay.portal.kernel.model.Group;
+import com.liferay.portal.kernel.service.GroupLocalService;
 import com.liferay.portal.kernel.service.ServiceContext;
 import com.liferay.portal.kernel.trash.TrashHandler;
 import com.liferay.portal.kernel.trash.TrashHandlerRegistryUtil;
@@ -305,6 +308,20 @@ public class JournalFolderStagedModelDataHandler
 				continue;
 			}
 
+			if (!_isImportableDDMStructure(
+					existingDDMStructure, portletDataContext)) {
+
+				if (_log.isWarnEnabled()) {
+					_log.warn(
+						StringBundler.concat(
+							"Unable to link folder ",
+							importedFolder.getFolderId(), " to structure ",
+							existingDDMStructure.getStructureId()));
+				}
+
+				continue;
+			}
+
 			currentFolderDDMStructureIds.add(
 				existingDDMStructure.getStructureId());
 		}
@@ -323,6 +340,40 @@ public class JournalFolderStagedModelDataHandler
 		}
 	}
 
+	private boolean _isImportableDDMStructure(
+			DDMStructure ddmStructure, PortletDataContext portletDataContext)
+		throws PortalException {
+
+		long groupId = ddmStructure.getGroupId();
+		long scopeGroupId = portletDataContext.getScopeGroupId();
+
+		if ((groupId == scopeGroupId) ||
+			(groupId == portletDataContext.getCompanyGroupId())) {
+
+			return true;
+		}
+
+		Group group = _groupLocalService.getGroup(groupId);
+
+		if (group.isStagingGroup()) {
+			if (group.isDepot()) {
+				groupId = group.getLiveGroupId();
+			}
+			else if (MapUtil.getBoolean(
+						portletDataContext.getParameterMap(), "stagingSite") &&
+					 (group.getLiveGroupId() == scopeGroupId)) {
+
+				return true;
+			}
+		}
+
+		long[] groupIds =
+			_siteConnectedGroupGroupProvider.
+				getCurrentAndAncestorSiteAndDepotGroupIds(scopeGroupId, false);
+
+		return ArrayUtil.contains(groupIds, groupId);
+	}
+
 	private static final Log _log = LogFactoryUtil.getLog(
 		JournalFolderStagedModelDataHandler.class);
 
@@ -330,6 +381,12 @@ public class JournalFolderStagedModelDataHandler
 	private DDMStructureLocalService _ddmStructureLocalService;
 
 	@Reference
+	private GroupLocalService _groupLocalService;
+
+	@Reference
 	private JournalFolderLocalService _journalFolderLocalService;
+
+	@Reference
+	private SiteConnectedGroupGroupProvider _siteConnectedGroupGroupProvider;
 
 }

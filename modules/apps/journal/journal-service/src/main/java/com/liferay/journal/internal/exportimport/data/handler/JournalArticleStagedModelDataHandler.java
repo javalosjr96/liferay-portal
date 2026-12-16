@@ -14,6 +14,7 @@ import com.liferay.asset.kernel.service.AssetTagLocalService;
 import com.liferay.changeset.model.ChangesetCollection;
 import com.liferay.changeset.service.ChangesetCollectionLocalService;
 import com.liferay.changeset.service.ChangesetEntryLocalService;
+import com.liferay.depot.group.provider.SiteConnectedGroupGroupProvider;
 import com.liferay.document.library.kernel.exception.NoSuchFileException;
 import com.liferay.document.library.kernel.model.DLFileEntry;
 import com.liferay.document.library.kernel.model.DLFolder;
@@ -45,6 +46,7 @@ import com.liferay.journal.configuration.JournalServiceConfiguration;
 import com.liferay.journal.constants.JournalArticleConstants;
 import com.liferay.journal.constants.JournalConstants;
 import com.liferay.journal.constants.JournalFolderConstants;
+import com.liferay.journal.exception.InvalidDDMStructureException;
 import com.liferay.journal.internal.util.JournalUtil;
 import com.liferay.journal.model.JournalArticle;
 import com.liferay.journal.model.JournalArticleResource;
@@ -80,6 +82,7 @@ import com.liferay.portal.kernel.service.UserNotificationEventLocalService;
 import com.liferay.portal.kernel.settings.GroupServiceSettingsLocator;
 import com.liferay.portal.kernel.trash.TrashHandler;
 import com.liferay.portal.kernel.trash.TrashHandlerRegistryUtil;
+import com.liferay.portal.kernel.util.ArrayUtil;
 import com.liferay.portal.kernel.util.CalendarFactoryUtil;
 import com.liferay.portal.kernel.util.FileUtil;
 import com.liferay.portal.kernel.util.GetterUtil;
@@ -766,6 +769,8 @@ public class JournalArticleStagedModelDataHandler
 				JournalArticleConstants.CLASS_NAME_ID_DEFAULT) {
 
 			classPK = ddmStructureIds.get(article.getClassPK());
+
+			_validateDDMStructure(classPK, portletDataContext);
 		}
 
 		Map<String, String> ddmTemplateKeys =
@@ -829,6 +834,8 @@ public class JournalArticleStagedModelDataHandler
 			long ddmStructureId = MapUtil.getLong(
 				ddmStructureIds, article.getDDMStructureId(),
 				article.getDDMStructureId());
+
+			_validateDDMStructure(ddmStructureId, portletDataContext);
 
 			JournalArticle latestArticle =
 				_journalArticleLocalService.fetchLatestArticle(
@@ -1585,6 +1592,40 @@ public class JournalArticleStagedModelDataHandler
 		return false;
 	}
 
+	private boolean _isImportableDDMStructure(
+			DDMStructure ddmStructure, PortletDataContext portletDataContext)
+		throws PortalException {
+
+		long groupId = ddmStructure.getGroupId();
+		long scopeGroupId = portletDataContext.getScopeGroupId();
+
+		if ((groupId == scopeGroupId) ||
+			(groupId == portletDataContext.getCompanyGroupId())) {
+
+			return true;
+		}
+
+		Group group = _groupLocalService.getGroup(groupId);
+
+		if (group.isStagingGroup()) {
+			if (group.isDepot()) {
+				groupId = group.getLiveGroupId();
+			}
+			else if (MapUtil.getBoolean(
+						portletDataContext.getParameterMap(), "stagingSite") &&
+					 (group.getLiveGroupId() == scopeGroupId)) {
+
+				return true;
+			}
+		}
+
+		long[] groupIds =
+			_siteConnectedGroupGroupProvider.
+				getCurrentAndAncestorSiteAndDepotGroupIds(scopeGroupId, false);
+
+		return ArrayUtil.contains(groupIds, groupId);
+	}
+
 	private boolean _isUpdateAsset(
 		long groupId, String articleId, double version) {
 
@@ -1877,6 +1918,25 @@ public class JournalArticleStagedModelDataHandler
 		folderIds.put(key, article.getFolderId());
 	}
 
+	private void _validateDDMStructure(
+			long ddmStructureId, PortletDataContext portletDataContext)
+		throws PortalException {
+
+		DDMStructure ddmStructure = _ddmStructureLocalService.fetchStructure(
+			ddmStructureId);
+
+		if ((ddmStructure == null) ||
+			_isImportableDDMStructure(ddmStructure, portletDataContext)) {
+
+			return;
+		}
+
+		throw new InvalidDDMStructureException(
+			StringBundler.concat(
+				"Invalid structure ", ddmStructureId, " for group ",
+				portletDataContext.getScopeGroupId()));
+	}
+
 	private static final Log _log = LogFactoryUtil.getLog(
 		JournalArticleStagedModelDataHandler.class);
 
@@ -1947,6 +2007,9 @@ public class JournalArticleStagedModelDataHandler
 
 	@Reference
 	private Portal _portal;
+
+	@Reference
+	private SiteConnectedGroupGroupProvider _siteConnectedGroupGroupProvider;
 
 	@Reference
 	private UserLocalService _userLocalService;

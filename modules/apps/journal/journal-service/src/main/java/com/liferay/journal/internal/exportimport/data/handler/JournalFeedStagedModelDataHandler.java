@@ -5,6 +5,7 @@
 
 package com.liferay.journal.internal.exportimport.data.handler;
 
+import com.liferay.depot.group.provider.SiteConnectedGroupGroupProvider;
 import com.liferay.dynamic.data.mapping.model.DDMStructure;
 import com.liferay.dynamic.data.mapping.model.DDMTemplate;
 import com.liferay.dynamic.data.mapping.service.DDMStructureLocalService;
@@ -17,6 +18,7 @@ import com.liferay.exportimport.kernel.lar.StagedModelDataHandler;
 import com.liferay.exportimport.kernel.lar.StagedModelDataHandlerUtil;
 import com.liferay.exportimport.kernel.lar.StagedModelModifiedDateComparator;
 import com.liferay.journal.exception.FeedTargetLayoutFriendlyUrlException;
+import com.liferay.journal.exception.InvalidDDMStructureException;
 import com.liferay.journal.model.JournalFeed;
 import com.liferay.journal.service.JournalFeedLocalService;
 import com.liferay.petra.string.StringBundler;
@@ -25,7 +27,10 @@ import com.liferay.portal.kernel.dao.orm.QueryUtil;
 import com.liferay.portal.kernel.exception.PortalException;
 import com.liferay.portal.kernel.log.Log;
 import com.liferay.portal.kernel.log.LogFactoryUtil;
+import com.liferay.portal.kernel.model.Group;
+import com.liferay.portal.kernel.service.GroupLocalService;
 import com.liferay.portal.kernel.service.ServiceContext;
+import com.liferay.portal.kernel.util.ArrayUtil;
 import com.liferay.portal.kernel.util.MapUtil;
 import com.liferay.portal.kernel.util.Portal;
 import com.liferay.portal.kernel.util.Validator;
@@ -188,6 +193,8 @@ public class JournalFeedStagedModelDataHandler
 			ddmStructureIds, feed.getDDMStructureId(),
 			feed.getDDMStructureId());
 
+		_validateDDMStructure(parentDDMStructureId, portletDataContext);
+
 		Map<String, String> ddmTemplateKeys =
 			(Map<String, String>)portletDataContext.getNewPrimaryKeysMap(
 				DDMTemplate.class + ".ddmTemplateKey");
@@ -275,6 +282,59 @@ public class JournalFeedStagedModelDataHandler
 		}
 	}
 
+	private boolean _isImportableDDMStructure(
+			DDMStructure ddmStructure, PortletDataContext portletDataContext)
+		throws PortalException {
+
+		long groupId = ddmStructure.getGroupId();
+		long scopeGroupId = portletDataContext.getScopeGroupId();
+
+		if ((groupId == scopeGroupId) ||
+			(groupId == portletDataContext.getCompanyGroupId())) {
+
+			return true;
+		}
+
+		Group group = _groupLocalService.getGroup(groupId);
+
+		if (group.isStagingGroup()) {
+			if (group.isDepot()) {
+				groupId = group.getLiveGroupId();
+			}
+			else if (MapUtil.getBoolean(
+						portletDataContext.getParameterMap(), "stagingSite") &&
+					 (group.getLiveGroupId() == scopeGroupId)) {
+
+				return true;
+			}
+		}
+
+		long[] groupIds =
+			_siteConnectedGroupGroupProvider.
+				getCurrentAndAncestorSiteAndDepotGroupIds(scopeGroupId, false);
+
+		return ArrayUtil.contains(groupIds, groupId);
+	}
+
+	private void _validateDDMStructure(
+			long ddmStructureId, PortletDataContext portletDataContext)
+		throws PortalException {
+
+		DDMStructure ddmStructure = _ddmStructureLocalService.fetchStructure(
+			ddmStructureId);
+
+		if ((ddmStructure == null) ||
+			_isImportableDDMStructure(ddmStructure, portletDataContext)) {
+
+			return;
+		}
+
+		throw new InvalidDDMStructureException(
+			StringBundler.concat(
+				"Invalid structure ", ddmStructureId, " for group ",
+				portletDataContext.getScopeGroupId()));
+	}
+
 	private static final Log _log = LogFactoryUtil.getLog(
 		JournalFeedStagedModelDataHandler.class);
 
@@ -291,9 +351,15 @@ public class JournalFeedStagedModelDataHandler
 		_journalFeedExportImportContentProcessor;
 
 	@Reference
+	private GroupLocalService _groupLocalService;
+
+	@Reference
 	private JournalFeedLocalService _journalFeedLocalService;
 
 	@Reference
 	private Portal _portal;
+
+	@Reference
+	private SiteConnectedGroupGroupProvider _siteConnectedGroupGroupProvider;
 
 }
