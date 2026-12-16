@@ -378,6 +378,99 @@ public class JournalFeedStagedModelDataHandlerTest
 		}
 	}
 
+	@Test
+	public void testValidateDDMStructure() throws Exception {
+		Map<String, List<StagedModel>> dependentStagedModelsMap =
+			addDependentStagedModelsMap(stagingGroup);
+
+		List<StagedModel> ddmTemplateDependentStagedModels =
+			dependentStagedModelsMap.get(DDMTemplate.class.getSimpleName());
+
+		_otherGroup = GroupTestUtil.addGroup();
+
+		DDMStructure ddmStructure = DDMStructureTestUtil.addStructure(
+			_otherGroup.getGroupId(), JournalArticle.class.getName());
+
+		DDMTemplate ddmTemplate =
+			(DDMTemplate)ddmTemplateDependentStagedModels.get(0);
+
+		DDMTemplate rendererDDMTemplate =
+			(DDMTemplate)ddmTemplateDependentStagedModels.get(1);
+
+		JournalFeed feed = JournalTestUtil.addFeed(
+			stagingGroup.getGroupId(), _layout.getPlid(),
+			RandomTestUtil.randomString(), ddmStructure.getStructureId(),
+			ddmTemplate.getTemplateKey(), rendererDDMTemplate.getTemplateKey());
+
+		exportStagedModel(feed);
+
+		try (SafeCloseable safeCloseable = initImportWithSafeCloseable()) {
+			ExportImportThreadLocal.setPortletImportInProcess(true);
+
+			try (LogCapture logCapture = LoggerTestUtil.configureLog4JLogger(
+					"com.liferay.exportimport.internal.lifecycle." +
+						"LoggerExportImportLifecycleListener",
+					LoggerTestUtil.ERROR)) {
+
+				AssertUtils.assertFailure(
+					PortletDataException.class,
+					StringBundler.concat(
+						"Invalid structure ", ddmStructure.getStructureId(),
+						" for group ", liveGroup.getGroupId()),
+					() -> StagedModelDataHandlerUtil.importStagedModel(
+						portletDataContext, readExportedStagedModel(feed)));
+
+				List<LogEntry> logEntries = logCapture.getLogEntries();
+
+				Assert.assertEquals(
+					logEntries.toString(), 1, logEntries.size());
+			}
+			finally {
+				ExportImportThreadLocal.setPortletImportInProcess(false);
+			}
+		}
+	}
+
+	@Test
+	public void testValidateDDMStructureWithoutDDMStructure() throws Exception {
+		Map<String, List<StagedModel>> dependentStagedModelsMap =
+			addDependentStagedModelsMap(stagingGroup);
+
+		List<StagedModel> ddmTemplateDependentStagedModels =
+			dependentStagedModelsMap.get(DDMTemplate.class.getSimpleName());
+
+		DDMTemplate ddmTemplate =
+			(DDMTemplate)ddmTemplateDependentStagedModels.get(0);
+
+		DDMTemplate rendererDDMTemplate =
+			(DDMTemplate)ddmTemplateDependentStagedModels.get(1);
+
+		JournalFeed feed = JournalTestUtil.addFeed(
+			stagingGroup.getGroupId(), _layout.getPlid(),
+			RandomTestUtil.randomString(), 0, ddmTemplate.getTemplateKey(),
+			rendererDDMTemplate.getTemplateKey());
+
+		exportStagedModel(feed);
+
+		try (SafeCloseable safeCloseable = initImportWithSafeCloseable()) {
+			ExportImportThreadLocal.setPortletImportInProcess(true);
+
+			try {
+				StagedModelDataHandlerUtil.importStagedModel(
+					portletDataContext, readExportedStagedModel(feed));
+			}
+			finally {
+				ExportImportThreadLocal.setPortletImportInProcess(false);
+			}
+		}
+
+		JournalFeed importedFeed =
+			JournalFeedLocalServiceUtil.getJournalFeedByUuidAndGroupId(
+				feed.getUuid(), liveGroup.getGroupId());
+
+		Assert.assertEquals(0, importedFeed.getDDMStructureId());
+	}
+
 	@Override
 	protected Map<String, List<StagedModel>> addDependentStagedModelsMap(
 			Group group)

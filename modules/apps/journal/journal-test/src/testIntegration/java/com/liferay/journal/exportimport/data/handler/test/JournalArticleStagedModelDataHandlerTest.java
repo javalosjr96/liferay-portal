@@ -8,6 +8,10 @@ package com.liferay.journal.exportimport.data.handler.test;
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
 import com.liferay.asset.display.page.constants.AssetDisplayPageConstants;
 import com.liferay.asset.display.page.service.AssetDisplayPageEntryLocalService;
+import com.liferay.depot.constants.DepotConstants;
+import com.liferay.depot.model.DepotEntry;
+import com.liferay.depot.service.DepotEntryGroupRelLocalService;
+import com.liferay.depot.service.DepotEntryLocalService;
 import com.liferay.document.library.kernel.model.DLFileEntry;
 import com.liferay.document.library.kernel.model.DLFolder;
 import com.liferay.document.library.kernel.service.DLFileEntryLocalService;
@@ -22,9 +26,12 @@ import com.liferay.dynamic.data.mapping.service.DDMStructureLocalService;
 import com.liferay.dynamic.data.mapping.service.DDMTemplateLocalServiceUtil;
 import com.liferay.dynamic.data.mapping.test.util.DDMStructureTestUtil;
 import com.liferay.dynamic.data.mapping.test.util.DDMTemplateTestUtil;
+import com.liferay.exportimport.kernel.configuration.ExportImportConfigurationParameterMapFactoryUtil;
 import com.liferay.exportimport.kernel.lar.ExportImportThreadLocal;
+import com.liferay.exportimport.kernel.lar.PortletDataException;
 import com.liferay.exportimport.kernel.lar.PortletDataHandlerKeys;
 import com.liferay.exportimport.kernel.lar.StagedModelDataHandlerUtil;
+import com.liferay.exportimport.kernel.service.StagingLocalService;
 import com.liferay.exportimport.test.util.lar.BaseWorkflowedStagedModelDataHandlerTestCase;
 import com.liferay.fragment.constants.FragmentConstants;
 import com.liferay.fragment.model.FragmentEntryLink;
@@ -66,21 +73,30 @@ import com.liferay.portal.kernel.service.CompanyLocalServiceUtil;
 import com.liferay.portal.kernel.service.PortletLocalService;
 import com.liferay.portal.kernel.service.PortletPreferencesLocalService;
 import com.liferay.portal.kernel.service.ServiceContext;
+import com.liferay.portal.kernel.service.ServiceContextThreadLocal;
 import com.liferay.portal.kernel.service.UserLocalServiceUtil;
+import com.liferay.portal.kernel.test.AssertUtils;
 import com.liferay.portal.kernel.test.TestInfo;
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
+import com.liferay.portal.kernel.test.rule.DeleteAfterTestRun;
+import com.liferay.portal.kernel.test.util.GroupTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
 import com.liferay.portal.kernel.test.util.UserTestUtil;
 import com.liferay.portal.kernel.util.Constants;
 import com.liferay.portal.kernel.util.ContentTypes;
+import com.liferay.portal.kernel.util.HashMapBuilder;
+import com.liferay.portal.kernel.util.LocaleUtil;
 import com.liferay.portal.kernel.util.Portal;
 import com.liferay.portal.kernel.util.PortalUtil;
 import com.liferay.portal.kernel.util.PortletKeys;
 import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.kernel.util.TempFileEntryUtil;
 import com.liferay.portal.kernel.workflow.WorkflowConstants;
+import com.liferay.portal.test.log.LogCapture;
+import com.liferay.portal.test.log.LogEntry;
+import com.liferay.portal.test.log.LoggerTestUtil;
 import com.liferay.portal.test.rule.Inject;
 import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
 import com.liferay.segments.service.SegmentsExperienceLocalService;
@@ -88,6 +104,7 @@ import com.liferay.segments.service.SegmentsExperienceLocalService;
 import jakarta.portlet.PortletPreferences;
 
 import java.io.InputStream;
+import java.io.Serializable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -1034,6 +1051,96 @@ public class JournalArticleStagedModelDataHandlerTest
 		}
 	}
 
+	@Test
+	public void testValidateDDMStructureWithConnectedStagingDepot()
+		throws Exception {
+
+		_testValidateDDMStructure(false, false);
+	}
+
+	@Test
+	public void testValidateDDMStructureWithDefaultValuesArticle()
+		throws Exception {
+
+		DDMStructure ddmStructure = DDMStructureTestUtil.addStructure(
+			stagingGroup.getGroupId(), JournalArticle.class.getName());
+
+		JournalArticle journalArticle =
+			JournalTestUtil.addArticleWithXMLContent(
+				stagingGroup.getGroupId(),
+				DDMStructureTestUtil.getSampleStructuredContent(),
+				ddmStructure.getStructureKey(), null);
+
+		exportStagedModel(journalArticle);
+
+		_otherGroup = GroupTestUtil.addGroup();
+
+		DDMStructure otherDDMStructure = DDMStructureTestUtil.addStructure(
+			_otherGroup.getGroupId(), JournalArticle.class.getName());
+
+		try (SafeCloseable safeCloseable = initImportWithSafeCloseable()) {
+			JournalArticle exportedJournalArticle =
+				(JournalArticle)readExportedStagedModel(journalArticle);
+
+			exportedJournalArticle.setClassNameId(
+				_portal.getClassNameId(DDMStructure.class));
+			exportedJournalArticle.setClassPK(
+				otherDDMStructure.getStructureId());
+
+			Map<Long, Long> ddmStructureIds =
+				(Map<Long, Long>)portletDataContext.getNewPrimaryKeysMap(
+					DDMStructure.class);
+
+			ddmStructureIds.put(
+				otherDDMStructure.getStructureId(),
+				otherDDMStructure.getStructureId());
+
+			_assertImportStagedModelFailure(
+				otherDDMStructure.getStructureId(), exportedJournalArticle);
+		}
+	}
+
+	@Test
+	public void testValidateDDMStructureWithLiveDepot() throws Exception {
+		_testValidateDDMStructure(true, false);
+	}
+
+	@Test
+	public void testValidateDDMStructureWithStagingDepot() throws Exception {
+		_testValidateDDMStructure(false, true);
+	}
+
+	@Test
+	public void testValidateDDMStructureWithUnconnectedDepot()
+		throws Exception {
+
+		_depotEntry = _addDepotEntry();
+
+		_otherGroup = GroupTestUtil.addGroup();
+
+		_depotEntryGroupRelLocalService.addDepotEntryGroupRel(
+			true, _depotEntry.getDepotEntryId(), _otherGroup.getGroupId(),
+			true);
+
+		DDMStructure ddmStructure = DDMStructureTestUtil.addStructure(
+			_depotEntry.getGroupId(), JournalArticle.class.getName());
+
+		_testValidateDDMStructureWithUnconnectedGroup(
+			ddmStructure, _otherGroup);
+	}
+
+	@Test
+	public void testValidateDDMStructureWithUnrelatedGroup() throws Exception {
+		_parentGroup = GroupTestUtil.addGroup();
+
+		_group = GroupTestUtil.addGroup(_parentGroup.getGroupId());
+
+		DDMStructure ddmStructure = DDMStructureTestUtil.addStructure(
+			_parentGroup.getGroupId(), JournalArticle.class.getName());
+
+		_testValidateDDMStructureWithUnconnectedGroup(ddmStructure, _group);
+	}
+
 	protected Map<String, List<StagedModel>> addCompanyDependencies()
 		throws Exception {
 
@@ -1347,6 +1454,70 @@ public class JournalArticleStagedModelDataHandlerTest
 			article.getSmallImageURL(), importedArticle.getSmallImageURL());
 	}
 
+	private DepotEntry _addDepotEntry() throws Exception {
+		return _depotEntryLocalService.addDepotEntry(
+			HashMapBuilder.put(
+				LocaleUtil.getDefault(), RandomTestUtil.randomString()
+			).build(),
+			HashMapBuilder.put(
+				LocaleUtil.getDefault(), RandomTestUtil.randomString()
+			).build(),
+			DepotConstants.TYPE_ASSET_LIBRARY,
+			ServiceContextTestUtil.getServiceContext());
+	}
+
+	private void _assertImportStagedModelFailure(
+			long ddmStructureId, StagedModel stagedModel)
+		throws Exception {
+
+		ExportImportThreadLocal.setPortletImportInProcess(true);
+
+		try (LogCapture logCapture = LoggerTestUtil.configureLog4JLogger(
+				"com.liferay.exportimport.internal.lifecycle." +
+					"LoggerExportImportLifecycleListener",
+				LoggerTestUtil.ERROR)) {
+
+			AssertUtils.assertFailure(
+				PortletDataException.class,
+				StringBundler.concat(
+					"Invalid structure ", ddmStructureId, " for group ",
+					liveGroup.getGroupId()),
+				() -> StagedModelDataHandlerUtil.importStagedModel(
+					portletDataContext, stagedModel));
+
+			List<LogEntry> logEntries = logCapture.getLogEntries();
+
+			Assert.assertEquals(logEntries.toString(), 1, logEntries.size());
+		}
+		finally {
+			ExportImportThreadLocal.setPortletImportInProcess(false);
+		}
+	}
+
+	private void _enableLocalStaging(Group group) throws Exception {
+		ServiceContext serviceContext =
+			ServiceContextTestUtil.getServiceContext(group.getGroupId());
+
+		Map<String, Serializable> attributes = serviceContext.getAttributes();
+
+		attributes.putAll(
+			ExportImportConfigurationParameterMapFactoryUtil.
+				buildParameterMap());
+
+		serviceContext.setAttribute("staging", Boolean.TRUE);
+
+		ServiceContextThreadLocal.pushServiceContext(serviceContext);
+
+		try {
+			_stagingLocalService.enableLocalStaging(
+				TestPropsValues.getUserId(), group, false, false,
+				serviceContext);
+		}
+		finally {
+			ServiceContextThreadLocal.popServiceContext();
+		}
+	}
+
 	private void _publishArticle(JournalArticle article) throws Exception {
 		initExport();
 
@@ -1365,6 +1536,112 @@ public class JournalArticleStagedModelDataHandlerTest
 		finally {
 			ExportImportThreadLocal.setPortletImportInProcess(
 				portletImportInProcess);
+		}
+	}
+
+	private void _testValidateDDMStructure(
+			boolean liveDDMStructure, boolean liveDepotEntryGroupRel)
+		throws Exception {
+
+		_depotEntry = _addDepotEntry();
+
+		Group depotGroup = _depotEntry.getGroup();
+
+		_enableLocalStaging(depotGroup);
+
+		Group depotStagingGroup = depotGroup.getStagingGroup();
+
+		DepotEntry stagingDepotEntry =
+			_depotEntryLocalService.getGroupDepotEntry(
+				depotStagingGroup.getGroupId());
+
+		_group = GroupTestUtil.addGroup();
+
+		_enableLocalStaging(_group);
+
+		DepotEntry siteDepotEntry = stagingDepotEntry;
+
+		if (liveDepotEntryGroupRel) {
+			siteDepotEntry = _depotEntry;
+		}
+
+		Group siteStagingGroup = _group.getStagingGroup();
+
+		_depotEntryGroupRelLocalService.addDepotEntryGroupRel(
+			siteDepotEntry.getDepotEntryId(), siteStagingGroup.getGroupId());
+
+		DepotEntry ddmStructureDepotEntry = stagingDepotEntry;
+
+		if (liveDDMStructure) {
+			ddmStructureDepotEntry = _depotEntry;
+		}
+
+		_otherGroup = GroupTestUtil.addGroup();
+
+		_depotEntryGroupRelLocalService.addDepotEntryGroupRel(
+			true, ddmStructureDepotEntry.getDepotEntryId(),
+			_otherGroup.getGroupId(), true);
+
+		DDMStructure ddmStructure = DDMStructureTestUtil.addStructure(
+			ddmStructureDepotEntry.getGroupId(),
+			JournalArticle.class.getName());
+
+		JournalArticle journalArticle =
+			JournalTestUtil.addArticleWithXMLContent(
+				_otherGroup.getGroupId(),
+				DDMStructureTestUtil.getSampleStructuredContent(),
+				ddmStructure.getStructureKey(), null);
+
+		initExport(_otherGroup);
+
+		StagedModelDataHandlerUtil.exportStagedModel(
+			portletDataContext, journalArticle);
+
+		try (SafeCloseable safeCloseable = initImportWithSafeCloseable(
+				_otherGroup, siteStagingGroup)) {
+
+			ExportImportThreadLocal.setPortletImportInProcess(true);
+
+			try {
+				StagedModelDataHandlerUtil.importStagedModel(
+					portletDataContext,
+					readExportedStagedModel(journalArticle));
+			}
+			finally {
+				ExportImportThreadLocal.setPortletImportInProcess(false);
+			}
+		}
+
+		JournalArticle importedJournalArticle =
+			_journalArticleLocalService.getJournalArticleByUuidAndGroupId(
+				journalArticle.getUuid(), siteStagingGroup.getGroupId());
+
+		Assert.assertEquals(
+			ddmStructure.getStructureId(),
+			importedJournalArticle.getDDMStructureId());
+	}
+
+	private void _testValidateDDMStructureWithUnconnectedGroup(
+			DDMStructure ddmStructure, Group group)
+		throws Exception {
+
+		JournalArticle journalArticle =
+			JournalTestUtil.addArticleWithXMLContent(
+				group.getGroupId(),
+				DDMStructureTestUtil.getSampleStructuredContent(),
+				ddmStructure.getStructureKey(), null);
+
+		initExport(group);
+
+		StagedModelDataHandlerUtil.exportStagedModel(
+			portletDataContext, journalArticle);
+
+		try (SafeCloseable safeCloseable = initImportWithSafeCloseable(
+				group, liveGroup)) {
+
+			_assertImportStagedModelFailure(
+				ddmStructure.getStructureId(),
+				readExportedStagedModel(journalArticle));
 		}
 	}
 
@@ -1400,6 +1677,15 @@ public class JournalArticleStagedModelDataHandlerTest
 	@Inject
 	private DDMStructureLocalService _ddmStructureLocalService;
 
+	@DeleteAfterTestRun
+	private DepotEntry _depotEntry;
+
+	@Inject
+	private DepotEntryGroupRelLocalService _depotEntryGroupRelLocalService;
+
+	@Inject
+	private DepotEntryLocalService _depotEntryLocalService;
+
 	@Inject
 	private DLFileEntryLocalService _dlFileEntryLocalService;
 
@@ -1412,12 +1698,21 @@ public class JournalArticleStagedModelDataHandlerTest
 	@Inject
 	private FriendlyURLEntryLocalService _friendlyURLEntryLocalService;
 
+	@DeleteAfterTestRun
+	private Group _group;
+
 	@Inject
 	private JournalArticleLocalService _journalArticleLocalService;
 
 	@Inject
 	private LayoutPageTemplateStructureLocalService
 		_layoutPageTemplateStructureLocalService;
+
+	@DeleteAfterTestRun
+	private Group _otherGroup;
+
+	@DeleteAfterTestRun
+	private Group _parentGroup;
 
 	@Inject
 	private Portal _portal;
@@ -1430,5 +1725,8 @@ public class JournalArticleStagedModelDataHandlerTest
 
 	@Inject
 	private SegmentsExperienceLocalService _segmentsExperienceLocalService;
+
+	@Inject
+	private StagingLocalService _stagingLocalService;
 
 }
