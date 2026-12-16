@@ -135,7 +135,6 @@ public class AkismetEditMessageMVCActionCommandTest {
 
 			Company company = _companyLocalService.getCompany(
 				group.getCompanyId());
-
 			Company otherCompany = CompanyTestUtil.addCompany();
 
 			try {
