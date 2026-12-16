@@ -19,9 +19,13 @@ import com.liferay.portal.kernel.dao.orm.QueryUtil;
 import com.liferay.portal.kernel.exception.PortalException;
 import com.liferay.portal.kernel.log.Log;
 import com.liferay.portal.kernel.log.LogFactoryUtil;
+import com.liferay.portal.kernel.model.ClassName;
 import com.liferay.portal.kernel.model.Repository;
 import com.liferay.portal.kernel.model.RepositoryEntry;
 import com.liferay.portal.kernel.repository.model.Folder;
+import com.liferay.portal.kernel.security.auth.GuestOrUserUtil;
+import com.liferay.portal.kernel.security.permission.ActionKeys;
+import com.liferay.portal.kernel.security.permission.resource.PortletResourcePermission;
 import com.liferay.portal.kernel.service.ClassNameLocalService;
 import com.liferay.portal.kernel.service.RepositoryEntryLocalService;
 import com.liferay.portal.kernel.service.RepositoryLocalService;
@@ -29,7 +33,10 @@ import com.liferay.portal.kernel.service.ServiceContext;
 import com.liferay.portal.kernel.util.GetterUtil;
 import com.liferay.portal.kernel.util.Validator;
 import com.liferay.portal.kernel.xml.Element;
+import com.liferay.portal.repository.registry.RepositoryClassDefinitionCatalogUtil;
+import com.liferay.portlet.documentlibrary.constants.DLConstants;
 
+import java.util.Collection;
 import java.util.List;
 
 import org.osgi.service.component.annotations.Component;
@@ -131,27 +138,35 @@ public class RepositoryStagedModelDataHandler
 			PortletDataContext portletDataContext, Repository repository)
 		throws Exception {
 
-		long userId = portletDataContext.getUserId(repository.getUserUuid());
+		Repository existingRepository = fetchStagedModelByUuidAndGroupId(
+			repository.getUuid(), portletDataContext.getScopeGroupId());
 
-		ServiceContext serviceContext = portletDataContext.createServiceContext(
-			repository);
-
-		Repository importedRepository = null;
+		if (existingRepository == null) {
+			existingRepository = _repositoryLocalService.fetchRepository(
+				portletDataContext.getScopeGroupId(), repository.getName());
+		}
 
 		Element repositoryElement =
 			portletDataContext.getImportDataStagedModelElement(repository);
 
+		if (existingRepository == null) {
+			_checkPermission(
+				_getRepositoryClassNameId(
+					repositoryElement, repository.getClassNameId()),
+				portletDataContext.getCompanyId(),
+				portletDataContext.getScopeGroupId());
+		}
+
+		ServiceContext serviceContext = portletDataContext.createServiceContext(
+			repository);
+
+		long userId = portletDataContext.getUserId(repository.getUserUuid());
+
+		Repository importedRepository = null;
+
 		try {
 			boolean hidden = GetterUtil.getBoolean(
 				repositoryElement.attributeValue("hidden"));
-
-			Repository existingRepository = fetchStagedModelByUuidAndGroupId(
-				repository.getUuid(), portletDataContext.getScopeGroupId());
-
-			if (existingRepository == null) {
-				existingRepository = _repositoryLocalService.fetchRepository(
-					portletDataContext.getScopeGroupId(), repository.getName());
-			}
 
 			if (portletDataContext.isDataStrategyMirror()) {
 				if (existingRepository == null) {
@@ -215,6 +230,30 @@ public class RepositoryStagedModelDataHandler
 		return true;
 	}
 
+	private void _checkPermission(
+			long classNameId, long companyId, long groupId)
+		throws Exception {
+
+		ClassName className = _classNameLocalService.fetchClassName(
+			classNameId);
+
+		if (className == null) {
+			return;
+		}
+
+		Collection<String> externalRepositoryClassNames =
+			RepositoryClassDefinitionCatalogUtil.
+				getExternalRepositoryClassNames(companyId);
+
+		if (!externalRepositoryClassNames.contains(className.getValue())) {
+			return;
+		}
+
+		_portletResourcePermission.check(
+			GuestOrUserUtil.getPermissionChecker(), groupId,
+			ActionKeys.ADD_REPOSITORY);
+	}
+
 	private long _getRepositoryClassNameId(
 		Element repositoryElement, long defaultValue) {
 
@@ -236,6 +275,9 @@ public class RepositoryStagedModelDataHandler
 
 	@Reference
 	private DLAppLocalService _dlAppLocalService;
+
+	@Reference(target = "(resource.name=" + DLConstants.RESOURCE_NAME + ")")
+	private PortletResourcePermission _portletResourcePermission;
 
 	@Reference
 	private RepositoryEntryLocalService _repositoryEntryLocalService;
