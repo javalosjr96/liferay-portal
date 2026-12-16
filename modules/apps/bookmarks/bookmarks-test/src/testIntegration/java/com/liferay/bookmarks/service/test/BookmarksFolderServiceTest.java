@@ -71,13 +71,13 @@ public class BookmarksFolderServiceTest {
 	public void setUp() throws Exception {
 		UserTestUtil.setUser(TestPropsValues.getUser());
 
-		_group = GroupTestUtil.addGroup();
+		_group1 = GroupTestUtil.addGroup();
 	}
 
 	@Test
 	public void testAddFolder() throws Exception {
 		BookmarksTestUtil.addFolder(
-			_group.getGroupId(), RandomTestUtil.randomString());
+			_group1.getGroupId(), RandomTestUtil.randomString());
 
 		_testAddFolderWithParentFolderInDifferentGroup();
 	}
@@ -85,17 +85,17 @@ public class BookmarksFolderServiceTest {
 	@Test
 	public void testAddSubfolder() throws Exception {
 		BookmarksFolder folder = BookmarksTestUtil.addFolder(
-			_group.getGroupId(), RandomTestUtil.randomString());
+			_group1.getGroupId(), RandomTestUtil.randomString());
 
 		BookmarksTestUtil.addFolder(
-			_group.getGroupId(), folder.getFolderId(),
+			_group1.getGroupId(), folder.getFolderId(),
 			RandomTestUtil.randomString());
 	}
 
 	@Test
 	public void testDeleteFolder() throws Exception {
 		BookmarksFolder folder = BookmarksTestUtil.addFolder(
-			_group.getGroupId(), RandomTestUtil.randomString());
+			_group1.getGroupId(), RandomTestUtil.randomString());
 
 		BookmarksFolderServiceUtil.deleteFolder(folder.getFolderId());
 	}
@@ -103,7 +103,7 @@ public class BookmarksFolderServiceTest {
 	@Test
 	public void testGetFolder() throws Exception {
 		BookmarksFolder folder = BookmarksTestUtil.addFolder(
-			_group.getGroupId(), RandomTestUtil.randomString());
+			_group1.getGroupId(), RandomTestUtil.randomString());
 
 		BookmarksFolderServiceUtil.getFolder(folder.getFolderId());
 	}
@@ -112,12 +112,12 @@ public class BookmarksFolderServiceTest {
 	@TestInfo("LPD-116788")
 	public void testMergeFolders() throws Exception {
 		BookmarksFolder folder = BookmarksTestUtil.addFolder(
-			_group.getGroupId(), RandomTestUtil.randomString());
+			_group1.getGroupId(), RandomTestUtil.randomString());
 
 		User user = _addUser(folder);
 
 		BookmarksFolder parentFolder = BookmarksTestUtil.addFolder(
-			_group.getGroupId(), RandomTestUtil.randomString());
+			_group1.getGroupId(), RandomTestUtil.randomString());
 
 		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
 				user, PermissionCheckerFactoryUtil.create(user))) {
@@ -133,12 +133,12 @@ public class BookmarksFolderServiceTest {
 	@TestInfo("LPD-116788")
 	public void testMoveFolder() throws Exception {
 		BookmarksFolder folder = BookmarksTestUtil.addFolder(
-			_group.getGroupId(), RandomTestUtil.randomString());
+			_group1.getGroupId(), RandomTestUtil.randomString());
 
 		User user = _addUser(folder);
 
 		BookmarksFolder parentFolder = BookmarksTestUtil.addFolder(
-			_group.getGroupId(), RandomTestUtil.randomString());
+			_group1.getGroupId(), RandomTestUtil.randomString());
 
 		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
 				user, PermissionCheckerFactoryUtil.create(user))) {
@@ -154,7 +154,7 @@ public class BookmarksFolderServiceTest {
 	@TestInfo("LPD-116788")
 	public void testMoveFolderFromTrash() throws Exception {
 		BookmarksFolder folder = BookmarksTestUtil.addFolder(
-			_group.getGroupId(), RandomTestUtil.randomString());
+			_group1.getGroupId(), RandomTestUtil.randomString());
 
 		BookmarksFolderLocalServiceUtil.moveFolderToTrash(
 			TestPropsValues.getUserId(), folder.getFolderId());
@@ -162,7 +162,7 @@ public class BookmarksFolderServiceTest {
 		User user = _addUser(folder);
 
 		BookmarksFolder parentFolder = BookmarksTestUtil.addFolder(
-			_group.getGroupId(), RandomTestUtil.randomString());
+			_group1.getGroupId(), RandomTestUtil.randomString());
 
 		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
 				user, PermissionCheckerFactoryUtil.create(user))) {
@@ -177,10 +177,10 @@ public class BookmarksFolderServiceTest {
 	@Test
 	public void testSearch() throws Exception {
 		ServiceContext serviceContext =
-			ServiceContextTestUtil.getServiceContext(_group.getGroupId());
+			ServiceContextTestUtil.getServiceContext(_group1.getGroupId());
 
 		BookmarksFolder folder = BookmarksTestUtil.addFolder(
-			_group.getGroupId(), RandomTestUtil.randomString());
+			_group1.getGroupId(), RandomTestUtil.randomString());
 
 		BookmarksEntry entry = BookmarksTestUtil.addEntry(
 			folder.getFolderId(), true, serviceContext);
@@ -200,10 +200,10 @@ public class BookmarksFolderServiceTest {
 	@Test
 	public void testSearchAndDeleteFolderAndSearch() throws Exception {
 		ServiceContext serviceContext =
-			ServiceContextTestUtil.getServiceContext(_group.getGroupId());
+			ServiceContextTestUtil.getServiceContext(_group1.getGroupId());
 
 		BookmarksFolder folder = BookmarksTestUtil.addFolder(
-			_group.getGroupId(), RandomTestUtil.randomString());
+			_group1.getGroupId(), RandomTestUtil.randomString());
 
 		BookmarksEntry entry = BookmarksTestUtil.addEntry(
 			folder.getFolderId(), true, serviceContext);
@@ -238,10 +238,10 @@ public class BookmarksFolderServiceTest {
 	@Test
 	public void testSearchAndVerifyDocs() throws Exception {
 		ServiceContext serviceContext =
-			ServiceContextTestUtil.getServiceContext(_group.getGroupId());
+			ServiceContextTestUtil.getServiceContext(_group1.getGroupId());
 
 		BookmarksFolder folder = BookmarksTestUtil.addFolder(
-			_group.getGroupId(), RandomTestUtil.randomString());
+			_group1.getGroupId(), RandomTestUtil.randomString());
 
 		BookmarksEntry entry = BookmarksTestUtil.addEntry(
 			folder.getFolderId(), true, serviceContext);
@@ -278,14 +278,14 @@ public class BookmarksFolderServiceTest {
 	@Test
 	public void testSearchRange() throws Exception {
 		BookmarksEntry entry = BookmarksTestUtil.addEntry(
-			_group.getGroupId(), true);
+			_group1.getGroupId(), true);
 
-		BookmarksTestUtil.addEntry(_group.getGroupId(), true);
-		BookmarksTestUtil.addEntry(_group.getGroupId(), true);
-		BookmarksTestUtil.addEntry(_group.getGroupId(), true);
+		BookmarksTestUtil.addEntry(_group1.getGroupId(), true);
+		BookmarksTestUtil.addEntry(_group1.getGroupId(), true);
+		BookmarksTestUtil.addEntry(_group1.getGroupId(), true);
 
 		SearchContext searchContext = BookmarksTestUtil.getSearchContext(
-			_group.getCompanyId(), _group.getGroupId(), entry.getFolderId(),
+			_group1.getCompanyId(), _group1.getGroupId(), entry.getFolderId(),
 			"test");
 
 		Indexer<BookmarksEntry> indexer = IndexerRegistryUtil.getIndexer(
@@ -308,12 +308,12 @@ public class BookmarksFolderServiceTest {
 	@TestInfo("LPD-117356")
 	public void testUpdateFolder() throws Exception {
 		BookmarksFolder folder = BookmarksTestUtil.addFolder(
-			_group.getGroupId(), RandomTestUtil.randomString());
+			_group1.getGroupId(), RandomTestUtil.randomString());
 
 		User user = _addUser(folder);
 
 		BookmarksFolder parentFolder = BookmarksTestUtil.addFolder(
-			_group.getGroupId(), RandomTestUtil.randomString());
+			_group1.getGroupId(), RandomTestUtil.randomString());
 
 		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
 				user, PermissionCheckerFactoryUtil.create(user))) {
@@ -324,7 +324,7 @@ public class BookmarksFolderServiceTest {
 					folder.getFolderId(), parentFolder.getFolderId(),
 					folder.getName(), folder.getDescription(),
 					ServiceContextTestUtil.getServiceContext(
-						_group.getGroupId(), user.getUserId())));
+						_group1.getGroupId(), user.getUserId())));
 		}
 	}
 
@@ -367,7 +367,7 @@ public class BookmarksFolderServiceTest {
 		throws Exception {
 
 		BookmarksFolder parentFolder = BookmarksTestUtil.addFolder(
-			_group.getGroupId(), RandomTestUtil.randomString());
+			_group1.getGroupId(), RandomTestUtil.randomString());
 
 		_group2 = GroupTestUtil.addGroup();
 
@@ -381,7 +381,7 @@ public class BookmarksFolderServiceTest {
 	}
 
 	@DeleteAfterTestRun
-	private Group _group;
+	private Group _group1;
 
 	@DeleteAfterTestRun
 	private Group _group2;
