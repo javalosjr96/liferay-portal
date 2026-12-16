@@ -38,6 +38,7 @@ import com.liferay.portal.kernel.test.util.GroupTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.RoleTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
+import com.liferay.portal.kernel.test.util.UserTestUtil;
 import com.liferay.portal.kernel.theme.ThemeDisplay;
 import com.liferay.portal.kernel.util.HashMapBuilder;
 import com.liferay.portal.kernel.util.JavaConstants;
@@ -125,9 +126,17 @@ public class JournalArticleTagTest {
 	public void testDoStartTagWithoutViewPermission() throws Exception {
 		JournalArticle journalArticle = _addJournalArticle(true);
 
-		JournalArticleDisplay journalArticleDisplay1 =
-			_getJournalArticleDisplay(
-				journalArticle, PermissionThreadLocal.getPermissionChecker());
+		JournalArticleTag journalArticleTag = new JournalArticleTag();
+
+		journalArticleTag.setArticleId(journalArticle.getArticleId());
+		journalArticleTag.setGroupId(journalArticle.getGroupId());
+		journalArticleTag.setLanguageId(journalArticle.getDefaultLanguageId());
+
+		Assert.assertNotNull(
+			_startTag(
+				journalArticleTag,
+				PermissionCheckerFactoryUtil.create(
+					_userLocalService.getGuestUser(_group.getCompanyId()))));
 
 		for (String roleName :
 				new String[] {RoleConstants.GUEST, RoleConstants.SITE_MEMBER}) {
@@ -139,15 +148,19 @@ public class JournalArticleTagTest {
 				ActionKeys.VIEW);
 		}
 
-		JournalArticleDisplay journalArticleDisplay2 =
-			_getJournalArticleDisplay(
-				journalArticle,
-				PermissionCheckerFactoryUtil.create(
-					_userLocalService.getGuestUser(_group.getCompanyId())));
+		_otherGroup = GroupTestUtil.addGroup();
 
-		Assert.assertNotEquals(
-			journalArticleDisplay1.getContent(),
-			journalArticleDisplay2.getContent());
+		journalArticleTag = new JournalArticleTag();
+
+		journalArticleTag.setArticleId(journalArticle.getArticleId());
+		journalArticleTag.setGroupId(journalArticle.getGroupId());
+
+		Assert.assertNull(
+			_startTag(
+				journalArticleTag,
+				PermissionCheckerFactoryUtil.create(
+					UserTestUtil.addGroupAdminUser(_otherGroup))));
+		Assert.assertNull(journalArticleTag.getArticle());
 	}
 
 	private JournalArticle _addJournalArticle(boolean cacheable)
@@ -185,29 +198,12 @@ public class JournalArticleTagTest {
 			JournalArticle journalArticle, PermissionChecker permissionChecker)
 		throws Exception {
 
-		MockHttpServletRequest mockHttpServletRequest =
-			new MockHttpServletRequest();
-
-		mockHttpServletRequest.setAttribute(
-			JavaConstants.JAKARTA_PORTLET_REQUEST, new MockRenderRequest());
-		mockHttpServletRequest.setAttribute(
-			JavaConstants.JAKARTA_PORTLET_RESPONSE, new MockPortletResponse());
-		mockHttpServletRequest.setAttribute(
-			WebKeys.THEME_DISPLAY,
-			_getThemeDisplay(mockHttpServletRequest, permissionChecker));
-
 		JournalArticleTag journalArticleTag = new JournalArticleTag();
 
 		journalArticleTag.setArticle(journalArticle);
 		journalArticleTag.setLanguageId(journalArticle.getDefaultLanguageId());
-		journalArticleTag.setPageContext(
-			new MockPageContext(
-				null, mockHttpServletRequest, new MockHttpServletResponse()));
 
-		journalArticleTag.doStartTag();
-
-		return (JournalArticleDisplay)mockHttpServletRequest.getAttribute(
-			"liferay-journal:journal-article:articleDisplay");
+		return _startTag(journalArticleTag, permissionChecker);
 	}
 
 	private ThemeDisplay _getThemeDisplay(
@@ -234,6 +230,32 @@ public class JournalArticleTagTest {
 		return themeDisplay;
 	}
 
+	private JournalArticleDisplay _startTag(
+			JournalArticleTag journalArticleTag,
+			PermissionChecker permissionChecker)
+		throws Exception {
+
+		MockHttpServletRequest mockHttpServletRequest =
+			new MockHttpServletRequest();
+
+		mockHttpServletRequest.setAttribute(
+			JavaConstants.JAKARTA_PORTLET_REQUEST, new MockRenderRequest());
+		mockHttpServletRequest.setAttribute(
+			JavaConstants.JAKARTA_PORTLET_RESPONSE, new MockPortletResponse());
+		mockHttpServletRequest.setAttribute(
+			WebKeys.THEME_DISPLAY,
+			_getThemeDisplay(mockHttpServletRequest, permissionChecker));
+
+		journalArticleTag.setPageContext(
+			new MockPageContext(
+				null, mockHttpServletRequest, new MockHttpServletResponse()));
+
+		journalArticleTag.doStartTag();
+
+		return (JournalArticleDisplay)mockHttpServletRequest.getAttribute(
+			"liferay-journal:journal-article:articleDisplay");
+	}
+
 	@Inject
 	private CompanyLocalService _companyLocalService;
 
@@ -247,6 +269,9 @@ public class JournalArticleTagTest {
 
 	@Inject
 	private LayoutSetLocalService _layoutSetLocalService;
+
+	@DeleteAfterTestRun
+	private Group _otherGroup;
 
 	@Inject
 	private Portal _portal;

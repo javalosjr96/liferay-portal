@@ -15,6 +15,8 @@ import com.liferay.portal.kernel.log.Log;
 import com.liferay.portal.kernel.log.LogFactoryUtil;
 import com.liferay.portal.kernel.module.service.Snapshot;
 import com.liferay.portal.kernel.portlet.PortletRequestModel;
+import com.liferay.portal.kernel.security.permission.ActionKeys;
+import com.liferay.portal.kernel.security.permission.resource.ModelResourcePermission;
 import com.liferay.portal.kernel.theme.ThemeDisplay;
 import com.liferay.portal.kernel.util.Constants;
 import com.liferay.portal.kernel.util.JavaConstants;
@@ -78,6 +80,18 @@ public class JournalArticleTag extends IncludeTag {
 		_articleDisplay = null;
 
 		try {
+			ModelResourcePermission<JournalArticle> modelResourcePermission =
+				_journalArticleModelResourcePermissionSnapshot.get();
+
+			if (!modelResourcePermission.contains(
+					themeDisplay.getPermissionChecker(), _article,
+					ActionKeys.VIEW)) {
+
+				_article = null;
+
+				return SKIP_BODY;
+			}
+
 			String viewMode = ParamUtil.getString(
 				httpServletRequest, "p_l_mode", Constants.VIEW);
 
@@ -255,6 +269,11 @@ public class JournalArticleTag extends IncludeTag {
 	private static final Log _log = LogFactoryUtil.getLog(
 		JournalArticleTag.class);
 
+	private static final Snapshot<ModelResourcePermission<JournalArticle>>
+		_journalArticleModelResourcePermissionSnapshot = new Snapshot<>(
+			JournalArticleTag.class,
+			Snapshot.cast(ModelResourcePermission.class),
+			"(model.class.name=com.liferay.journal.model.JournalArticle)");
 	private static final Snapshot<JournalContent> _journalContentSnapshot =
 		new Snapshot<>(JournalArticleTag.class, JournalContent.class);
 
