@@ -1572,6 +1572,62 @@ public class JournalArticleStagedModelDataHandler
 		return journalServiceConfiguration.expireAllArticleVersionsEnabled();
 	}
 
+	private boolean _isImportableDDMStructure(
+			DDMStructure ddmStructure, PortletDataContext portletDataContext)
+		throws Exception {
+
+		long groupId = ddmStructure.getGroupId();
+		long scopeGroupId = portletDataContext.getScopeGroupId();
+
+		if ((groupId == scopeGroupId) ||
+			(groupId == portletDataContext.getCompanyGroupId())) {
+
+			return true;
+		}
+
+		long[] currentAndAncestorSiteAndDepotGroupIds =
+			_siteConnectedGroupGroupProvider.
+				getCurrentAndAncestorSiteAndDepotGroupIds(scopeGroupId, false);
+
+		if (ArrayUtil.contains(
+				currentAndAncestorSiteAndDepotGroupIds, groupId)) {
+
+			return true;
+		}
+
+		Group group = _groupLocalService.getGroup(groupId);
+
+		if (!group.isStagingGroup()) {
+			if (!group.isDepot()) {
+				return false;
+			}
+
+			Group stagingGroup = group.getStagingGroup();
+
+			if (stagingGroup == null) {
+				return false;
+			}
+
+			return ArrayUtil.contains(
+				currentAndAncestorSiteAndDepotGroupIds,
+				stagingGroup.getGroupId());
+		}
+
+		if (group.isDepot()) {
+			return ArrayUtil.contains(
+				currentAndAncestorSiteAndDepotGroupIds, group.getLiveGroupId());
+		}
+
+		if (MapUtil.getBoolean(
+				portletDataContext.getParameterMap(), "stagingSite") &&
+			(group.getLiveGroupId() == scopeGroupId)) {
+
+			return true;
+		}
+
+		return false;
+	}
+
 	private boolean _isPreloadedArticle(
 		long guestUserId, JournalArticle article) {
 
@@ -1590,40 +1646,6 @@ public class JournalArticleStagedModelDataHandler
 		}
 
 		return false;
-	}
-
-	private boolean _isImportableDDMStructure(
-			DDMStructure ddmStructure, PortletDataContext portletDataContext)
-		throws PortalException {
-
-		long groupId = ddmStructure.getGroupId();
-		long scopeGroupId = portletDataContext.getScopeGroupId();
-
-		if ((groupId == scopeGroupId) ||
-			(groupId == portletDataContext.getCompanyGroupId())) {
-
-			return true;
-		}
-
-		Group group = _groupLocalService.getGroup(groupId);
-
-		if (group.isStagingGroup()) {
-			if (group.isDepot()) {
-				groupId = group.getLiveGroupId();
-			}
-			else if (MapUtil.getBoolean(
-						portletDataContext.getParameterMap(), "stagingSite") &&
-					 (group.getLiveGroupId() == scopeGroupId)) {
-
-				return true;
-			}
-		}
-
-		long[] groupIds =
-			_siteConnectedGroupGroupProvider.
-				getCurrentAndAncestorSiteAndDepotGroupIds(scopeGroupId, false);
-
-		return ArrayUtil.contains(groupIds, groupId);
 	}
 
 	private boolean _isUpdateAsset(
@@ -1920,7 +1942,7 @@ public class JournalArticleStagedModelDataHandler
 
 	private void _validateDDMStructure(
 			long ddmStructureId, PortletDataContext portletDataContext)
-		throws PortalException {
+		throws Exception {
 
 		DDMStructure ddmStructure = _ddmStructureLocalService.fetchStructure(
 			ddmStructureId);

@@ -342,7 +342,7 @@ public class JournalFolderStagedModelDataHandler
 
 	private boolean _isImportableDDMStructure(
 			DDMStructure ddmStructure, PortletDataContext portletDataContext)
-		throws PortalException {
+		throws Exception {
 
 		long groupId = ddmStructure.getGroupId();
 		long scopeGroupId = portletDataContext.getScopeGroupId();
@@ -353,25 +353,47 @@ public class JournalFolderStagedModelDataHandler
 			return true;
 		}
 
-		Group group = _groupLocalService.getGroup(groupId);
-
-		if (group.isStagingGroup()) {
-			if (group.isDepot()) {
-				groupId = group.getLiveGroupId();
-			}
-			else if (MapUtil.getBoolean(
-						portletDataContext.getParameterMap(), "stagingSite") &&
-					 (group.getLiveGroupId() == scopeGroupId)) {
-
-				return true;
-			}
-		}
-
-		long[] groupIds =
+		long[] currentAndAncestorSiteAndDepotGroupIds =
 			_siteConnectedGroupGroupProvider.
 				getCurrentAndAncestorSiteAndDepotGroupIds(scopeGroupId, false);
 
-		return ArrayUtil.contains(groupIds, groupId);
+		if (ArrayUtil.contains(
+				currentAndAncestorSiteAndDepotGroupIds, groupId)) {
+
+			return true;
+		}
+
+		Group group = _groupLocalService.getGroup(groupId);
+
+		if (!group.isStagingGroup()) {
+			if (!group.isDepot()) {
+				return false;
+			}
+
+			Group stagingGroup = group.getStagingGroup();
+
+			if (stagingGroup == null) {
+				return false;
+			}
+
+			return ArrayUtil.contains(
+				currentAndAncestorSiteAndDepotGroupIds,
+				stagingGroup.getGroupId());
+		}
+
+		if (group.isDepot()) {
+			return ArrayUtil.contains(
+				currentAndAncestorSiteAndDepotGroupIds, group.getLiveGroupId());
+		}
+
+		if (MapUtil.getBoolean(
+				portletDataContext.getParameterMap(), "stagingSite") &&
+			(group.getLiveGroupId() == scopeGroupId)) {
+
+			return true;
+		}
+
+		return false;
 	}
 
 	private static final Log _log = LogFactoryUtil.getLog(
