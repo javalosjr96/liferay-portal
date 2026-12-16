@@ -1149,32 +1149,20 @@ public class WikiPageLocalServiceImpl extends WikiPageLocalServiceBaseImpl {
 	public List<WikiPage> getOrphans(List<WikiPage> pages)
 		throws PortalException {
 
-		List<Map<String, Boolean>> pageTitles = new ArrayList<>();
+		Set<String> linkedTitles = new HashSet<>();
 
 		for (WikiPage page : pages) {
-			pageTitles.add(_getOutgoingLinks(page));
-		}
+			Map<String, Boolean> outgoingLinks = _getOutgoingLinks(page);
 
-		Set<WikiPage> notOrphans = new HashSet<>();
-
-		for (WikiPage page : pages) {
-			for (Map<String, Boolean> pageTitle : pageTitles) {
-				String pageTitleLowerCase = page.getTitle();
-
-				pageTitleLowerCase = StringUtil.toLowerCase(pageTitleLowerCase);
-
-				if (pageTitle.get(pageTitleLowerCase) != null) {
-					notOrphans.add(page);
-
-					break;
-				}
-			}
+			linkedTitles.addAll(outgoingLinks.keySet());
 		}
 
 		List<WikiPage> orphans = new ArrayList<>();
 
 		for (WikiPage page : pages) {
-			if (notOrphans.contains(page)) {
+			if (linkedTitles.contains(
+					StringUtil.toLowerCase(page.getTitle()))) {
+
 				continue;
 			}
 
