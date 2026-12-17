@@ -848,12 +848,26 @@ public class JournalArticleStagedModelDataHandler
 					FileEntry fileEntry =
 						(FileEntry)portletDataContext.getZipEntryAsObject(path);
 
+					String binPath = attachmentElement.attributeValue(
+						"bin-path");
+
+					if (Validator.isNull(binPath) &&
+						portletDataContext.isPerformDirectBinaryImport() &&
+						(fileEntry.getCompanyId() !=
+							portletDataContext.getCompanyId())) {
+
+						if (_log.isWarnEnabled()) {
+							_log.warn(
+								"Unable to import attachment for file entry " +
+									fileEntry.getFileEntryId());
+						}
+
+						continue;
+					}
+
 					InputStream inputStream = null;
 
 					try {
-						String binPath = attachmentElement.attributeValue(
-							"bin-path");
-
 						if (Validator.isNull(binPath) &&
 							portletDataContext.isPerformDirectBinaryImport()) {
 
