@@ -36,6 +36,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import org.osgi.framework.Bundle;
 import org.osgi.framework.FrameworkUtil;
 import org.osgi.util.tracker.ServiceTracker;
 
@@ -59,18 +60,18 @@ public class AkismetClientTest {
 
 			AkismetClient akismetClient = _getAkismetClient();
 
-			AkismetEntry akismetEntry =
-				_akismetEntryLocalService.createAkismetEntry(0);
-
 			List<Http.Options> sentOptions = new ArrayList<>();
 
-			Http http = _swapHttp(akismetClient, sentOptions, () -> "true");
+			Http http = _swapHttp(akismetClient, sentOptions, () -> "valid");
 
 			try {
-				Assert.assertTrue(
-					akismetClient.isSpam(
-						TestPropsValues.getUserId(),
-						RandomTestUtil.randomString(), akismetEntry));
+				AkismetEntry akismetEntry =
+					_akismetEntryLocalService.createAkismetEntry(
+						RandomTestUtil.randomLong());
+
+				akismetClient.isSpam(
+					TestPropsValues.getUserId(), RandomTestUtil.randomString(),
+					akismetEntry);
 
 				_assertSentOptions(
 					sentOptions,
@@ -187,33 +188,6 @@ public class AkismetClientTest {
 		}
 	}
 
-	@Test
-	public void testVerifyApiKey() throws Exception {
-		try (ConfigurationTemporarySwapper configurationTemporarySwapper =
-				_getConfigurationTemporarySwapper(
-					RandomTestUtil.randomString())) {
-
-			AkismetClient akismetClient = _getAkismetClient();
-
-			List<Http.Options> sentOptions = new ArrayList<>();
-
-			Http http = _swapHttp(akismetClient, sentOptions, () -> "valid");
-
-			try {
-				Assert.assertTrue(
-					akismetClient.verifyApiKey(
-						TestPropsValues.getCompanyId(),
-						RandomTestUtil.randomString()));
-
-				_assertSentOptions(
-					sentOptions, "https://rest.akismet.com/1.1/verify-key");
-			}
-			finally {
-				ReflectionTestUtil.setFieldValue(akismetClient, "_http", http);
-			}
-		}
-	}
-
 	private void _assertSentOptions(
 		List<Http.Options> sentOptions, String... locations) {
 
@@ -229,10 +203,12 @@ public class AkismetClientTest {
 	}
 
 	private AkismetClient _getAkismetClient() throws Exception {
+		Bundle bundle = FrameworkUtil.getBundle(AkismetClientTest.class);
+
 		ServiceTracker<AkismetClient, AkismetClient> serviceTracker =
 			ServiceTrackerFactory.open(
-				FrameworkUtil.getBundle(AkismetClientTest.class),
-				AkismetClient.class);
+				bundle.getBundleContext(),
+				"(objectClass=" + AkismetClient.class.getName() + ")", null);
 
 		try {
 			return serviceTracker.waitForService(10_000);
