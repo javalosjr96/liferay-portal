@@ -11,25 +11,38 @@ import com.liferay.document.library.kernel.exception.NoSuchFolderException;
 import com.liferay.document.library.kernel.model.DLFileEntry;
 import com.liferay.document.library.kernel.model.DLFolder;
 import com.liferay.exportimport.kernel.lar.ExportImportClassedModelUtil;
+import com.liferay.exportimport.kernel.lar.ExportImportPathUtil;
 import com.liferay.exportimport.kernel.lar.ExportImportThreadLocal;
+import com.liferay.exportimport.kernel.lar.PortletDataHandlerKeys;
 import com.liferay.exportimport.kernel.lar.StagedModelDataHandler;
 import com.liferay.exportimport.kernel.lar.StagedModelDataHandlerRegistryUtil;
+import com.liferay.exportimport.kernel.lar.StagedModelDataHandlerUtil;
 import com.liferay.exportimport.test.util.lar.BaseWorkflowedStagedModelDataHandlerTestCase;
+import com.liferay.petra.lang.SafeCloseable;
 import com.liferay.portal.kernel.exception.NoSuchModelException;
 import com.liferay.portal.kernel.exception.PortalException;
+import com.liferay.portal.kernel.model.Company;
 import com.liferay.portal.kernel.model.Group;
+import com.liferay.portal.kernel.model.GroupConstants;
 import com.liferay.portal.kernel.model.Repository;
 import com.liferay.portal.kernel.model.StagedModel;
+import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.repository.model.FileEntry;
 import com.liferay.portal.kernel.repository.model.Folder;
+import com.liferay.portal.kernel.security.auth.CompanyThreadLocal;
 import com.liferay.portal.kernel.service.RepositoryLocalServiceUtil;
 import com.liferay.portal.kernel.service.ServiceContext;
 import com.liferay.portal.kernel.test.TestInfo;
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
+import com.liferay.portal.kernel.test.rule.DeleteAfterTestRun;
+import com.liferay.portal.kernel.test.util.CompanyTestUtil;
+import com.liferay.portal.kernel.test.util.GroupTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
+import com.liferay.portal.kernel.test.util.UserTestUtil;
 import com.liferay.portal.kernel.util.Constants;
+import com.liferay.portal.test.rule.FeatureFlag;
 import com.liferay.portal.test.rule.Inject;
 import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
 import com.liferay.ratings.kernel.model.RatingsEntry;
@@ -94,6 +107,89 @@ public class WikiPageStagedModelDataHandlerTest
 		exportImportStagedModel(wikiPage);
 
 		importedWikiPage = (WikiPage)getStagedModel(
+			wikiPage.getUuid(), liveGroup);
+
+		Assert.assertEquals(
+			0, importedWikiPage.getAttachmentsFileEntriesCount());
+	}
+
+	@FeatureFlag("LPD-35013")
+	@Test
+	public void testImportWikiPageAttachmentsWithPerformDirectBinaryImport()
+		throws Exception {
+
+		_company = CompanyTestUtil.addCompany();
+
+		FileEntry fileEntry = null;
+		Group group = null;
+		WikiPage wikiPage = null;
+
+		try (SafeCloseable safeCloseable =
+				CompanyThreadLocal.setCompanyIdWithSafeCloseable(
+					_company.getCompanyId())) {
+
+			User user = UserTestUtil.getAdminUser(_company.getCompanyId());
+
+			group = GroupTestUtil.addGroup(
+				_company.getCompanyId(), user.getUserId(),
+				GroupConstants.DEFAULT_PARENT_GROUP_ID);
+
+			ServiceContext serviceContext =
+				ServiceContextTestUtil.getServiceContext(
+					group, user.getUserId());
+
+			WikiNode wikiNode = _wikiNodeLocalService.addNode(
+				null, user.getUserId(), RandomTestUtil.randomString(),
+				RandomTestUtil.randomString(), serviceContext);
+
+			wikiPage = WikiTestUtil.addPage(
+				user.getUserId(), wikiNode.getNodeId(),
+				RandomTestUtil.randomString(), RandomTestUtil.randomString(),
+				true, serviceContext);
+
+			WikiTestUtil.addPageAttachment(
+				user.getUserId(), wikiNode.getNodeId(), wikiPage.getTitle(),
+				WikiAttachmentsTest.class);
+
+			List<FileEntry> attachmentsFileEntries =
+				wikiPage.getAttachmentsFileEntries();
+
+			fileEntry = attachmentsFileEntries.get(0);
+
+			initExport(group);
+
+			Map<String, String[]> parameterMap =
+				portletDataContext.getParameterMap();
+
+			parameterMap.put(
+				PortletDataHandlerKeys.PERFORM_DIRECT_BINARY_IMPORT,
+				new String[] {Boolean.TRUE.toString()});
+
+			StagedModelDataHandlerUtil.exportStagedModel(
+				portletDataContext, wikiPage);
+		}
+
+		try (SafeCloseable safeCloseable = initImportWithSafeCloseable(
+				group, liveGroup)) {
+
+			Map<String, String[]> parameterMap =
+				portletDataContext.getParameterMap();
+
+			parameterMap.put(
+				PortletDataHandlerKeys.PERFORM_DIRECT_BINARY_IMPORT,
+				new String[] {Boolean.TRUE.toString()});
+
+			portletDataContext.addPrimaryKey(
+				String.class, ExportImportPathUtil.getModelPath(fileEntry));
+
+			StagedModel exportedStagedModel = readExportedStagedModel(
+				wikiPage);
+
+			StagedModelDataHandlerUtil.importStagedModel(
+				portletDataContext, exportedStagedModel);
+		}
+
+		WikiPage importedWikiPage = (WikiPage)getStagedModel(
 			wikiPage.getUuid(), liveGroup);
 
 		Assert.assertEquals(
@@ -423,6 +519,9 @@ public class WikiPageStagedModelDataHandlerTest
 		Assert.assertEquals(
 			page.getRedirectTitle(), importedPage.getRedirectTitle());
 	}
+
+	@DeleteAfterTestRun
+	private Company _company;
 
 	@Inject
 	private RatingsEntryLocalService _ratingsEntryLocalService;

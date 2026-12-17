@@ -11,8 +11,11 @@ import com.liferay.document.library.kernel.exception.NoSuchFolderException;
 import com.liferay.document.library.kernel.model.DLFileEntry;
 import com.liferay.document.library.kernel.model.DLFolder;
 import com.liferay.exportimport.kernel.lar.ExportImportClassedModelUtil;
+import com.liferay.exportimport.kernel.lar.ExportImportPathUtil;
+import com.liferay.exportimport.kernel.lar.PortletDataHandlerKeys;
 import com.liferay.exportimport.kernel.lar.StagedModelDataHandler;
 import com.liferay.exportimport.kernel.lar.StagedModelDataHandlerRegistryUtil;
+import com.liferay.exportimport.kernel.lar.StagedModelDataHandlerUtil;
 import com.liferay.exportimport.test.util.lar.BaseWorkflowedStagedModelDataHandlerTestCase;
 import com.liferay.message.boards.constants.MBCategoryConstants;
 import com.liferay.message.boards.constants.MBMessageConstants;
@@ -24,22 +27,34 @@ import com.liferay.message.boards.service.MBCategoryServiceUtil;
 import com.liferay.message.boards.service.MBMessageLocalServiceUtil;
 import com.liferay.message.boards.service.MBThreadLocalService;
 import com.liferay.message.boards.test.util.MBTestUtil;
+import com.liferay.petra.lang.SafeCloseable;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.kernel.exception.NoSuchModelException;
 import com.liferay.portal.kernel.exception.PortalException;
+import com.liferay.portal.kernel.model.Company;
 import com.liferay.portal.kernel.model.Group;
+import com.liferay.portal.kernel.model.GroupConstants;
 import com.liferay.portal.kernel.model.Repository;
 import com.liferay.portal.kernel.model.StagedModel;
+import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.repository.model.FileEntry;
 import com.liferay.portal.kernel.repository.model.Folder;
+import com.liferay.portal.kernel.security.auth.CompanyThreadLocal;
 import com.liferay.portal.kernel.service.RepositoryLocalServiceUtil;
 import com.liferay.portal.kernel.service.ServiceContext;
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
+import com.liferay.portal.kernel.test.rule.DeleteAfterTestRun;
+import com.liferay.portal.kernel.test.util.CompanyTestUtil;
+import com.liferay.portal.kernel.test.util.GroupTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
+import com.liferay.portal.kernel.test.util.UserTestUtil;
 import com.liferay.portal.kernel.util.ObjectValuePair;
 import com.liferay.portal.kernel.workflow.WorkflowConstants;
+import com.liferay.portal.test.log.LogCapture;
+import com.liferay.portal.test.log.LogEntry;
+import com.liferay.portal.test.log.LoggerTestUtil;
 import com.liferay.portal.test.rule.Inject;
 import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
 
@@ -123,6 +138,102 @@ public class MBMessageStagedModelDataHandlerTest
 		importedStagedModel = getStagedModel(stagedModel.getUuid(), liveGroup);
 
 		Assert.assertNotNull(importedStagedModel);
+	}
+
+	@Test
+	public void testImportMBMessageAttachmentsWithPerformDirectBinaryImport()
+		throws Exception {
+
+		_company = CompanyTestUtil.addCompany();
+
+		FileEntry fileEntry = null;
+		Group group = null;
+		MBMessage mbMessage = null;
+
+		try (SafeCloseable safeCloseable =
+				CompanyThreadLocal.setCompanyIdWithSafeCloseable(
+					_company.getCompanyId())) {
+
+			User user = UserTestUtil.getAdminUser(_company.getCompanyId());
+
+			group = GroupTestUtil.addGroup(
+				_company.getCompanyId(), user.getUserId(),
+				GroupConstants.DEFAULT_PARENT_GROUP_ID);
+
+			ServiceContext serviceContext =
+				ServiceContextTestUtil.getServiceContext(
+					group, user.getUserId());
+
+			serviceContext.setWorkflowAction(WorkflowConstants.ACTION_PUBLISH);
+
+			mbMessage = MBMessageLocalServiceUtil.addMessage(
+				user.getUserId(), RandomTestUtil.randomString(),
+				group.getGroupId(),
+				MBCategoryConstants.DEFAULT_PARENT_CATEGORY_ID, 0, 0,
+				RandomTestUtil.randomString(), RandomTestUtil.randomString(),
+				MBMessageConstants.DEFAULT_FORMAT,
+				MBTestUtil.getInputStreamOVPs(
+					"attachment.txt", getClass(), StringPool.BLANK),
+				false, 0.0, false, serviceContext);
+
+			List<FileEntry> attachmentsFileEntries =
+				mbMessage.getAttachmentsFileEntries();
+
+			fileEntry = attachmentsFileEntries.get(0);
+
+			initExport(group);
+
+			Map<String, String[]> parameterMap =
+				portletDataContext.getParameterMap();
+
+			parameterMap.put(
+				PortletDataHandlerKeys.PERFORM_DIRECT_BINARY_IMPORT,
+				new String[] {Boolean.TRUE.toString()});
+
+			StagedModelDataHandlerUtil.exportStagedModel(
+				portletDataContext, mbMessage);
+		}
+
+		try (SafeCloseable safeCloseable = initImportWithSafeCloseable(
+				group, liveGroup);
+			LogCapture logCapture = LoggerTestUtil.configureLog4JLogger(
+				"com.liferay.message.boards.internal.exportimport.data." +
+					"handler.MBMessageStagedModelDataHandler",
+				LoggerTestUtil.ERROR)) {
+
+			Map<String, String[]> parameterMap =
+				portletDataContext.getParameterMap();
+
+			parameterMap.put(
+				PortletDataHandlerKeys.PERFORM_DIRECT_BINARY_IMPORT,
+				new String[] {Boolean.TRUE.toString()});
+
+			portletDataContext.addPrimaryKey(
+				String.class, ExportImportPathUtil.getModelPath(fileEntry));
+
+			StagedModel exportedStagedModel = readExportedStagedModel(
+				mbMessage);
+
+			StagedModelDataHandlerUtil.importStagedModel(
+				portletDataContext, exportedStagedModel);
+
+			List<LogEntry> logEntries = logCapture.getLogEntries();
+
+			Assert.assertEquals(logEntries.toString(), 1, logEntries.size());
+
+			LogEntry logEntry = logEntries.get(0);
+
+			Assert.assertEquals(
+				"Could not find attachments for message " +
+					mbMessage.getMessageId(),
+				logEntry.getMessage());
+		}
+
+		MBMessage importedMBMessage = (MBMessage)getStagedModel(
+			mbMessage.getUuid(), liveGroup);
+
+		Assert.assertEquals(
+			0, importedMBMessage.getAttachmentsFileEntriesCount());
 	}
 
 	@Test
@@ -395,6 +506,9 @@ public class MBMessageStagedModelDataHandlerTest
 			message.isAllowPingbacks(), importedMessage.isAllowPingbacks());
 		Assert.assertEquals(message.isAnswer(), importedMessage.isAnswer());
 	}
+
+	@DeleteAfterTestRun
+	private Company _company;
 
 	@Inject
 	private MBCategoryLocalService _mbCategoryLocalService;

@@ -6,6 +6,8 @@
 package com.liferay.knowledge.base.internal.exportimport.data.handler.test;
 
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
+import com.liferay.exportimport.kernel.lar.ExportImportPathUtil;
+import com.liferay.exportimport.kernel.lar.PortletDataHandlerKeys;
 import com.liferay.exportimport.kernel.lar.StagedModelDataHandlerUtil;
 import com.liferay.exportimport.test.util.lar.BaseStagedModelDataHandlerTestCase;
 import com.liferay.knowledge.base.constants.KBArticleConstants;
@@ -14,16 +16,24 @@ import com.liferay.knowledge.base.model.KBArticle;
 import com.liferay.knowledge.base.service.KBArticleLocalService;
 import com.liferay.petra.lang.SafeCloseable;
 import com.liferay.portal.kernel.exception.PortalException;
+import com.liferay.portal.kernel.model.Company;
 import com.liferay.portal.kernel.model.Group;
+import com.liferay.portal.kernel.model.GroupConstants;
 import com.liferay.portal.kernel.model.StagedModel;
+import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.repository.model.FileEntry;
+import com.liferay.portal.kernel.security.auth.CompanyThreadLocal;
 import com.liferay.portal.kernel.service.ClassNameLocalServiceUtil;
 import com.liferay.portal.kernel.service.ServiceContext;
 import com.liferay.portal.kernel.test.constants.TestDataConstants;
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
+import com.liferay.portal.kernel.test.rule.DeleteAfterTestRun;
+import com.liferay.portal.kernel.test.util.CompanyTestUtil;
+import com.liferay.portal.kernel.test.util.GroupTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
+import com.liferay.portal.kernel.test.util.UserTestUtil;
 import com.liferay.portal.kernel.util.ArrayUtil;
 import com.liferay.portal.kernel.util.ContentTypes;
 import com.liferay.portal.kernel.util.StringUtil;
@@ -177,6 +187,83 @@ public class KBArticleStagedModelDataHandlerTest
 	}
 
 	@Test
+	public void testImportKBArticleAttachmentsWithPerformDirectBinaryImport()
+		throws Exception {
+
+		_company = CompanyTestUtil.addCompany();
+
+		FileEntry fileEntry = null;
+		Group group = null;
+		KBArticle kbArticle = null;
+
+		try (SafeCloseable safeCloseable =
+				CompanyThreadLocal.setCompanyIdWithSafeCloseable(
+					_company.getCompanyId())) {
+
+			User user = UserTestUtil.getAdminUser(_company.getCompanyId());
+
+			group = GroupTestUtil.addGroup(
+				_company.getCompanyId(), user.getUserId(),
+				GroupConstants.DEFAULT_PARENT_GROUP_ID);
+
+			kbArticle = _addKBArticle(
+				KBFolderConstants.DEFAULT_PARENT_FOLDER_ID,
+				ClassNameLocalServiceUtil.getClassNameId(
+					KBFolderConstants.getClassName()),
+				ServiceContextTestUtil.getServiceContext(
+					group, user.getUserId()));
+
+			fileEntry = _kbArticleLocalService.addAttachment(
+				user.getUserId(), kbArticle.getResourcePrimKey(),
+				RandomTestUtil.randomString(),
+				new ByteArrayInputStream(TestDataConstants.TEST_BYTE_ARRAY),
+				ContentTypes.TEXT_PLAIN);
+
+			initExport(group);
+
+			Map<String, String[]> parameterMap =
+				portletDataContext.getParameterMap();
+
+			parameterMap.put(
+				PortletDataHandlerKeys.PERFORM_DIRECT_BINARY_IMPORT,
+				new String[] {Boolean.TRUE.toString()});
+
+			StagedModelDataHandlerUtil.exportStagedModel(
+				portletDataContext, kbArticle);
+		}
+
+		try (SafeCloseable safeCloseable = initImportWithSafeCloseable(
+				group, liveGroup)) {
+
+			Map<String, String[]> parameterMap =
+				portletDataContext.getParameterMap();
+
+			parameterMap.put(
+				PortletDataHandlerKeys.PERFORM_DIRECT_BINARY_IMPORT,
+				new String[] {Boolean.TRUE.toString()});
+
+			portletDataContext.addPrimaryKey(
+				String.class, ExportImportPathUtil.getModelPath(fileEntry));
+
+			KBArticle exportedKBArticle = (KBArticle)readExportedStagedModel(
+				kbArticle);
+
+			StagedModelDataHandlerUtil.importStagedModel(
+				portletDataContext, exportedKBArticle);
+		}
+
+		KBArticle importedKBArticle = (KBArticle)getStagedModel(
+			kbArticle.getUuid(), liveGroup);
+
+		List<FileEntry> attachmentsFileEntries =
+			importedKBArticle.getAttachmentsFileEntries();
+
+		Assert.assertEquals(
+			attachmentsFileEntries.toString(), 0,
+			attachmentsFileEntries.size());
+	}
+
+	@Test
 	public void testMovingKBArticleUpdatesParentResourcePrimKey()
 		throws Exception {
 
@@ -309,6 +396,9 @@ public class KBArticleStagedModelDataHandlerTest
 	private ServiceContext _createServiceContext(Group group) throws Exception {
 		return ServiceContextTestUtil.getServiceContext(group.getGroupId());
 	}
+
+	@DeleteAfterTestRun
+	private Company _company;
 
 	@Inject
 	private KBArticleLocalService _kbArticleLocalService;
