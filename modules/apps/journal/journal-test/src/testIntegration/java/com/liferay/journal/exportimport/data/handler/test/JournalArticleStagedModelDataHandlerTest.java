@@ -22,7 +22,6 @@ import com.liferay.dynamic.data.mapping.service.DDMStructureLocalService;
 import com.liferay.dynamic.data.mapping.service.DDMTemplateLocalServiceUtil;
 import com.liferay.dynamic.data.mapping.test.util.DDMStructureTestUtil;
 import com.liferay.dynamic.data.mapping.test.util.DDMTemplateTestUtil;
-import com.liferay.exportimport.kernel.lar.ExportImportPathUtil;
 import com.liferay.exportimport.kernel.lar.ExportImportThreadLocal;
 import com.liferay.exportimport.kernel.lar.PortletDataHandlerKeys;
 import com.liferay.exportimport.kernel.lar.StagedModelDataHandlerUtil;
@@ -831,11 +830,30 @@ public class JournalArticleStagedModelDataHandlerTest
 	public void testImportArticleAttachmentsWithPerformDirectBinaryImport()
 		throws Exception {
 
+		try (LogCapture logCapture = LoggerTestUtil.configureLog4JLogger(
+				"com.liferay.journal.internal.exportimport.data.handler." +
+					"JournalArticleStagedModelDataHandler",
+				LoggerTestUtil.WARN)) {
+
+			FileEntry fileEntry = _exportImportArticleWithImage(stagingGroup);
+
+			List<String> messages = TransformUtil.transform(
+				logCapture.getLogEntries(), LogEntry::getMessage);
+
+			Assert.assertFalse(
+				messages.contains(
+					"Unable to import attachment for file entry " +
+						fileEntry.getFileEntryId()));
+		}
+	}
+
+	@Test
+	public void testImportArticleAttachmentsWithPerformDirectBinaryImportFromAnotherCompany()
+		throws Exception {
+
 		_company = CompanyTestUtil.addCompany();
 
-		FileEntry fileEntry = null;
 		Group group = null;
-		JournalArticle journalArticle = null;
 
 		try (SafeCloseable safeCloseable =
 				CompanyThreadLocal.setCompanyIdWithSafeCloseable(
@@ -846,62 +864,19 @@ public class JournalArticleStagedModelDataHandlerTest
 			group = GroupTestUtil.addGroup(
 				_company.getCompanyId(), user.getUserId(),
 				GroupConstants.DEFAULT_PARENT_GROUP_ID);
-
-			journalArticle = JournalTestUtil.addArticle(
-				user.getUserId(), group.getGroupId(),
-				JournalFolderConstants.DEFAULT_PARENT_FOLDER_ID);
-
-			Folder folder = journalArticle.addImagesFolder();
-
-			fileEntry = PortletFileRepositoryUtil.addPortletFileEntry(
-				group.getGroupId(), user.getUserId(),
-				JournalArticle.class.getName(),
-				journalArticle.getResourcePrimKey(),
-				JournalConstants.SERVICE_NAME, folder.getFolderId(),
-				RandomTestUtil.randomBytes(), RandomTestUtil.randomString(),
-				ContentTypes.TEXT_PLAIN, false);
-
-			initExport(group);
-
-			Map<String, String[]> parameterMap =
-				portletDataContext.getParameterMap();
-
-			parameterMap.put(
-				PortletDataHandlerKeys.PERFORM_DIRECT_BINARY_IMPORT,
-				new String[] {Boolean.TRUE.toString()});
-
-			StagedModelDataHandlerUtil.exportStagedModel(
-				portletDataContext, journalArticle);
 		}
 
-		try (SafeCloseable safeCloseable = initImportWithSafeCloseable(
-				group, liveGroup);
-			LogCapture logCapture = LoggerTestUtil.configureLog4JLogger(
+		try (LogCapture logCapture = LoggerTestUtil.configureLog4JLogger(
 				"com.liferay.journal.internal.exportimport.data.handler." +
 					"JournalArticleStagedModelDataHandler",
 				LoggerTestUtil.WARN)) {
 
-			Map<String, String[]> parameterMap =
-				portletDataContext.getParameterMap();
-
-			parameterMap.put(
-				PortletDataHandlerKeys.PERFORM_DIRECT_BINARY_IMPORT,
-				new String[] {Boolean.TRUE.toString()});
-
-			portletDataContext.addPrimaryKey(
-				String.class, ExportImportPathUtil.getModelPath(fileEntry));
-
-			StagedModel exportedStagedModel = readExportedStagedModel(
-				journalArticle);
-
-			StagedModelDataHandlerUtil.importStagedModel(
-				portletDataContext, exportedStagedModel);
+			FileEntry fileEntry = _exportImportArticleWithImage(group);
 
 			List<String> messages = TransformUtil.transform(
 				logCapture.getLogEntries(), LogEntry::getMessage);
 
 			Assert.assertTrue(
-				messages.toString(),
 				messages.contains(
 					"Unable to import attachment for file entry " +
 						fileEntry.getFileEntryId()));
@@ -1438,6 +1413,65 @@ public class JournalArticleStagedModelDataHandlerTest
 			article.isSmallImage(), importedArticle.isSmallImage());
 		Assert.assertEquals(
 			article.getSmallImageURL(), importedArticle.getSmallImageURL());
+	}
+
+	private FileEntry _exportImportArticleWithImage(Group group)
+		throws Exception {
+
+		FileEntry fileEntry = null;
+		JournalArticle journalArticle = null;
+
+		try (SafeCloseable safeCloseable =
+				CompanyThreadLocal.setCompanyIdWithSafeCloseable(
+					group.getCompanyId())) {
+
+			User user = UserTestUtil.getAdminUser(group.getCompanyId());
+
+			journalArticle = JournalTestUtil.addArticle(
+				user.getUserId(), group.getGroupId(),
+				JournalFolderConstants.DEFAULT_PARENT_FOLDER_ID);
+
+			Folder folder = journalArticle.addImagesFolder();
+
+			fileEntry = PortletFileRepositoryUtil.addPortletFileEntry(
+				group.getGroupId(), user.getUserId(),
+				JournalArticle.class.getName(),
+				journalArticle.getResourcePrimKey(),
+				JournalConstants.SERVICE_NAME, folder.getFolderId(),
+				RandomTestUtil.randomBytes(), RandomTestUtil.randomString(),
+				ContentTypes.TEXT_PLAIN, false);
+
+			initExport(group);
+
+			Map<String, String[]> parameterMap =
+				portletDataContext.getParameterMap();
+
+			parameterMap.put(
+				PortletDataHandlerKeys.PERFORM_DIRECT_BINARY_IMPORT,
+				new String[] {Boolean.TRUE.toString()});
+
+			StagedModelDataHandlerUtil.exportStagedModel(
+				portletDataContext, journalArticle);
+		}
+
+		try (SafeCloseable safeCloseable = initImportWithSafeCloseable(
+				group, liveGroup)) {
+
+			Map<String, String[]> parameterMap =
+				portletDataContext.getParameterMap();
+
+			parameterMap.put(
+				PortletDataHandlerKeys.PERFORM_DIRECT_BINARY_IMPORT,
+				new String[] {Boolean.TRUE.toString()});
+
+			StagedModel exportedStagedModel = readExportedStagedModel(
+				journalArticle);
+
+			StagedModelDataHandlerUtil.importStagedModel(
+				portletDataContext, exportedStagedModel);
+		}
+
+		return fileEntry;
 	}
 
 	private void _publishArticle(JournalArticle article) throws Exception {

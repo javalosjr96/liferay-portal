@@ -11,7 +11,6 @@ import com.liferay.document.library.kernel.exception.NoSuchFolderException;
 import com.liferay.document.library.kernel.model.DLFileEntry;
 import com.liferay.document.library.kernel.model.DLFolder;
 import com.liferay.exportimport.kernel.lar.ExportImportClassedModelUtil;
-import com.liferay.exportimport.kernel.lar.ExportImportPathUtil;
 import com.liferay.exportimport.kernel.lar.PortletDataHandlerKeys;
 import com.liferay.exportimport.kernel.lar.StagedModelDataHandler;
 import com.liferay.exportimport.kernel.lar.StagedModelDataHandlerRegistryUtil;
@@ -144,11 +143,33 @@ public class MBMessageStagedModelDataHandlerTest
 	public void testImportMBMessageAttachmentsWithPerformDirectBinaryImport()
 		throws Exception {
 
+		try (LogCapture logCapture = LoggerTestUtil.configureLog4JLogger(
+				"com.liferay.message.boards.internal.exportimport.data." +
+					"handler.MBMessageStagedModelDataHandler",
+				LoggerTestUtil.ERROR)) {
+
+			MBMessage mbMessage = _exportImportMBMessageWithAttachment(
+				stagingGroup);
+
+			List<LogEntry> logEntries = logCapture.getLogEntries();
+
+			Assert.assertEquals(logEntries.toString(), 0, logEntries.size());
+
+			MBMessage importedMBMessage = (MBMessage)getStagedModel(
+				mbMessage.getUuid(), liveGroup);
+
+			Assert.assertEquals(
+				1, importedMBMessage.getAttachmentsFileEntriesCount());
+		}
+	}
+
+	@Test
+	public void testImportMBMessageAttachmentsWithPerformDirectBinaryImportFromAnotherCompany()
+		throws Exception {
+
 		_company = CompanyTestUtil.addCompany();
 
-		FileEntry fileEntry = null;
 		Group group = null;
-		MBMessage mbMessage = null;
 
 		try (SafeCloseable safeCloseable =
 				CompanyThreadLocal.setCompanyIdWithSafeCloseable(
@@ -159,67 +180,16 @@ public class MBMessageStagedModelDataHandlerTest
 			group = GroupTestUtil.addGroup(
 				_company.getCompanyId(), user.getUserId(),
 				GroupConstants.DEFAULT_PARENT_GROUP_ID);
-
-			ServiceContext serviceContext =
-				ServiceContextTestUtil.getServiceContext(
-					group, user.getUserId());
-
-			serviceContext.setWorkflowAction(WorkflowConstants.ACTION_PUBLISH);
-
-			mbMessage = MBMessageLocalServiceUtil.addMessage(
-				user.getUserId(), RandomTestUtil.randomString(),
-				group.getGroupId(),
-				MBCategoryConstants.DEFAULT_PARENT_CATEGORY_ID, 0, 0,
-				RandomTestUtil.randomString(), RandomTestUtil.randomString(),
-				MBMessageConstants.DEFAULT_FORMAT,
-				MBTestUtil.getInputStreamOVPs(
-					"attachment.txt", getClass(), StringPool.BLANK),
-				false, 0.0, false, serviceContext);
-
-			List<FileEntry> attachmentsFileEntries =
-				mbMessage.getAttachmentsFileEntries();
-
-			fileEntry = attachmentsFileEntries.get(0);
-
-			initExport(group);
-
-			Map<String, String[]> parameterMap =
-				portletDataContext.getParameterMap();
-
-			parameterMap.put(
-				PortletDataHandlerKeys.PERFORM_DIRECT_BINARY_IMPORT,
-				new String[] {Boolean.TRUE.toString()});
-
-			StagedModelDataHandlerUtil.exportStagedModel(
-				portletDataContext, mbMessage);
 		}
 
-		try (SafeCloseable safeCloseable = initImportWithSafeCloseable(
-				group, liveGroup);
-			LogCapture logCapture = LoggerTestUtil.configureLog4JLogger(
+		try (LogCapture logCapture = LoggerTestUtil.configureLog4JLogger(
 				"com.liferay.message.boards.internal.exportimport.data." +
 					"handler.MBMessageStagedModelDataHandler",
 				LoggerTestUtil.ERROR)) {
 
-			Map<String, String[]> parameterMap =
-				portletDataContext.getParameterMap();
-
-			parameterMap.put(
-				PortletDataHandlerKeys.PERFORM_DIRECT_BINARY_IMPORT,
-				new String[] {Boolean.TRUE.toString()});
-
-			portletDataContext.addPrimaryKey(
-				String.class, ExportImportPathUtil.getModelPath(fileEntry));
-
-			StagedModel exportedStagedModel = readExportedStagedModel(
-				mbMessage);
-
-			StagedModelDataHandlerUtil.importStagedModel(
-				portletDataContext, exportedStagedModel);
+			MBMessage mbMessage = _exportImportMBMessageWithAttachment(group);
 
 			List<LogEntry> logEntries = logCapture.getLogEntries();
-
-			Assert.assertEquals(logEntries.toString(), 1, logEntries.size());
 
 			LogEntry logEntry = logEntries.get(0);
 
@@ -227,13 +197,15 @@ public class MBMessageStagedModelDataHandlerTest
 				"Could not find attachments for message " +
 					mbMessage.getMessageId(),
 				logEntry.getMessage());
+
+			Assert.assertEquals(logEntries.toString(), 1, logEntries.size());
+
+			MBMessage importedMBMessage = (MBMessage)getStagedModel(
+				mbMessage.getUuid(), liveGroup);
+
+			Assert.assertEquals(
+				0, importedMBMessage.getAttachmentsFileEntriesCount());
 		}
-
-		MBMessage importedMBMessage = (MBMessage)getStagedModel(
-			mbMessage.getUuid(), liveGroup);
-
-		Assert.assertEquals(
-			0, importedMBMessage.getAttachmentsFileEntriesCount());
 	}
 
 	@Test
@@ -505,6 +477,62 @@ public class MBMessageStagedModelDataHandlerTest
 		Assert.assertEquals(
 			message.isAllowPingbacks(), importedMessage.isAllowPingbacks());
 		Assert.assertEquals(message.isAnswer(), importedMessage.isAnswer());
+	}
+
+	private MBMessage _exportImportMBMessageWithAttachment(Group group)
+		throws Exception {
+
+		MBMessage mbMessage = null;
+
+		try (SafeCloseable safeCloseable =
+				CompanyThreadLocal.setCompanyIdWithSafeCloseable(
+					group.getCompanyId())) {
+
+			User user = UserTestUtil.getAdminUser(group.getCompanyId());
+
+			mbMessage = MBMessageLocalServiceUtil.addMessage(
+				user.getUserId(), RandomTestUtil.randomString(),
+				group.getGroupId(),
+				MBCategoryConstants.DEFAULT_PARENT_CATEGORY_ID, 0, 0,
+				RandomTestUtil.randomString(), RandomTestUtil.randomString(),
+				MBMessageConstants.DEFAULT_FORMAT,
+				MBTestUtil.getInputStreamOVPs(
+					"attachment.txt", getClass(), StringPool.BLANK),
+				false, 0.0, false,
+				ServiceContextTestUtil.getServiceContext(
+					group, user.getUserId()));
+
+			initExport(group);
+
+			Map<String, String[]> parameterMap =
+				portletDataContext.getParameterMap();
+
+			parameterMap.put(
+				PortletDataHandlerKeys.PERFORM_DIRECT_BINARY_IMPORT,
+				new String[] {Boolean.TRUE.toString()});
+
+			StagedModelDataHandlerUtil.exportStagedModel(
+				portletDataContext, mbMessage);
+		}
+
+		try (SafeCloseable safeCloseable = initImportWithSafeCloseable(
+				group, liveGroup)) {
+
+			Map<String, String[]> parameterMap =
+				portletDataContext.getParameterMap();
+
+			parameterMap.put(
+				PortletDataHandlerKeys.PERFORM_DIRECT_BINARY_IMPORT,
+				new String[] {Boolean.TRUE.toString()});
+
+			StagedModel exportedStagedModel = readExportedStagedModel(
+				mbMessage);
+
+			StagedModelDataHandlerUtil.importStagedModel(
+				portletDataContext, exportedStagedModel);
+		}
+
+		return mbMessage;
 	}
 
 	@DeleteAfterTestRun

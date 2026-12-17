@@ -11,7 +11,6 @@ import com.liferay.document.library.kernel.exception.NoSuchFolderException;
 import com.liferay.document.library.kernel.model.DLFileEntry;
 import com.liferay.document.library.kernel.model.DLFolder;
 import com.liferay.exportimport.kernel.lar.ExportImportClassedModelUtil;
-import com.liferay.exportimport.kernel.lar.ExportImportPathUtil;
 import com.liferay.exportimport.kernel.lar.ExportImportThreadLocal;
 import com.liferay.exportimport.kernel.lar.PortletDataHandlerKeys;
 import com.liferay.exportimport.kernel.lar.StagedModelDataHandler;
@@ -118,11 +117,23 @@ public class WikiPageStagedModelDataHandlerTest
 	public void testImportWikiPageAttachmentsWithPerformDirectBinaryImport()
 		throws Exception {
 
+		WikiPage wikiPage = _exportImportWikiPageWithAttachment(stagingGroup);
+
+		WikiPage importedWikiPage = (WikiPage)getStagedModel(
+			wikiPage.getUuid(), liveGroup);
+
+		Assert.assertEquals(
+			1, importedWikiPage.getAttachmentsFileEntriesCount());
+	}
+
+	@FeatureFlag("LPD-35013")
+	@Test
+	public void testImportWikiPageAttachmentsWithPerformDirectBinaryImportFromAnotherCompany()
+		throws Exception {
+
 		_company = CompanyTestUtil.addCompany();
 
-		FileEntry fileEntry = null;
 		Group group = null;
-		WikiPage wikiPage = null;
 
 		try (SafeCloseable safeCloseable =
 				CompanyThreadLocal.setCompanyIdWithSafeCloseable(
@@ -133,61 +144,9 @@ public class WikiPageStagedModelDataHandlerTest
 			group = GroupTestUtil.addGroup(
 				_company.getCompanyId(), user.getUserId(),
 				GroupConstants.DEFAULT_PARENT_GROUP_ID);
-
-			ServiceContext serviceContext =
-				ServiceContextTestUtil.getServiceContext(
-					group, user.getUserId());
-
-			WikiNode wikiNode = _wikiNodeLocalService.addNode(
-				null, user.getUserId(), RandomTestUtil.randomString(),
-				RandomTestUtil.randomString(), serviceContext);
-
-			wikiPage = WikiTestUtil.addPage(
-				user.getUserId(), wikiNode.getNodeId(),
-				RandomTestUtil.randomString(), RandomTestUtil.randomString(),
-				true, serviceContext);
-
-			WikiTestUtil.addPageAttachment(
-				user.getUserId(), wikiNode.getNodeId(), wikiPage.getTitle(),
-				WikiAttachmentsTest.class);
-
-			List<FileEntry> attachmentsFileEntries =
-				wikiPage.getAttachmentsFileEntries();
-
-			fileEntry = attachmentsFileEntries.get(0);
-
-			initExport(group);
-
-			Map<String, String[]> parameterMap =
-				portletDataContext.getParameterMap();
-
-			parameterMap.put(
-				PortletDataHandlerKeys.PERFORM_DIRECT_BINARY_IMPORT,
-				new String[] {Boolean.TRUE.toString()});
-
-			StagedModelDataHandlerUtil.exportStagedModel(
-				portletDataContext, wikiPage);
 		}
 
-		try (SafeCloseable safeCloseable = initImportWithSafeCloseable(
-				group, liveGroup)) {
-
-			Map<String, String[]> parameterMap =
-				portletDataContext.getParameterMap();
-
-			parameterMap.put(
-				PortletDataHandlerKeys.PERFORM_DIRECT_BINARY_IMPORT,
-				new String[] {Boolean.TRUE.toString()});
-
-			portletDataContext.addPrimaryKey(
-				String.class, ExportImportPathUtil.getModelPath(fileEntry));
-
-			StagedModel exportedStagedModel = readExportedStagedModel(
-				wikiPage);
-
-			StagedModelDataHandlerUtil.importStagedModel(
-				portletDataContext, exportedStagedModel);
-		}
+		WikiPage wikiPage = _exportImportWikiPageWithAttachment(group);
 
 		WikiPage importedWikiPage = (WikiPage)getStagedModel(
 			wikiPage.getUuid(), liveGroup);
@@ -518,6 +477,66 @@ public class WikiPageStagedModelDataHandlerTest
 			page.getParentTitle(), importedPage.getParentTitle());
 		Assert.assertEquals(
 			page.getRedirectTitle(), importedPage.getRedirectTitle());
+	}
+
+	private WikiPage _exportImportWikiPageWithAttachment(Group group)
+		throws Exception {
+
+		WikiPage wikiPage = null;
+
+		try (SafeCloseable safeCloseable =
+				CompanyThreadLocal.setCompanyIdWithSafeCloseable(
+					group.getCompanyId())) {
+
+			User user = UserTestUtil.getAdminUser(group.getCompanyId());
+
+			ServiceContext serviceContext =
+				ServiceContextTestUtil.getServiceContext(
+					group, user.getUserId());
+
+			WikiNode wikiNode = _wikiNodeLocalService.addNode(
+				null, user.getUserId(), RandomTestUtil.randomString(),
+				RandomTestUtil.randomString(), serviceContext);
+
+			wikiPage = WikiTestUtil.addPage(
+				user.getUserId(), wikiNode.getNodeId(),
+				RandomTestUtil.randomString(), RandomTestUtil.randomString(),
+				true, serviceContext);
+
+			WikiTestUtil.addPageAttachment(
+				user.getUserId(), wikiNode.getNodeId(), wikiPage.getTitle(),
+				WikiAttachmentsTest.class);
+
+			initExport(group);
+
+			Map<String, String[]> parameterMap =
+				portletDataContext.getParameterMap();
+
+			parameterMap.put(
+				PortletDataHandlerKeys.PERFORM_DIRECT_BINARY_IMPORT,
+				new String[] {Boolean.TRUE.toString()});
+
+			StagedModelDataHandlerUtil.exportStagedModel(
+				portletDataContext, wikiPage);
+		}
+
+		try (SafeCloseable safeCloseable = initImportWithSafeCloseable(
+				group, liveGroup)) {
+
+			Map<String, String[]> parameterMap =
+				portletDataContext.getParameterMap();
+
+			parameterMap.put(
+				PortletDataHandlerKeys.PERFORM_DIRECT_BINARY_IMPORT,
+				new String[] {Boolean.TRUE.toString()});
+
+			StagedModel exportedStagedModel = readExportedStagedModel(wikiPage);
+
+			StagedModelDataHandlerUtil.importStagedModel(
+				portletDataContext, exportedStagedModel);
+		}
+
+		return wikiPage;
 	}
 
 	@DeleteAfterTestRun
