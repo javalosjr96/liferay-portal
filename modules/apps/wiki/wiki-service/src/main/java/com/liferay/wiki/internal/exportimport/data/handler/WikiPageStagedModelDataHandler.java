@@ -400,6 +400,12 @@ public class WikiPageStagedModelDataHandler
 		if (Validator.isNull(binPath) &&
 			portletDataContext.isPerformDirectBinaryImport()) {
 
+			if (fileEntry.getCompanyId() !=
+					portletDataContext.getCompanyId()) {
+
+				return null;
+			}
+
 			try {
 				return FileEntryUtil.getContentStream(fileEntry);
 			}

@@ -524,12 +524,16 @@ public class MBMessageStagedModelDataHandler
 			if (Validator.isNull(binPath) &&
 				portletDataContext.isPerformDirectBinaryImport()) {
 
-				try {
-					inputStream = FileEntryUtil.getContentStream(fileEntry);
-				}
-				catch (Exception exception) {
-					if (_log.isDebugEnabled()) {
-						_log.debug(exception);
+				if (fileEntry.getCompanyId() ==
+						portletDataContext.getCompanyId()) {
+
+					try {
+						inputStream = FileEntryUtil.getContentStream(fileEntry);
+					}
+					catch (Exception exception) {
+						if (_log.isDebugEnabled()) {
+							_log.debug(exception);
+						}
 					}
 				}
 			}
