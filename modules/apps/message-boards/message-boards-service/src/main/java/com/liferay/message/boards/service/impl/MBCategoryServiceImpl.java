@@ -512,6 +512,10 @@ public class MBCategoryServiceImpl extends MBCategoryServiceBaseImpl {
 		_categoryModelResourcePermission.check(
 			getPermissionChecker(), category, ActionKeys.UPDATE);
 
+		ModelResourcePermissionUtil.check(
+			_categoryModelResourcePermission, getPermissionChecker(),
+			category.getGroupId(), parentCategoryId, ActionKeys.ADD_CATEGORY);
+
 		return mbCategoryLocalService.moveCategory(
 			categoryId, parentCategoryId, mergeWithParentCategory);
 	}
@@ -525,6 +529,10 @@ public class MBCategoryServiceImpl extends MBCategoryServiceBaseImpl {
 
 		_categoryModelResourcePermission.check(
 			getPermissionChecker(), category, ActionKeys.UPDATE);
+
+		ModelResourcePermissionUtil.check(
+			_categoryModelResourcePermission, getPermissionChecker(),
+			category.getGroupId(), newCategoryId, ActionKeys.ADD_CATEGORY);
 
 		return mbCategoryLocalService.moveCategoryFromTrash(
 			getUserId(), categoryId, newCategoryId);
@@ -600,6 +608,15 @@ public class MBCategoryServiceImpl extends MBCategoryServiceBaseImpl {
 
 		_categoryModelResourcePermission.check(
 			getPermissionChecker(), category, ActionKeys.UPDATE);
+
+		if (mergeWithParentCategory ||
+			(parentCategoryId != category.getParentCategoryId())) {
+
+			ModelResourcePermissionUtil.check(
+				_categoryModelResourcePermission, getPermissionChecker(),
+				category.getGroupId(), parentCategoryId,
+				ActionKeys.ADD_CATEGORY);
+		}
 
 		return mbCategoryLocalService.updateCategory(
 			categoryId, parentCategoryId, name, description, displayStyle,

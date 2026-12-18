@@ -397,6 +397,10 @@ public class MBThreadServiceImpl extends MBThreadServiceBaseImpl {
 			_categoryModelResourcePermission, getPermissionChecker(),
 			thread.getGroupId(), thread.getCategoryId(), ActionKeys.UPDATE);
 
+		ModelResourcePermissionUtil.check(
+			_categoryModelResourcePermission, getPermissionChecker(),
+			thread.getGroupId(), categoryId, ActionKeys.MOVE_THREAD);
+
 		return mbThreadLocalService.moveThreadFromTrash(
 			getUserId(), categoryId, threadId);
 	}
