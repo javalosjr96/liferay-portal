@@ -298,6 +298,13 @@ public class JournalPortlet extends MVCPortlet {
 			else if (Validator.isNull(path)) {
 				CTTimelineUtil.setClassName(
 					httpServletRequest, JournalArticle.class);
+
+				long folderId = ParamUtil.getLong(
+					httpServletRequest, "folderId");
+
+				if (folderId > 0) {
+					_journalFolderService.fetchFolder(folderId);
+				}
 			}
 			else {
 				_getFolder(httpServletRequest);
