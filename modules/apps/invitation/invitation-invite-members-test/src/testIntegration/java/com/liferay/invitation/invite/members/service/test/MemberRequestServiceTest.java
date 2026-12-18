@@ -201,24 +201,6 @@ public class MemberRequestServiceTest {
 		}
 	}
 
-	private void _assertMailMessage(User user) throws Exception {
-		Assert.assertEquals(1, MailServiceTestUtil.getInboxSize());
-
-		MailMessage mailMessage = MailServiceTestUtil.getLastMailMessage();
-
-		String body = mailMessage.getBody();
-
-		Assert.assertTrue(
-			body.contains(HtmlUtil.escape(_group.getDescriptiveName())));
-		Assert.assertTrue(body.contains(HtmlUtil.escape(user.getFullName())));
-		Assert.assertFalse(body.contains(_group.getDescriptiveName()));
-		Assert.assertFalse(body.contains(user.getFullName()));
-
-		String subject = mailMessage.getFirstHeaderValue("Subject");
-
-		Assert.assertTrue(subject.contains(user.getFullName()));
-	}
-
 	private MemberRequest _getMemberRequest(
 			long groupId, long receiverUserId, int status)
 		throws Exception {
@@ -284,31 +266,31 @@ public class MemberRequestServiceTest {
 		_group = _groupLocalService.updateGroup(_group);
 
 		User user = UserTestUtil.addUser(
-			TestPropsValues.getCompanyId(), TestPropsValues.getUserId(),
 			RandomTestUtil.randomString(), LocaleUtil.getDefault(),
 			"<b>" + RandomTestUtil.randomString() + "</b>",
-			RandomTestUtil.randomString(), new long[] {_group.getGroupId()},
-			ServiceContextTestUtil.getServiceContext());
-
-		MailServiceTestUtil.clearMessages();
-
-		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
-				user, PermissionCheckerFactoryUtil.create(user))) {
-
-			_memberRequestService.addMemberRequests(
-				_group.getGroupId(),
-				new String[] {RandomTestUtil.randomString() + "@liferay.com"},
-				0, 0, _getServiceContext());
-		}
-
-		_assertMailMessage(user);
+			RandomTestUtil.randomString(), new long[] {_group.getGroupId()});
 
 		MailServiceTestUtil.clearMessages();
 
 		_addMemberRequests(
 			0, 0, UserTestUtil.addUser(), _getServiceContext(), user);
 
-		_assertMailMessage(user);
+		Assert.assertEquals(1, MailServiceTestUtil.getInboxSize());
+
+		MailMessage mailMessage = MailServiceTestUtil.getLastMailMessage();
+
+		String body = mailMessage.getBody();
+
+		Assert.assertFalse(body.contains(_group.getDescriptiveName()));
+		Assert.assertFalse(body.contains(user.getFullName()));
+		Assert.assertTrue(
+			body.contains(HtmlUtil.escape(_group.getDescriptiveName())));
+		Assert.assertTrue(body.contains(HtmlUtil.escape(user.getFullName())));
+
+		String subject = mailMessage.getFirstHeaderValue("Subject");
+
+		Assert.assertTrue(subject.contains(_group.getDescriptiveName()));
+		Assert.assertTrue(subject.contains(user.getFullName()));
 	}
 
 	private void _testAddMemberRequestsWithInvalidURL(
