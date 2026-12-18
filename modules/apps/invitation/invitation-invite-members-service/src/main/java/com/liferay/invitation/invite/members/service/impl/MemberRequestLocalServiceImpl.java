@@ -34,6 +34,7 @@ import com.liferay.portal.kernel.service.UserGroupRoleLocalService;
 import com.liferay.portal.kernel.service.UserLocalService;
 import com.liferay.portal.kernel.service.UserNotificationEventLocalService;
 import com.liferay.portal.kernel.service.WorkflowDefinitionLinkLocalService;
+import com.liferay.portal.kernel.util.HtmlUtil;
 import com.liferay.portal.kernel.util.HttpComponentsUtil;
 import com.liferay.portal.kernel.util.Portal;
 import com.liferay.portal.kernel.util.PrefsPropsUtil;
@@ -375,8 +376,10 @@ public class MemberRequestLocalServiceImpl
 			new String[] {
 				fromAddress, fromName,
 				_getCreateAccountURL(memberRequest, serviceContext),
-				group.getDescriptiveName(serviceContext.getLocale()),
-				_getLoginURL(memberRequest, serviceContext), user.getFullName()
+				HtmlUtil.escape(
+					group.getDescriptiveName(serviceContext.getLocale())),
+				_getLoginURL(memberRequest, serviceContext),
+				HtmlUtil.escape(user.getFullName())
 			});
 
 		InternetAddress from = new InternetAddress(fromAddress, fromName);
