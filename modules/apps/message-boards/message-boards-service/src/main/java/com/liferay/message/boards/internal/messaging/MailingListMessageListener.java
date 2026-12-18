@@ -282,8 +282,8 @@ public class MailingListMessageListener extends BaseMessageListener {
 		}
 
 		if (!mailingListRequest.isAllowAnonymous()) {
-			if (_log.isInfoEnabled()) {
-				_log.info(
+			if (_log.isDebugEnabled()) {
+				_log.debug(
 					StringBundler.concat(
 						"Unable to add ", messages.length,
 						" emails to category ",
