@@ -1,15 +1,17 @@
 /**
- * SPDX-FileCopyrightText: (c) 2000 Liferay, Inc. https://liferay.com
+ * SPDX-FileCopyrightText: (c) 2026 Liferay, Inc. https://liferay.com
  * SPDX-License-Identifier: LGPL-2.1-or-later OR LicenseRef-Liferay-DXP-EULA-2.0.0-2023-06
  */
 
 package com.liferay.message.boards.internal.messaging.test;
 
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
+import com.liferay.mail.kernel.service.MailService;
 import com.liferay.message.boards.model.MBCategory;
 import com.liferay.message.boards.model.MBMessage;
 import com.liferay.message.boards.service.MBCategoryLocalService;
 import com.liferay.message.boards.service.MBMessageLocalService;
+import com.liferay.petra.string.StringBundler;
 import com.liferay.portal.kernel.dao.orm.QueryUtil;
 import com.liferay.portal.kernel.messaging.DestinationNames;
 import com.liferay.portal.kernel.messaging.MessageListener;
@@ -21,6 +23,7 @@ import com.liferay.portal.kernel.security.permission.PermissionThreadLocal;
 import com.liferay.portal.kernel.test.ReflectionTestUtil;
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.rule.DataGuard;
+import com.liferay.portal.kernel.test.rule.DeleteAfterTestRun;
 import com.liferay.portal.kernel.test.util.GroupTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
@@ -31,14 +34,12 @@ import com.liferay.portal.test.rule.Inject;
 import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
 
 import jakarta.mail.Message;
-import jakarta.mail.Session;
 import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
 
 import java.lang.reflect.Constructor;
 
 import java.util.List;
-import java.util.Properties;
 
 import org.junit.Assert;
 import org.junit.Before;
@@ -74,25 +75,44 @@ public class MailingListMessageListenerTest {
 
 	@Test
 	public void testProcessMessages() throws Exception {
-		_processMessages(true);
+		_processMessages(true, null);
 
 		List<MBMessage> mbMessages = _mbMessageLocalService.getCategoryMessages(
 			_group.getGroupId(), _mbCategory.getCategoryId(),
 			WorkflowConstants.STATUS_ANY, QueryUtil.ALL_POS, QueryUtil.ALL_POS);
 
-		Assert.assertEquals(mbMessages.toString(), 1, mbMessages.size());
-
 		MBMessage mbMessage = mbMessages.get(0);
 
 		Assert.assertEquals(TestPropsValues.getUserId(), mbMessage.getUserId());
 		Assert.assertTrue(mbMessage.isAnonymous());
+
+		_processMessages(
+			true,
+			StringBundler.concat(
+				"<mb_message.", _mbCategory.getCategoryId(), ".",
+				mbMessage.getMessageId(), "@", RandomTestUtil.randomString(),
+				">"));
+
+		List<MBMessage> childMBMessages =
+			_mbMessageLocalService.getChildMessages(
+				mbMessage.getMessageId(), WorkflowConstants.STATUS_ANY);
+
+		MBMessage childMBMessage = childMBMessages.get(0);
+
+		Assert.assertEquals(
+			TestPropsValues.getUserId(), childMBMessage.getUserId());
+		Assert.assertTrue(childMBMessage.isAnonymous());
+
+		Assert.assertEquals(
+			childMBMessages.toString(), 1, childMBMessages.size());
+		Assert.assertEquals(mbMessages.toString(), 1, mbMessages.size());
 	}
 
 	@Test
 	public void testProcessMessagesWithAnonymousEmailsNotAllowed()
 		throws Exception {
 
-		_processMessages(false);
+		_processMessages(false, null);
 
 		Assert.assertEquals(
 			0,
@@ -101,7 +121,9 @@ public class MailingListMessageListenerTest {
 				WorkflowConstants.STATUS_ANY));
 	}
 
-	private void _processMessages(boolean allowAnonymous) throws Exception {
+	private void _processMessages(boolean allowAnonymous, String inReplyTo)
+		throws Exception {
+
 		Class<?> messageListenerClass = _messageListener.getClass();
 
 		ClassLoader classLoader = messageListenerClass.getClassLoader();
@@ -129,12 +151,14 @@ public class MailingListMessageListenerTest {
 			mailingListRequest, "setUserId", new Class<?>[] {long.class},
 			TestPropsValues.getUserId());
 
-		MimeMessage mimeMessage = new MimeMessage(
-			Session.getInstance(new Properties()));
+		MimeMessage mimeMessage = new MimeMessage(_mailService.getSession());
 
 		mimeMessage.setFrom(new InternetAddress(_user.getEmailAddress()));
-		mimeMessage.setHeader(
-			"Message-ID", "<" + RandomTestUtil.randomString() + "@liferay.com>");
+
+		if (inReplyTo != null) {
+			mimeMessage.setHeader("In-Reply-To", inReplyTo);
+		}
+
 		mimeMessage.setSubject(RandomTestUtil.randomString());
 		mimeMessage.setText(RandomTestUtil.randomString());
 
@@ -157,7 +181,12 @@ public class MailingListMessageListenerTest {
 		}
 	}
 
+	@DeleteAfterTestRun
 	private Group _group;
+
+	@Inject
+	private MailService _mailService;
+
 	private MBCategory _mbCategory;
 
 	@Inject
@@ -171,6 +200,7 @@ public class MailingListMessageListenerTest {
 	)
 	private MessageListener _messageListener;
 
+	@DeleteAfterTestRun
 	private User _user;
 
 }
