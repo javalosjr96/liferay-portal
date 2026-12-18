@@ -15,11 +15,14 @@ import com.liferay.message.boards.model.MBThread;
 import com.liferay.message.boards.service.MBCategoryLocalServiceUtil;
 import com.liferay.message.boards.service.MBCategoryServiceUtil;
 import com.liferay.message.boards.service.MBMessageLocalServiceUtil;
+import com.liferay.petra.function.UnsafeRunnable;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.kernel.dao.orm.QueryDefinition;
 import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.model.role.RoleConstants;
+import com.liferay.portal.kernel.security.auth.PrincipalException;
+import com.liferay.portal.kernel.security.permission.ActionKeys;
 import com.liferay.portal.kernel.security.permission.PermissionChecker;
 import com.liferay.portal.kernel.security.permission.PermissionCheckerFactoryUtil;
 import com.liferay.portal.kernel.service.ServiceContext;
@@ -508,6 +511,154 @@ public class MBCategoryServiceTest {
 		}
 	}
 
+	@Test
+	public void testMoveCategoryFromTrashWithoutAddCategoryPermission()
+		throws Exception {
+
+		User user = UserTestUtil.addUser();
+
+		MBCategory category = _addCategory(
+			user.getUserId(), MBCategoryConstants.DEFAULT_PARENT_CATEGORY_ID);
+
+		MBCategoryLocalServiceUtil.moveCategoryToTrash(
+			user.getUserId(), category.getCategoryId());
+
+		MBCategory parentCategory = addCategory();
+
+		MBCategory userParentCategory = _addCategory(
+			user.getUserId(), MBCategoryConstants.DEFAULT_PARENT_CATEGORY_ID);
+
+		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
+				user, PermissionCheckerFactoryUtil.create(user))) {
+
+			_assertMustHavePermission(
+				ActionKeys.ADD_CATEGORY,
+				() -> MBCategoryServiceUtil.moveCategoryFromTrash(
+					category.getCategoryId(), parentCategory.getCategoryId()));
+
+			_assertParentCategoryId(
+				category.getCategoryId(),
+				MBCategoryConstants.DEFAULT_PARENT_CATEGORY_ID);
+
+			MBCategoryServiceUtil.moveCategoryFromTrash(
+				category.getCategoryId(), userParentCategory.getCategoryId());
+
+			_assertParentCategoryId(
+				category.getCategoryId(), userParentCategory.getCategoryId());
+		}
+	}
+
+	@Test
+	public void testMoveCategoryToItselfWithoutAddCategoryPermission()
+		throws Exception {
+
+		User user = UserTestUtil.addUser();
+
+		MBCategory parentCategory = addCategory();
+
+		MBCategory category = _addCategory(
+			user.getUserId(), parentCategory.getCategoryId());
+
+		MBCategory subcategory = _addCategory(
+			user.getUserId(), category.getCategoryId());
+
+		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
+				user, PermissionCheckerFactoryUtil.create(user))) {
+
+			_assertMustHavePermission(
+				ActionKeys.ADD_CATEGORY,
+				() -> MBCategoryServiceUtil.moveCategory(
+					category.getCategoryId(), category.getCategoryId(), true));
+			_assertMustHavePermission(
+				ActionKeys.ADD_CATEGORY,
+				() -> MBCategoryServiceUtil.moveCategory(
+					category.getCategoryId(), subcategory.getCategoryId(),
+					true));
+
+			MBCategoryServiceUtil.moveCategory(
+				category.getCategoryId(), category.getCategoryId(), false);
+
+			_assertParentCategoryId(
+				category.getCategoryId(), parentCategory.getCategoryId());
+		}
+	}
+
+	@Test
+	public void testMoveCategoryWithoutAddCategoryPermission()
+		throws Exception {
+
+		User user = UserTestUtil.addUser();
+
+		MBCategory category = _addCategory(
+			user.getUserId(), MBCategoryConstants.DEFAULT_PARENT_CATEGORY_ID);
+
+		MBCategory parentCategory = addCategory();
+
+		MBCategory userParentCategory = _addCategory(
+			user.getUserId(), MBCategoryConstants.DEFAULT_PARENT_CATEGORY_ID);
+
+		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
+				user, PermissionCheckerFactoryUtil.create(user))) {
+
+			_assertMustHavePermission(
+				ActionKeys.ADD_CATEGORY,
+				() -> MBCategoryServiceUtil.moveCategory(
+					category.getCategoryId(), parentCategory.getCategoryId(),
+					false));
+			_assertMustHavePermission(
+				ActionKeys.ADD_CATEGORY,
+				() -> MBCategoryServiceUtil.moveCategory(
+					category.getCategoryId(), parentCategory.getCategoryId(),
+					true));
+
+			_assertParentCategoryId(
+				category.getCategoryId(),
+				MBCategoryConstants.DEFAULT_PARENT_CATEGORY_ID);
+
+			MBCategoryServiceUtil.moveCategory(
+				category.getCategoryId(), userParentCategory.getCategoryId(),
+				false);
+
+			_assertParentCategoryId(
+				category.getCategoryId(), userParentCategory.getCategoryId());
+		}
+	}
+
+	@Test
+	public void testUpdateCategoryWithoutAddCategoryPermission()
+		throws Exception {
+
+		User user = UserTestUtil.addUser();
+
+		MBCategory parentCategory = addCategory();
+
+		MBCategory category = _addCategory(
+			user.getUserId(), parentCategory.getCategoryId());
+
+		MBCategory otherParentCategory = addCategory();
+
+		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
+				user, PermissionCheckerFactoryUtil.create(user))) {
+
+			_assertMustHavePermission(
+				ActionKeys.ADD_CATEGORY,
+				() -> _updateCategory(
+					category, otherParentCategory.getCategoryId(), false));
+			_assertMustHavePermission(
+				ActionKeys.ADD_CATEGORY,
+				() -> _updateCategory(
+					category, parentCategory.getCategoryId(), true));
+
+			_assertParentCategoryId(
+				category.getCategoryId(), parentCategory.getCategoryId());
+
+			_updateCategory(category, parentCategory.getCategoryId(), false);
+
+			_assertParentCategoryId(
+				category.getCategoryId(), parentCategory.getCategoryId());
+		}
+	}
+
 	protected MBCategory addCategory() throws Exception {
 		return addCategory(MBCategoryConstants.DEFAULT_PARENT_CATEGORY_ID);
 	}
@@ -539,6 +690,60 @@ public class MBCategoryServiceTest {
 			_group.getGroupId(), categoryId, RandomTestUtil.randomString(),
 			RandomTestUtil.randomString(), MBMessageConstants.DEFAULT_FORMAT,
 			inputStreamOVPs, false, priority, false, serviceContext);
+	}
+
+	private MBCategory _addCategory(long userId, long parentCategoryId)
+		throws Exception {
+
+		return MBCategoryLocalServiceUtil.addCategory(
+			null, userId, parentCategoryId, RandomTestUtil.randomString(),
+			StringPool.BLANK,
+			ServiceContextTestUtil.getServiceContext(
+				_group.getGroupId(), userId));
+	}
+
+	private void _assertMustHavePermission(
+			String actionId, UnsafeRunnable<Exception> unsafeRunnable)
+		throws Exception {
+
+		try {
+			unsafeRunnable.run();
+
+			Assert.fail();
+		}
+		catch (PrincipalException.MustHavePermission principalException) {
+			String message = principalException.getMessage();
+
+			Assert.assertTrue(message, message.contains(actionId));
+		}
+	}
+
+	private void _assertParentCategoryId(
+			long categoryId, long expectedParentCategoryId)
+		throws Exception {
+
+		MBCategory category = MBCategoryLocalServiceUtil.getCategory(
+			categoryId);
+
+		Assert.assertEquals(
+			expectedParentCategoryId, category.getParentCategoryId());
+	}
+
+	private void _updateCategory(
+			MBCategory category, long parentCategoryId,
+			boolean mergeWithParentCategory)
+		throws Exception {
+
+		MBCategoryServiceUtil.updateCategory(
+			category.getCategoryId(), parentCategoryId,
+			RandomTestUtil.randomString(), StringPool.BLANK,
+			category.getDisplayStyle(), StringPool.BLANK, StringPool.BLANK,
+			StringPool.BLANK, 0, false, StringPool.BLANK, StringPool.BLANK, 0,
+			StringPool.BLANK, false, StringPool.BLANK, 0, false,
+			StringPool.BLANK, StringPool.BLANK, false, false,
+			mergeWithParentCategory,
+			ServiceContextTestUtil.getServiceContext(
+				_group.getGroupId(), category.getUserId()));
 	}
 
 	@DeleteAfterTestRun
