@@ -6,6 +6,7 @@
 package com.liferay.message.boards.service.test;
 
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
+import com.liferay.layout.test.util.LayoutTestUtil;
 import com.liferay.message.boards.constants.MBCategoryConstants;
 import com.liferay.message.boards.constants.MBMessageConstants;
 import com.liferay.message.boards.exception.NoSuchMessageException;
@@ -23,11 +24,14 @@ import com.liferay.portal.kernel.dao.db.DBType;
 import com.liferay.portal.kernel.dao.orm.QueryDefinition;
 import com.liferay.portal.kernel.dao.orm.QueryUtil;
 import com.liferay.portal.kernel.dao.search.SearchContainer;
+import com.liferay.portal.kernel.model.Company;
 import com.liferay.portal.kernel.model.Group;
+import com.liferay.portal.kernel.model.GroupConstants;
 import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.security.auth.PrincipalException;
 import com.liferay.portal.kernel.security.permission.ActionKeys;
 import com.liferay.portal.kernel.security.permission.PermissionCheckerFactoryUtil;
+import com.liferay.portal.kernel.service.GroupLocalServiceUtil;
 import com.liferay.portal.kernel.service.ServiceContext;
 import com.liferay.portal.kernel.service.UserLocalServiceUtil;
 import com.liferay.portal.kernel.service.permission.ModelPermissionsFactory;
@@ -37,6 +41,7 @@ import com.liferay.portal.kernel.test.constants.ServiceTestConstants;
 import com.liferay.portal.kernel.test.context.ContextUserReplace;
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.rule.DeleteAfterTestRun;
+import com.liferay.portal.kernel.test.util.CompanyTestUtil;
 import com.liferay.portal.kernel.test.util.GroupTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
@@ -69,6 +74,7 @@ import org.junit.Before;
 import org.junit.ClassRule;
 import org.junit.Rule;
 import org.junit.Test;
+import org.junit.function.ThrowingRunnable;
 import org.junit.runner.RunWith;
 
 /**
@@ -354,6 +360,23 @@ public class MBMessageServiceTest {
 	}
 
 	@Test
+	public void testGetCategoryMessagesRSSWithPrivateGroup() throws Exception {
+		_updateGroupTypePrivate();
+
+		PrincipalException.MustHavePermission mustHavePermission =
+			_assertGuestMustHavePermission(
+				() -> MBMessageServiceUtil.getCategoryMessagesRSS(
+					_group.getGroupId(), _group.getGroupId(),
+					WorkflowConstants.STATUS_APPROVED,
+					SearchContainer.DEFAULT_DELTA, RSSUtil.FORMAT_DEFAULT,
+					RSSUtil.VERSION_DEFAULT, RSSUtil.DISPLAY_STYLE_TITLE,
+					RandomTestUtil.randomString(),
+					RandomTestUtil.randomString(), null));
+
+		Assert.assertEquals(_group.getGroupId(), mustHavePermission.resourceId);
+	}
+
+	@Test
 	@TestInfo("LPD-115514")
 	public void testGetChildMessages() throws Exception {
 		MBMessage message = _addMessage();
@@ -494,6 +517,31 @@ public class MBMessageServiceTest {
 	}
 
 	@Test
+	public void testGetCompanyMessagesRSSWithOtherCompany() throws Exception {
+		_company = CompanyTestUtil.addCompany();
+
+		PrincipalException.MustHavePermission mustHavePermission =
+			_assertGuestMustHavePermission(
+				() -> MBMessageServiceUtil.getCompanyMessagesRSS(
+					_company.getCompanyId(), WorkflowConstants.STATUS_APPROVED,
+					SearchContainer.DEFAULT_DELTA, RSSUtil.FORMAT_DEFAULT,
+					RSSUtil.VERSION_DEFAULT, RSSUtil.DISPLAY_STYLE_TITLE,
+					RandomTestUtil.randomString(),
+					RandomTestUtil.randomString(), null));
+
+		Assert.assertEquals(
+			_company.getCompanyId(), mustHavePermission.resourceId);
+
+		String rss = MBMessageServiceUtil.getCompanyMessagesRSS(
+			_company.getCompanyId(), WorkflowConstants.STATUS_APPROVED,
+			SearchContainer.DEFAULT_DELTA, RSSUtil.FORMAT_DEFAULT,
+			RSSUtil.VERSION_DEFAULT, RSSUtil.DISPLAY_STYLE_TITLE,
+			RandomTestUtil.randomString(), RandomTestUtil.randomString(), null);
+
+		Assert.assertTrue(rss.contains(_company.getName()));
+	}
+
+	@Test
 	public void testGetGroupMessagesRSS() throws Exception {
 		_addRSSMessages();
 
@@ -543,6 +591,67 @@ public class MBMessageServiceTest {
 						RandomTestUtil.randomString(),
 						RandomTestUtil.randomString(), null)));
 		}
+	}
+
+	@Test
+	public void testGetGroupMessagesRSSWithLayoutScopeGroup() throws Exception {
+		_updateGroupTypePrivate();
+
+		Group publicLayoutScopeGroup = GroupTestUtil.addGroup(
+			TestPropsValues.getUserId(), _group.getGroupId(),
+			LayoutTestUtil.addTypePortletLayout(_group, false));
+
+		String rss = _getGuestGroupMessagesRSS(
+			publicLayoutScopeGroup.getGroupId());
+
+		Assert.assertTrue(
+			rss.contains(publicLayoutScopeGroup.getDescriptiveName()));
+
+		Group privateLayoutScopeGroup = GroupTestUtil.addGroup(
+			TestPropsValues.getUserId(), _group.getGroupId(),
+			LayoutTestUtil.addTypePortletLayout(_group, true));
+
+		_assertGuestMustHavePermission(
+			() -> _getGroupMessagesRSS(privateLayoutScopeGroup.getGroupId()));
+	}
+
+	@Test
+	public void testGetGroupMessagesRSSWithOtherCompanyGroup()
+		throws Exception {
+
+		_company = CompanyTestUtil.addCompany();
+
+		Group group = GroupLocalServiceUtil.getGroup(
+			_company.getCompanyId(), GroupConstants.GUEST);
+
+		Assert.assertTrue(group.hasPublicLayouts());
+
+		_assertGetGroupMessagesRSSMustHavePermission(group.getGroupId());
+
+		String rss = _getGroupMessagesRSS(group.getGroupId());
+
+		Assert.assertTrue(rss.contains(group.getDescriptiveName()));
+	}
+
+	@Test
+	public void testGetGroupMessagesRSSWithPrivateGroup() throws Exception {
+		_updateGroupTypePrivate();
+
+		_assertGetGroupMessagesRSSMustHavePermission(_group.getGroupId());
+
+		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
+				_users[0], PermissionCheckerFactoryUtil.create(_users[0]))) {
+
+			String rss = _getGroupMessagesRSS(_group.getGroupId());
+
+			Assert.assertTrue(rss.contains(_group.getDescriptiveName()));
+		}
+
+		LayoutTestUtil.addTypePortletLayout(_group, false);
+
+		String rss = _getGuestGroupMessagesRSS(_group.getGroupId());
+
+		Assert.assertTrue(rss.contains(_group.getDescriptiveName()));
 	}
 
 	@Test
@@ -775,11 +884,81 @@ public class MBMessageServiceTest {
 		}
 	}
 
+	private void _assertGetGroupMessagesRSSMustHavePermission(long groupId)
+		throws Exception {
+
+		PrincipalException.MustHavePermission mustHavePermission =
+			_assertGuestMustHavePermission(() -> _getGroupMessagesRSS(groupId));
+
+		Assert.assertEquals(groupId, mustHavePermission.resourceId);
+
+		mustHavePermission = _assertGuestMustHavePermission(
+			() -> MBMessageServiceUtil.getGroupMessagesRSS(
+				groupId, TestPropsValues.getUserId(),
+				WorkflowConstants.STATUS_APPROVED,
+				SearchContainer.DEFAULT_DELTA, RSSUtil.FORMAT_DEFAULT,
+				RSSUtil.VERSION_DEFAULT, RSSUtil.DISPLAY_STYLE_TITLE,
+				RandomTestUtil.randomString(), RandomTestUtil.randomString(),
+				null));
+
+		Assert.assertEquals(groupId, mustHavePermission.resourceId);
+	}
+
+	private PrincipalException.MustHavePermission
+			_assertGuestMustHavePermission(ThrowingRunnable throwingRunnable)
+		throws Exception {
+
+		User guestUser = UserLocalServiceUtil.getGuestUser(
+			TestPropsValues.getCompanyId());
+
+		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
+				guestUser, PermissionCheckerFactoryUtil.create(guestUser))) {
+
+			PrincipalException.MustHavePermission mustHavePermission =
+				Assert.assertThrows(
+					PrincipalException.MustHavePermission.class,
+					throwingRunnable);
+
+			Assert.assertArrayEquals(
+				new String[] {ActionKeys.VIEW}, mustHavePermission.actionId);
+
+			return mustHavePermission;
+		}
+	}
+
 	private int _getEntriesCount(String rss) {
 		return StringUtil.count(rss, "<entry>");
 	}
 
+	private String _getGroupMessagesRSS(long groupId) throws Exception {
+		return MBMessageServiceUtil.getGroupMessagesRSS(
+			groupId, WorkflowConstants.STATUS_APPROVED,
+			SearchContainer.DEFAULT_DELTA, RSSUtil.FORMAT_DEFAULT,
+			RSSUtil.VERSION_DEFAULT, RSSUtil.DISPLAY_STYLE_TITLE,
+			RandomTestUtil.randomString(), RandomTestUtil.randomString(), null);
+	}
+
+	private String _getGuestGroupMessagesRSS(long groupId) throws Exception {
+		User guestUser = UserLocalServiceUtil.getGuestUser(
+			TestPropsValues.getCompanyId());
+
+		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
+				guestUser, PermissionCheckerFactoryUtil.create(guestUser))) {
+
+			return _getGroupMessagesRSS(groupId);
+		}
+	}
+
+	private void _updateGroupTypePrivate() throws Exception {
+		_group.setType(GroupConstants.TYPE_SITE_PRIVATE);
+
+		_group = GroupLocalServiceUtil.updateGroup(_group);
+	}
+
 	private MBCategory _category;
+
+	@DeleteAfterTestRun
+	private Company _company;
 
 	@DeleteAfterTestRun
 	private Group _group;
