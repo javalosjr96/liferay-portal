@@ -181,7 +181,7 @@ public class XhtmlTranslator extends XhtmlTranslationVisitor {
 			title = "Table of Contents";
 		}
 
-		append(title);
+		append(HtmlUtil.escape(title));
 
 		append(StringPool.NBSP);
 		append("<a class=\"toc-trigger\" href=\"javascript:void(0);\">[-]");
