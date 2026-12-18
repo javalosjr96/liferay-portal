@@ -526,7 +526,9 @@ public class MBMessageServiceImpl extends MBMessageServiceBaseImpl {
 
 		PermissionChecker permissionChecker = getPermissionChecker();
 
-		if (companyId != permissionChecker.getCompanyId()) {
+		if (!permissionChecker.isOmniadmin() &&
+			(companyId != permissionChecker.getCompanyId())) {
+
 			throw new PrincipalException.MustHavePermission(
 				permissionChecker, Company.class.getName(), companyId,
 				ActionKeys.VIEW);
@@ -908,9 +910,15 @@ public class MBMessageServiceImpl extends MBMessageServiceBaseImpl {
 	private void _checkGroupViewPermission(Group group)
 		throws PortalException {
 
+		if (group.isLayout()) {
+			group = group.getParentGroup();
+		}
+
 		PermissionChecker permissionChecker = getPermissionChecker();
 
-		if (group.getCompanyId() != permissionChecker.getCompanyId()) {
+		if (!permissionChecker.isOmniadmin() &&
+			(group.getCompanyId() != permissionChecker.getCompanyId())) {
+
 			throw new PrincipalException.MustHavePermission(
 				permissionChecker, Group.class.getName(), group.getGroupId(),
 				ActionKeys.VIEW);
