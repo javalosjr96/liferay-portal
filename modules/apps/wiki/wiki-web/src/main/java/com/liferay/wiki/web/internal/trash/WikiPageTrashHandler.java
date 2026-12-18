@@ -488,8 +488,7 @@ public class WikiPageTrashHandler extends BaseWikiTrashHandler {
 						_wikiPageLocalService.getDependentPages(
 							page.getNodeId(), head, page.getTitle(), status)) {
 
-					if ((dependentPage.isInTrash() &&
-						 !_trashHelper.isInTrashImplicitly(dependentPage)) ||
+					if (isInTrashExplicitly(dependentPage) ||
 						!resourcePrimKeys.add(
 							dependentPage.getResourcePrimKey())) {
 
