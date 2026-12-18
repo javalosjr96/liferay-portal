@@ -664,8 +664,7 @@ public class MBCategoryServiceImpl extends MBCategoryServiceBaseImpl {
 		}
 
 		List<Long> subcategoryIds = mbCategoryLocalService.getSubcategoryIds(
-			new ArrayList<>(), category.getGroupId(),
-			category.getCategoryId());
+			new ArrayList<>(), category.getGroupId(), category.getCategoryId());
 
 		if (subcategoryIds.contains(parentCategoryId)) {
 			return category.getParentCategoryId();
