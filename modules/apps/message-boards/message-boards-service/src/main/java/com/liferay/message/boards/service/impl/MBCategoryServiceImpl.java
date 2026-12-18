@@ -512,9 +512,17 @@ public class MBCategoryServiceImpl extends MBCategoryServiceBaseImpl {
 		_categoryModelResourcePermission.check(
 			getPermissionChecker(), category, ActionKeys.UPDATE);
 
-		ModelResourcePermissionUtil.check(
-			_categoryModelResourcePermission, getPermissionChecker(),
-			category.getGroupId(), parentCategoryId, ActionKeys.ADD_CATEGORY);
+		long newParentCategoryId = _getParentCategoryId(
+			category, parentCategoryId);
+
+		if (mergeWithParentCategory ||
+			(newParentCategoryId != category.getParentCategoryId())) {
+
+			ModelResourcePermissionUtil.check(
+				_categoryModelResourcePermission, getPermissionChecker(),
+				category.getGroupId(), newParentCategoryId,
+				ActionKeys.ADD_CATEGORY);
+		}
 
 		return mbCategoryLocalService.moveCategory(
 			categoryId, parentCategoryId, mergeWithParentCategory);
@@ -532,7 +540,9 @@ public class MBCategoryServiceImpl extends MBCategoryServiceBaseImpl {
 
 		ModelResourcePermissionUtil.check(
 			_categoryModelResourcePermission, getPermissionChecker(),
-			category.getGroupId(), newCategoryId, ActionKeys.ADD_CATEGORY);
+			category.getGroupId(),
+			_getParentCategoryId(category, newCategoryId),
+			ActionKeys.ADD_CATEGORY);
 
 		return mbCategoryLocalService.moveCategoryFromTrash(
 			getUserId(), categoryId, newCategoryId);
@@ -609,12 +619,15 @@ public class MBCategoryServiceImpl extends MBCategoryServiceBaseImpl {
 		_categoryModelResourcePermission.check(
 			getPermissionChecker(), category, ActionKeys.UPDATE);
 
+		long newParentCategoryId = _getParentCategoryId(
+			category, parentCategoryId);
+
 		if (mergeWithParentCategory ||
-			(parentCategoryId != category.getParentCategoryId())) {
+			(newParentCategoryId != category.getParentCategoryId())) {
 
 			ModelResourcePermissionUtil.check(
 				_categoryModelResourcePermission, getPermissionChecker(),
-				category.getGroupId(), parentCategoryId,
+				category.getGroupId(), newParentCategoryId,
 				ActionKeys.ADD_CATEGORY);
 		}
 
@@ -625,6 +638,40 @@ public class MBCategoryServiceImpl extends MBCategoryServiceBaseImpl {
 			outServerName, outServerPort, outUseSSL, outUserName, outPassword,
 			mailingListActive, allowAnonymousEmail, mergeWithParentCategory,
 			serviceContext);
+	}
+
+	private long _getParentCategoryId(
+		MBCategory category, long parentCategoryId) {
+
+		if ((parentCategoryId ==
+				MBCategoryConstants.DEFAULT_PARENT_CATEGORY_ID) ||
+			(parentCategoryId == MBCategoryConstants.DISCUSSION_CATEGORY_ID)) {
+
+			return parentCategoryId;
+		}
+
+		if (category.getCategoryId() == parentCategoryId) {
+			return category.getParentCategoryId();
+		}
+
+		MBCategory parentCategory = mbCategoryPersistence.fetchByPrimaryKey(
+			parentCategoryId);
+
+		if ((parentCategory == null) ||
+			(category.getGroupId() != parentCategory.getGroupId())) {
+
+			return category.getParentCategoryId();
+		}
+
+		List<Long> subcategoryIds = mbCategoryLocalService.getSubcategoryIds(
+			new ArrayList<>(), category.getGroupId(),
+			category.getCategoryId());
+
+		if (subcategoryIds.contains(parentCategoryId)) {
+			return category.getParentCategoryId();
+		}
+
+		return parentCategoryId;
 	}
 
 	@Reference(
