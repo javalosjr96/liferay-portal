@@ -776,6 +776,8 @@ public class WikiPageServiceImpl extends WikiPageServiceBaseImpl {
 		_wikiPageModelResourcePermission.check(
 			getPermissionChecker(), page, ActionKeys.DELETE);
 
+		_checkPermission(page);
+
 		return wikiPageLocalService.movePageToTrash(getUserId(), page);
 	}
 
@@ -792,6 +794,8 @@ public class WikiPageServiceImpl extends WikiPageServiceBaseImpl {
 
 		_wikiPageModelResourcePermission.check(
 			getPermissionChecker(), headPage, ActionKeys.DELETE);
+
+		_checkPermission(headPage);
 
 		WikiPage page = wikiPagePersistence.findByN_T_V(nodeId, title, version);
 
