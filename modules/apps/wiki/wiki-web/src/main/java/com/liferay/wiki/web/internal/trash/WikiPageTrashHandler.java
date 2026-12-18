@@ -50,7 +50,9 @@ import com.liferay.wiki.web.internal.util.WikiPageAttachmentsUtil;
 import jakarta.portlet.PortletRequest;
 import jakarta.portlet.PortletURL;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Reference;
@@ -291,6 +293,20 @@ public class WikiPageTrashHandler extends BaseWikiTrashHandler {
 				permissionChecker, classPK, ActionKeys.ADD_PAGE);
 		}
 
+		if (trashActionId.equals(ActionKeys.DELETE) ||
+			trashActionId.equals(TrashActionKeys.OVERWRITE)) {
+
+			WikiPage page = _wikiPageLocalService.fetchLatestPage(
+				classPK, WorkflowConstants.STATUS_ANY, false);
+
+			if ((page != null) &&
+				!_hasDeletePermission(
+					permissionChecker, page, new HashSet<>())) {
+
+				return false;
+			}
+		}
+
 		return super.hasTrashPermission(
 			permissionChecker, groupId, classPK, trashActionId);
 	}
@@ -454,6 +470,46 @@ public class WikiPageTrashHandler extends BaseWikiTrashHandler {
 	@Override
 	protected boolean isInTrashExplicitly(WikiPage page) {
 		return _trashHelper.isInTrashExplicitly(page);
+	}
+
+	private boolean _hasDeletePermission(
+			PermissionChecker permissionChecker, WikiPage page,
+			Set<Long> resourcePrimKeys)
+		throws PortalException {
+
+		for (boolean head : new boolean[] {false, true}) {
+			for (int status :
+					new int[] {
+						WorkflowConstants.STATUS_APPROVED,
+						WorkflowConstants.STATUS_IN_TRASH
+					}) {
+
+				for (WikiPage dependentPage :
+						_wikiPageLocalService.getDependentPages(
+							page.getNodeId(), head, page.getTitle(), status)) {
+
+					if ((dependentPage.isInTrash() &&
+						 !_trashHelper.isInTrashImplicitly(dependentPage)) ||
+						!resourcePrimKeys.add(
+							dependentPage.getResourcePrimKey())) {
+
+						continue;
+					}
+
+					if (!_wikiPageModelResourcePermission.contains(
+							permissionChecker, dependentPage,
+							ActionKeys.DELETE) ||
+						!_hasDeletePermission(
+							permissionChecker, dependentPage,
+							resourcePrimKeys)) {
+
+						return false;
+					}
+				}
+			}
+		}
+
+		return true;
 	}
 
 	private static final Log _log = LogFactoryUtil.getLog(
