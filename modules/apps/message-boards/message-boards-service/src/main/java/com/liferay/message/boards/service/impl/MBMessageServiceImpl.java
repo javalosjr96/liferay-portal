@@ -907,9 +907,7 @@ public class MBMessageServiceImpl extends MBMessageServiceBaseImpl {
 			priority, allowPingbacks, serviceContext);
 	}
 
-	private void _checkGroupViewPermission(Group group)
-		throws PortalException {
-
+	private void _checkGroupViewPermission(Group group) throws PortalException {
 		if (group.isLayout()) {
 			group = group.getParentGroup();
 		}
