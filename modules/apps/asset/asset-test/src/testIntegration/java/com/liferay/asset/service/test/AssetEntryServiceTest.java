@@ -21,6 +21,7 @@ import com.liferay.blogs.test.util.BlogsTestUtil;
 import com.liferay.depot.constants.DepotConstants;
 import com.liferay.depot.model.DepotEntry;
 import com.liferay.depot.service.DepotEntryLocalService;
+import com.liferay.layout.test.util.LayoutTestUtil;
 import com.liferay.object.model.ObjectDefinition;
 import com.liferay.object.test.util.ObjectDefinitionTestUtil;
 import com.liferay.portal.kernel.cache.thread.local.Lifecycle;
@@ -29,7 +30,9 @@ import com.liferay.portal.kernel.cache.thread.local.ThreadLocalCacheManager;
 import com.liferay.portal.kernel.model.Company;
 import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.model.GroupConstants;
+import com.liferay.portal.kernel.model.Layout;
 import com.liferay.portal.kernel.model.User;
+import com.liferay.portal.kernel.security.auth.PrincipalException;
 import com.liferay.portal.kernel.service.CompanyLocalService;
 import com.liferay.portal.kernel.service.GroupLocalService;
 import com.liferay.portal.kernel.service.ServiceContext;
@@ -293,6 +296,33 @@ public class AssetEntryServiceTest {
 			_assetEntryLocalService.getEntries(assetEntryQuery);
 
 		validateAssetEntries(expectedAssetEntries, actualAssetEntries);
+	}
+
+	@Test
+	@TestInfo("LPD-120789")
+	public void testGetEntry() throws Exception {
+		Layout privateLayout = LayoutTestUtil.addTypePortletLayout(
+			_group.getGroupId(), true);
+		Layout publicLayout = LayoutTestUtil.addTypePortletLayout(
+			_group.getGroupId(), false);
+
+		UserTestUtil.setUser(UserTestUtil.addUser());
+
+		try {
+			Assert.assertThrows(
+				PrincipalException.MustHavePermission.class,
+				() -> _assetEntryService.getEntry(
+					Layout.class.getName(), privateLayout.getPlid()));
+
+			AssetEntry assetEntry = _assetEntryService.getEntry(
+				Layout.class.getName(), publicLayout.getPlid());
+
+			Assert.assertEquals(
+				publicLayout.getPlid(), assetEntry.getClassPK());
+		}
+		finally {
+			UserTestUtil.setUser(TestPropsValues.getUser());
+		}
 	}
 
 	@Test
