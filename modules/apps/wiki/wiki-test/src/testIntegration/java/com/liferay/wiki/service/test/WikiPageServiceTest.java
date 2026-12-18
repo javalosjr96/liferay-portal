@@ -7,6 +7,7 @@ package com.liferay.wiki.service.test;
 
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
 import com.liferay.petra.string.StringPool;
+import com.liferay.portal.kernel.exception.TrashPermissionException;
 import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.security.auth.PrincipalException;
@@ -29,6 +30,9 @@ import com.liferay.portal.test.rule.Inject;
 import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
 import com.liferay.portal.test.rule.PermissionCheckerMethodTestRule;
 import com.liferay.rss.util.RSSUtil;
+import com.liferay.trash.model.TrashEntry;
+import com.liferay.trash.service.TrashEntryLocalService;
+import com.liferay.trash.service.TrashEntryService;
 import com.liferay.wiki.constants.WikiPageConstants;
 import com.liferay.wiki.model.WikiNode;
 import com.liferay.wiki.model.WikiPage;
@@ -126,6 +130,95 @@ public class WikiPageServiceTest {
 		_copyPageAttachments(page, templatePage);
 
 		Assert.assertEquals(1, page.getAttachmentsFileEntriesCount());
+	}
+
+	@Test
+	@TestInfo("LPD-120910")
+	public void testDeleteEntry() throws Exception {
+		_user = UserTestUtil.addUser();
+
+		_userLocalService.addGroupUser(_group.getGroupId(), _user);
+
+		ServiceContext serviceContext =
+			ServiceContextTestUtil.getServiceContext(_group.getGroupId());
+
+		WikiPage parentPage = WikiTestUtil.addPage(
+			_user.getUserId(), _node.getNodeId(), RandomTestUtil.randomString(),
+			RandomTestUtil.randomString(), true, serviceContext);
+
+		WikiPage childPage = WikiTestUtil.addPage(
+			TestPropsValues.getUserId(), _node.getNodeId(),
+			RandomTestUtil.randomString(), RandomTestUtil.randomString(),
+			parentPage.getTitle(), true, serviceContext);
+
+		Assert.assertThrows(
+			TrashPermissionException.class, () -> _deleteEntry(parentPage));
+
+		Assert.assertNotNull(_fetchLatestPage(childPage));
+
+		_wikiPageLocalService.movePageToTrash(
+			TestPropsValues.getUserId(), parentPage);
+
+		Assert.assertThrows(
+			TrashPermissionException.class, () -> _deleteEntry(parentPage));
+
+		Assert.assertNotNull(_fetchLatestPage(childPage));
+		Assert.assertNotNull(_fetchLatestPage(parentPage));
+
+		WikiPage grandparentPage = WikiTestUtil.addPage(
+			_user.getUserId(), _node.getNodeId(), RandomTestUtil.randomString(),
+			RandomTestUtil.randomString(), true, serviceContext);
+
+		WikiPage ownChildPage = WikiTestUtil.addPage(
+			_user.getUserId(), _node.getNodeId(), RandomTestUtil.randomString(),
+			RandomTestUtil.randomString(), grandparentPage.getTitle(), true,
+			serviceContext);
+
+		WikiPage grandchildPage = WikiTestUtil.addPage(
+			TestPropsValues.getUserId(), _node.getNodeId(),
+			RandomTestUtil.randomString(), RandomTestUtil.randomString(),
+			ownChildPage.getTitle(), true, serviceContext);
+
+		Assert.assertThrows(
+			TrashPermissionException.class,
+			() -> _deleteEntry(grandparentPage));
+
+		Assert.assertNotNull(_fetchLatestPage(grandchildPage));
+
+		WikiPage redirectedPage = WikiTestUtil.addPage(
+			_user.getUserId(), _node.getNodeId(), RandomTestUtil.randomString(),
+			RandomTestUtil.randomString(), true, serviceContext);
+
+		WikiPage redirectorPage = _wikiPageLocalService.addPage(
+			TestPropsValues.getUserId(), _node.getNodeId(),
+			RandomTestUtil.randomString(), WikiPageConstants.VERSION_DEFAULT,
+			RandomTestUtil.randomString(), RandomTestUtil.randomString(), false,
+			"creole", true, StringPool.BLANK, redirectedPage.getTitle(),
+			serviceContext);
+
+		Assert.assertThrows(
+			TrashPermissionException.class, () -> _deleteEntry(redirectedPage));
+
+		Assert.assertNotNull(_fetchLatestPage(redirectorPage));
+
+		WikiPage ownPage = WikiTestUtil.addPage(
+			_user.getUserId(), _node.getNodeId(), RandomTestUtil.randomString(),
+			RandomTestUtil.randomString(), true, serviceContext);
+
+		WikiPage trashedChildPage = WikiTestUtil.addPage(
+			TestPropsValues.getUserId(), _node.getNodeId(),
+			RandomTestUtil.randomString(), RandomTestUtil.randomString(),
+			ownPage.getTitle(), true, serviceContext);
+
+		_wikiPageLocalService.movePageToTrash(
+			TestPropsValues.getUserId(), trashedChildPage);
+
+		_wikiPageLocalService.movePageToTrash(
+			TestPropsValues.getUserId(), ownPage);
+
+		_deleteEntry(ownPage);
+
+		Assert.assertNull(_fetchLatestPage(ownPage));
 	}
 
 	@Test
@@ -274,6 +367,47 @@ public class WikiPageServiceTest {
 	}
 
 	@Test
+	@TestInfo("LPD-120910")
+	public void testRestoreEntry() throws Exception {
+		_user = UserTestUtil.addUser();
+
+		_userLocalService.addGroupUser(_group.getGroupId(), _user);
+
+		ServiceContext serviceContext =
+			ServiceContextTestUtil.getServiceContext(_group.getGroupId());
+
+		WikiPage ownPage = WikiTestUtil.addPage(
+			_user.getUserId(), _node.getNodeId(), RandomTestUtil.randomString(),
+			RandomTestUtil.randomString(), true, serviceContext);
+
+		_movePageToTrash(ownPage);
+
+		WikiPage parentPage = WikiTestUtil.addPage(
+			_user.getUserId(), _node.getNodeId(), RandomTestUtil.randomString(),
+			RandomTestUtil.randomString(), true, serviceContext);
+
+		WikiPage childPage = WikiTestUtil.addPage(
+			TestPropsValues.getUserId(), _node.getNodeId(),
+			RandomTestUtil.randomString(), RandomTestUtil.randomString(),
+			parentPage.getTitle(), true, serviceContext);
+
+		TrashEntry trashEntry = _trashEntryLocalService.getEntry(
+			WikiPage.class.getName(), ownPage.getResourcePrimKey());
+
+		TrashPermissionException trashPermissionException = Assert.assertThrows(
+			TrashPermissionException.class,
+			() -> _restoreEntry(
+				trashEntry.getEntryId(), parentPage.getResourcePrimKey()));
+
+		Assert.assertEquals(
+			TrashPermissionException.RESTORE_OVERWRITE,
+			trashPermissionException.getType());
+
+		Assert.assertNotNull(_fetchLatestPage(childPage));
+		Assert.assertNotNull(_fetchLatestPage(parentPage));
+	}
+
+	@Test
 	@TestInfo("LPD-116205")
 	public void testUpdatePage() throws Exception {
 		WikiPage page = WikiTestUtil.addPage(
@@ -341,6 +475,15 @@ public class WikiPageServiceTest {
 		}
 	}
 
+	private void _deleteEntry(WikiPage page) throws Exception {
+		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
+				_user, PermissionCheckerFactoryUtil.create(_user))) {
+
+			_trashEntryService.deleteEntry(
+				WikiPage.class.getName(), page.getResourcePrimKey());
+		}
+	}
+
 	private void _deletePage(WikiPage page) throws Exception {
 		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
 				_user, PermissionCheckerFactoryUtil.create(_user))) {
@@ -396,6 +539,16 @@ public class WikiPageServiceTest {
 
 			return _wikiPageService.movePageToTrash(
 				page.getNodeId(), page.getTitle(), page.getVersion());
+		}
+	}
+
+	private void _restoreEntry(long entryId, long overrideClassPK)
+		throws Exception {
+
+		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
+				_user, PermissionCheckerFactoryUtil.create(_user))) {
+
+			_trashEntryService.restoreEntry(entryId, overrideClassPK, null);
 		}
 	}
 
@@ -521,6 +674,12 @@ public class WikiPageServiceTest {
 
 	@DeleteAfterTestRun
 	private Group _templateGroup;
+
+	@Inject
+	private TrashEntryLocalService _trashEntryLocalService;
+
+	@Inject
+	private TrashEntryService _trashEntryService;
 
 	@DeleteAfterTestRun
 	private User _user;
