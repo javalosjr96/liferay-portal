@@ -23,6 +23,8 @@ import com.liferay.knowledge.base.exception.KBArticleStatusException;
 import com.liferay.knowledge.base.exception.KBArticleTitleException;
 import com.liferay.knowledge.base.exception.KBArticleUrlTitleException;
 import com.liferay.knowledge.base.exception.LockedKBArticleException;
+import com.liferay.knowledge.base.exception.NoSuchArticleException;
+import com.liferay.knowledge.base.exception.NoSuchFolderException;
 import com.liferay.knowledge.base.model.KBArticle;
 import com.liferay.knowledge.base.model.KBFolder;
 import com.liferay.knowledge.base.service.KBArticleLocalService;
@@ -586,6 +588,16 @@ public class KBArticleLocalServiceTest {
 			_serviceContext);
 	}
 
+	@Test(expected = NoSuchFolderException.class)
+	public void testAddKBArticleWithInvalidParentKBFolder() throws Exception {
+		_kbArticleLocalService.addKBArticle(
+			null, _user.getUserId(), _kbFolderClassNameId,
+			RandomTestUtil.nextLong(), StringUtil.randomString(),
+			StringUtil.randomString(), StringUtil.randomString(),
+			StringUtil.randomString(), null, null, new Date(), null, null, null,
+			_serviceContext);
+	}
+
 	@Test(expected = KBArticleSourceURLException.class)
 	public void testAddKBArticleWithInvalidSourceURL() throws Exception {
 		String sourceURL = "InvalidURL";
@@ -675,6 +687,44 @@ public class KBArticleLocalServiceTest {
 			_serviceContext);
 
 		Assert.assertTrue(Validator.isNotNull(kbArticle.getUrlTitle()));
+	}
+
+	@Test(expected = NoSuchArticleException.class)
+	public void testAddKBArticleWithParentKBArticleInDifferentGroup()
+		throws Exception {
+
+		KBArticle kbArticle = _addKBArticle();
+
+		_otherGroup = GroupTestUtil.addGroup();
+
+		_kbArticleLocalService.addKBArticle(
+			null, _user.getUserId(), _kbArticleClassNameId,
+			kbArticle.getResourcePrimKey(), StringUtil.randomString(),
+			StringUtil.randomString(), StringUtil.randomString(),
+			StringUtil.randomString(), null, null, new Date(), null, null, null,
+			ServiceContextTestUtil.getServiceContext(
+				_otherGroup, _user.getUserId()));
+	}
+
+	@Test(expected = NoSuchFolderException.class)
+	public void testAddKBArticleWithParentKBFolderInDifferentGroup()
+		throws Exception {
+
+		KBFolder kbFolder = _kbFolderLocalService.addKBFolder(
+			null, _user.getUserId(), _group.getGroupId(), _kbFolderClassNameId,
+			KBFolderConstants.DEFAULT_PARENT_FOLDER_ID,
+			StringUtil.randomString(), StringUtil.randomString(),
+			_serviceContext);
+
+		_otherGroup = GroupTestUtil.addGroup();
+
+		_kbArticleLocalService.addKBArticle(
+			null, _user.getUserId(), _kbFolderClassNameId,
+			kbFolder.getKbFolderId(), StringUtil.randomString(),
+			StringUtil.randomString(), StringUtil.randomString(),
+			StringUtil.randomString(), null, null, new Date(), null, null, null,
+			ServiceContextTestUtil.getServiceContext(
+				_otherGroup, _user.getUserId()));
 	}
 
 	@Test
@@ -1495,6 +1545,29 @@ public class KBArticleLocalServiceTest {
 			grandChildKBArticle.getPriority());
 	}
 
+	@Test(expected = NoSuchArticleException.class)
+	public void testMoveKBArticleToParentKBArticleInDifferentGroup()
+		throws Exception {
+
+		_otherGroup = GroupTestUtil.addGroup();
+
+		KBArticle parentKBArticle = _kbArticleLocalService.addKBArticle(
+			null, _user.getUserId(), _kbFolderClassNameId,
+			KBFolderConstants.DEFAULT_PARENT_FOLDER_ID,
+			StringUtil.randomString(), StringUtil.randomString(),
+			StringUtil.randomString(), StringUtil.randomString(), null, null,
+			new Date(), null, null, null,
+			ServiceContextTestUtil.getServiceContext(
+				_otherGroup, _user.getUserId()));
+
+		KBArticle kbArticle = _addKBArticle();
+
+		_kbArticleLocalService.moveKBArticle(
+			_user.getUserId(), kbArticle.getResourcePrimKey(),
+			_kbArticleClassNameId, parentKBArticle.getResourcePrimKey(),
+			kbArticle.getPriority());
+	}
+
 	@Test
 	public void testMoveKBArticleToParentKBArticleInHomeFolder()
 		throws Exception {
@@ -1552,6 +1625,27 @@ public class KBArticleLocalServiceTest {
 			kbArticle.getParentResourcePrimKey());
 		Assert.assertEquals(
 			kbFolder.getKbFolderId(), kbArticle.getKbFolderId());
+	}
+
+	@Test(expected = NoSuchFolderException.class)
+	public void testMoveKBArticleToParentKBFolderInDifferentGroup()
+		throws Exception {
+
+		_otherGroup = GroupTestUtil.addGroup();
+
+		KBFolder parentKBFolder = _kbFolderLocalService.addKBFolder(
+			null, _user.getUserId(), _otherGroup.getGroupId(),
+			_kbFolderClassNameId, KBFolderConstants.DEFAULT_PARENT_FOLDER_ID,
+			StringUtil.randomString(), StringUtil.randomString(),
+			ServiceContextTestUtil.getServiceContext(
+				_otherGroup, _user.getUserId()));
+
+		KBArticle kbArticle = _addKBArticle();
+
+		_kbArticleLocalService.moveKBArticle(
+			_user.getUserId(), kbArticle.getResourcePrimKey(),
+			_kbFolderClassNameId, parentKBFolder.getKbFolderId(),
+			kbArticle.getPriority());
 	}
 
 	@Test
@@ -2178,6 +2272,9 @@ public class KBArticleLocalServiceTest {
 
 	@Inject
 	private KBFolderLocalService _kbFolderLocalService;
+
+	@DeleteAfterTestRun
+	private Group _otherGroup;
 
 	private ServiceContext _serviceContext;
 	private User _user;
