@@ -19,6 +19,7 @@ import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.model.role.RoleConstants;
 import com.liferay.portal.kernel.security.auth.PrincipalException;
 import com.liferay.portal.kernel.security.permission.PermissionCheckerFactoryUtil;
+import com.liferay.portal.kernel.service.GroupLocalService;
 import com.liferay.portal.kernel.service.RoleLocalService;
 import com.liferay.portal.kernel.service.ServiceContext;
 import com.liferay.portal.kernel.service.TeamLocalService;
@@ -33,12 +34,17 @@ import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
 import com.liferay.portal.kernel.test.util.TransactionTestUtil;
 import com.liferay.portal.kernel.test.util.UserTestUtil;
+import com.liferay.portal.kernel.util.HtmlUtil;
+import com.liferay.portal.kernel.util.LocaleUtil;
 import com.liferay.portal.test.log.LogCapture;
 import com.liferay.portal.test.log.LogEntry;
 import com.liferay.portal.test.log.LoggerTestUtil;
+import com.liferay.portal.test.mail.MailMessage;
+import com.liferay.portal.test.mail.MailServiceTestUtil;
 import com.liferay.portal.test.rule.Inject;
 import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
 import com.liferay.portal.test.rule.PermissionCheckerMethodTestRule;
+import com.liferay.portal.test.rule.SynchronousMailTestRule;
 
 import java.util.List;
 
@@ -60,7 +66,8 @@ public class MemberRequestServiceTest {
 	public static final AggregateTestRule aggregateTestRule =
 		new AggregateTestRule(
 			new LiferayIntegrationTestRule(),
-			PermissionCheckerMethodTestRule.INSTANCE);
+			PermissionCheckerMethodTestRule.INSTANCE,
+			SynchronousMailTestRule.INSTANCE);
 
 	@Before
 	public void setUp() throws Exception {
@@ -68,6 +75,7 @@ public class MemberRequestServiceTest {
 	}
 
 	@Test
+	@TestInfo("LPD-120861")
 	public void testAddMemberRequests() throws Exception {
 		_testAddMemberRequests(
 			PrincipalException.class, 0, 0, _getServiceContext(),
@@ -139,6 +147,8 @@ public class MemberRequestServiceTest {
 		_testAddMemberRequests(
 			PrincipalException.class, 0, team.getTeamId(), _getServiceContext(),
 			user);
+
+		_testAddMemberRequestsWithHTMLNames();
 	}
 
 	@Test
@@ -250,6 +260,39 @@ public class MemberRequestServiceTest {
 				_group.getGroupId(), receiverUser.getUserId()));
 	}
 
+	private void _testAddMemberRequestsWithHTMLNames() throws Exception {
+		_group.setName("<i>" + RandomTestUtil.randomString() + "</i>");
+
+		_group = _groupLocalService.updateGroup(_group);
+
+		User user = UserTestUtil.addUser(
+			RandomTestUtil.randomString(), LocaleUtil.getDefault(),
+			"<b>" + RandomTestUtil.randomString() + "</b>",
+			RandomTestUtil.randomString(), new long[] {_group.getGroupId()});
+
+		MailServiceTestUtil.clearMessages();
+
+		_addMemberRequests(
+			0, 0, UserTestUtil.addUser(), _getServiceContext(), user);
+
+		Assert.assertEquals(1, MailServiceTestUtil.getInboxSize());
+
+		MailMessage mailMessage = MailServiceTestUtil.getLastMailMessage();
+
+		String body = mailMessage.getBody();
+
+		Assert.assertFalse(body.contains(_group.getDescriptiveName()));
+		Assert.assertTrue(
+			body.contains(HtmlUtil.escape(_group.getDescriptiveName())));
+		Assert.assertFalse(body.contains(user.getFullName()));
+		Assert.assertTrue(body.contains(HtmlUtil.escape(user.getFullName())));
+
+		String subject = mailMessage.getFirstHeaderValue("Subject");
+
+		Assert.assertTrue(subject.contains(_group.getDescriptiveName()));
+		Assert.assertTrue(subject.contains(user.getFullName()));
+	}
+
 	private void _testAddMemberRequestsWithInvalidURL(
 			String invalidURL, User user)
 		throws Exception {
@@ -285,6 +328,9 @@ public class MemberRequestServiceTest {
 
 	@DeleteAfterTestRun
 	private Group _group;
+
+	@Inject
+	private GroupLocalService _groupLocalService;
 
 	@Inject
 	private MemberRequestLocalService _memberRequestLocalService;
