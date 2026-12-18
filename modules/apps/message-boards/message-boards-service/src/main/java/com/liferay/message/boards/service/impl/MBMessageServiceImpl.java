@@ -44,6 +44,7 @@ import com.liferay.portal.kernel.security.permission.resource.ModelResourcePermi
 import com.liferay.portal.kernel.service.CompanyLocalService;
 import com.liferay.portal.kernel.service.GroupLocalService;
 import com.liferay.portal.kernel.service.ServiceContext;
+import com.liferay.portal.kernel.service.permission.GroupPermissionUtil;
 import com.liferay.portal.kernel.service.permission.UserPermissionUtil;
 import com.liferay.portal.kernel.theme.ThemeDisplay;
 import com.liferay.portal.kernel.util.FriendlyURLNormalizer;
@@ -445,6 +446,8 @@ public class MBMessageServiceImpl extends MBMessageServiceBaseImpl {
 		if (category == null) {
 			Group group = _groupLocalService.getGroup(categoryId);
 
+			_checkGroupViewPermission(group);
+
 			groupId = group.getGroupId();
 
 			categoryId = MBCategoryConstants.DEFAULT_PARENT_CATEGORY_ID;
@@ -521,6 +524,14 @@ public class MBMessageServiceImpl extends MBMessageServiceBaseImpl {
 			ThemeDisplay themeDisplay)
 		throws PortalException {
 
+		PermissionChecker permissionChecker = getPermissionChecker();
+
+		if (companyId != permissionChecker.getCompanyId()) {
+			throw new PrincipalException.MustHavePermission(
+				permissionChecker, Company.class.getName(), companyId,
+				ActionKeys.VIEW);
+		}
+
 		Company company = _companyLocalService.getCompany(companyId);
 
 		String name = company.getName();
@@ -555,6 +566,8 @@ public class MBMessageServiceImpl extends MBMessageServiceBaseImpl {
 
 		Group group = _groupLocalService.getGroup(groupId);
 
+		_checkGroupViewPermission(group);
+
 		String name = group.getDescriptiveName();
 		String description = group.getDescription(
 			LocaleUtil.getMostRelevantLocale());
@@ -578,6 +591,8 @@ public class MBMessageServiceImpl extends MBMessageServiceBaseImpl {
 		throws PortalException {
 
 		Group group = _groupLocalService.getGroup(groupId);
+
+		_checkGroupViewPermission(group);
 
 		String name = group.getDescriptiveName();
 		String description = group.getDescription(
@@ -888,6 +903,24 @@ public class MBMessageServiceImpl extends MBMessageServiceBaseImpl {
 		return mbMessageLocalService.updateMessage(
 			getGuestOrUserId(), messageId, subject, body, inputStreamOVPs,
 			priority, allowPingbacks, serviceContext);
+	}
+
+	private void _checkGroupViewPermission(Group group)
+		throws PortalException {
+
+		PermissionChecker permissionChecker = getPermissionChecker();
+
+		if (group.getCompanyId() != permissionChecker.getCompanyId()) {
+			throw new PrincipalException.MustHavePermission(
+				permissionChecker, Group.class.getName(), group.getGroupId(),
+				ActionKeys.VIEW);
+		}
+
+		if (group.hasPublicLayouts()) {
+			return;
+		}
+
+		GroupPermissionUtil.check(permissionChecker, group, ActionKeys.VIEW);
 	}
 
 	private void _checkPermissionAndRestrictQueryDefinition(
