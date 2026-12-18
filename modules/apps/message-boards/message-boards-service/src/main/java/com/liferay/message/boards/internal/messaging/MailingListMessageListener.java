@@ -15,6 +15,7 @@ import com.liferay.message.boards.internal.util.MailingListThreadLocal;
 import com.liferay.message.boards.model.MBMessage;
 import com.liferay.message.boards.service.MBMessageLocalService;
 import com.liferay.message.boards.service.MBMessageService;
+import com.liferay.petra.string.StringBundler;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.kernel.log.Log;
 import com.liferay.portal.kernel.log.LogFactoryUtil;
@@ -36,7 +37,6 @@ import com.liferay.portal.kernel.util.ObjectValuePair;
 import com.liferay.portal.kernel.util.Portal;
 import com.liferay.portal.security.permission.PermissionCheckerUtil;
 
-import jakarta.mail.Address;
 import jakarta.mail.Flags;
 import jakarta.mail.Folder;
 import jakarta.mail.Message;
@@ -44,7 +44,6 @@ import jakarta.mail.MessagingException;
 import jakarta.mail.Session;
 import jakarta.mail.Store;
 import jakarta.mail.URLName;
-import jakarta.mail.internet.InternetAddress;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -185,51 +184,18 @@ public class MailingListMessageListener extends BaseMessageListener {
 	}
 
 	private void _processMessage(
-			MailingListRequest mailingListRequest, Message mailMessage)
+			MailingListRequest mailingListRequest, Message mailMessage,
+			User user)
 		throws Exception {
 
 		if (MBMailUtil.hasMailIdHeader(_mailService, mailMessage)) {
 			return;
 		}
 
-		String from = null;
-
-		Address[] addresses = mailMessage.getFrom();
-
-		if (ArrayUtil.isNotEmpty(addresses)) {
-			Address address = addresses[0];
-
-			if (address instanceof InternetAddress) {
-				InternetAddress internetAddress = (InternetAddress)address;
-
-				from = internetAddress.getAddress();
-			}
-			else {
-				from = address.toString();
-			}
-		}
-
-		long companyId = mailingListRequest.getCompanyId();
-
 		long categoryId = mailingListRequest.getCategoryId();
 
 		if (_log.isDebugEnabled()) {
 			_log.debug("Category id " + categoryId);
-		}
-
-		boolean anonymous = false;
-
-		User user = _userLocalService.fetchUserByEmailAddress(companyId, from);
-
-		if (user == null) {
-			if (!mailingListRequest.isAllowAnonymous()) {
-				return;
-			}
-
-			anonymous = true;
-
-			user = _userLocalService.getUserById(
-				companyId, mailingListRequest.getUserId());
 		}
 
 		long parentMessageId = MBMailUtil.getParentMessageId(mailMessage);
@@ -281,15 +247,15 @@ public class MailingListMessageListener extends BaseMessageListener {
 				_mbMessageService.addMessage(
 					groupId, categoryId, subject,
 					mbMailMessage.getBody(_htmlParser),
-					MBMessageConstants.DEFAULT_FORMAT, inputStreamOVPs,
-					anonymous, 0.0, true, serviceContext);
+					MBMessageConstants.DEFAULT_FORMAT, inputStreamOVPs, true,
+					0.0, true, serviceContext);
 			}
 			else {
 				_mbMessageService.addMessage(
 					parentMessage.getMessageId(), subject,
 					mbMailMessage.getBody(_htmlParser),
-					MBMessageConstants.DEFAULT_FORMAT, inputStreamOVPs,
-					anonymous, 0.0, true, serviceContext);
+					MBMessageConstants.DEFAULT_FORMAT, inputStreamOVPs, true,
+					0.0, true, serviceContext);
 			}
 		}
 		finally {
@@ -311,9 +277,30 @@ public class MailingListMessageListener extends BaseMessageListener {
 			MailingListRequest mailingListRequest, Message[] messages)
 		throws Exception {
 
+		if (ArrayUtil.isEmpty(messages)) {
+			return;
+		}
+
+		if (!mailingListRequest.isAllowAnonymous()) {
+			if (_log.isInfoEnabled()) {
+				_log.info(
+					StringBundler.concat(
+						"Unable to add messages from ", messages.length,
+						" emails to category ",
+						mailingListRequest.getCategoryId(),
+						" because the mailing list does not allow anonymous ",
+						"emails"));
+			}
+
+			return;
+		}
+
+		User user = _userLocalService.getUserById(
+			mailingListRequest.getCompanyId(), mailingListRequest.getUserId());
+
 		for (Message message : messages) {
 			try {
-				_processMessage(mailingListRequest, message);
+				_processMessage(mailingListRequest, message, user);
 			}
 			finally {
 				PermissionCheckerUtil.setThreadValues(null);
