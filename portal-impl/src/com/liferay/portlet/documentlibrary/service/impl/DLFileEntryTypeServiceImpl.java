@@ -54,6 +54,15 @@ public class DLFileEntryTypeServiceImpl extends DLFileEntryTypeServiceBaseImpl {
 		portletResourcePermission.check(
 			getPermissionChecker(), groupId, ActionKeys.ADD_DOCUMENT_TYPE);
 
+		ModelResourcePermission<?> ddmStructureModelResourcePermission =
+			ModelResourcePermissionRegistryUtil.getModelResourcePermission(
+				"com.liferay.dynamic.data.mapping.model.DDMStructure");
+
+		ddmStructureModelResourcePermission.check(
+			getPermissionChecker(), dataDefinitionId, ActionKeys.DELETE);
+		ddmStructureModelResourcePermission.check(
+			getPermissionChecker(), dataDefinitionId, ActionKeys.UPDATE);
+
 		return dlFileEntryTypeLocalService.addFileEntryType(
 			externalReferenceCode, getUserId(), groupId, dataDefinitionId,
 			fileEntryTypeKey, nameMap, descriptionMap, serviceContext);
