@@ -43,8 +43,10 @@ import com.liferay.portal.kernel.security.permission.resource.ModelResourcePermi
 import com.liferay.portal.kernel.security.permission.resource.ModelResourcePermissionUtil;
 import com.liferay.portal.kernel.service.CompanyLocalService;
 import com.liferay.portal.kernel.service.GroupLocalService;
+import com.liferay.portal.kernel.service.LayoutLocalService;
 import com.liferay.portal.kernel.service.ServiceContext;
 import com.liferay.portal.kernel.service.permission.GroupPermissionUtil;
+import com.liferay.portal.kernel.service.permission.LayoutPermissionUtil;
 import com.liferay.portal.kernel.service.permission.UserPermissionUtil;
 import com.liferay.portal.kernel.theme.ThemeDisplay;
 import com.liferay.portal.kernel.util.FriendlyURLNormalizer;
@@ -908,10 +910,6 @@ public class MBMessageServiceImpl extends MBMessageServiceBaseImpl {
 	}
 
 	private void _checkGroupViewPermission(Group group) throws PortalException {
-		if (group.isLayout()) {
-			group = group.getParentGroup();
-		}
-
 		PermissionChecker permissionChecker = getPermissionChecker();
 
 		if (!permissionChecker.isOmniadmin() &&
@@ -920,6 +918,15 @@ public class MBMessageServiceImpl extends MBMessageServiceBaseImpl {
 			throw new PrincipalException.MustHavePermission(
 				permissionChecker, Group.class.getName(), group.getGroupId(),
 				ActionKeys.VIEW);
+		}
+
+		if (group.isLayout()) {
+			LayoutPermissionUtil.check(
+				permissionChecker,
+				_layoutLocalService.getLayout(group.getClassPK()),
+				ActionKeys.VIEW);
+
+			return;
 		}
 
 		if (group.hasPublicLayouts()) {
@@ -1166,6 +1173,9 @@ public class MBMessageServiceImpl extends MBMessageServiceBaseImpl {
 
 	@Reference
 	private Language _language;
+
+	@Reference
+	private LayoutLocalService _layoutLocalService;
 
 	@Reference
 	private LockManager _lockManager;
