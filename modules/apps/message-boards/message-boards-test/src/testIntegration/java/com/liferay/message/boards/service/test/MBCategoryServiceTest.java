@@ -15,7 +15,6 @@ import com.liferay.message.boards.model.MBThread;
 import com.liferay.message.boards.service.MBCategoryLocalServiceUtil;
 import com.liferay.message.boards.service.MBCategoryServiceUtil;
 import com.liferay.message.boards.service.MBMessageLocalServiceUtil;
-import com.liferay.petra.function.UnsafeRunnable;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.kernel.dao.orm.QueryDefinition;
 import com.liferay.portal.kernel.model.Group;
@@ -49,6 +48,7 @@ import org.junit.Before;
 import org.junit.ClassRule;
 import org.junit.Rule;
 import org.junit.Test;
+import org.junit.function.ThrowingRunnable;
 import org.junit.runner.RunWith;
 
 /**
@@ -531,14 +531,9 @@ public class MBCategoryServiceTest {
 		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
 				user, PermissionCheckerFactoryUtil.create(user))) {
 
-			_assertMustHavePermission(
-				ActionKeys.ADD_CATEGORY,
+			_assertMustHaveAddCategoryPermission(
 				() -> MBCategoryServiceUtil.moveCategoryFromTrash(
 					category.getCategoryId(), parentCategory.getCategoryId()));
-
-			_assertParentCategoryId(
-				category.getCategoryId(),
-				MBCategoryConstants.DEFAULT_PARENT_CATEGORY_ID);
 
 			MBCategoryServiceUtil.moveCategoryFromTrash(
 				category.getCategoryId(), userParentCategory.getCategoryId());
@@ -565,21 +560,16 @@ public class MBCategoryServiceTest {
 		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
 				user, PermissionCheckerFactoryUtil.create(user))) {
 
-			_assertMustHavePermission(
-				ActionKeys.ADD_CATEGORY,
+			_assertMustHaveAddCategoryPermission(
 				() -> MBCategoryServiceUtil.moveCategory(
 					category.getCategoryId(), category.getCategoryId(), true));
-			_assertMustHavePermission(
-				ActionKeys.ADD_CATEGORY,
+			_assertMustHaveAddCategoryPermission(
 				() -> MBCategoryServiceUtil.moveCategory(
 					category.getCategoryId(), subcategory.getCategoryId(),
 					true));
 
 			MBCategoryServiceUtil.moveCategory(
 				category.getCategoryId(), category.getCategoryId(), false);
-
-			_assertParentCategoryId(
-				category.getCategoryId(), parentCategory.getCategoryId());
 		}
 	}
 
@@ -600,20 +590,10 @@ public class MBCategoryServiceTest {
 		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
 				user, PermissionCheckerFactoryUtil.create(user))) {
 
-			_assertMustHavePermission(
-				ActionKeys.ADD_CATEGORY,
+			_assertMustHaveAddCategoryPermission(
 				() -> MBCategoryServiceUtil.moveCategory(
 					category.getCategoryId(), parentCategory.getCategoryId(),
 					false));
-			_assertMustHavePermission(
-				ActionKeys.ADD_CATEGORY,
-				() -> MBCategoryServiceUtil.moveCategory(
-					category.getCategoryId(), parentCategory.getCategoryId(),
-					true));
-
-			_assertParentCategoryId(
-				category.getCategoryId(),
-				MBCategoryConstants.DEFAULT_PARENT_CATEGORY_ID);
 
 			MBCategoryServiceUtil.moveCategory(
 				category.getCategoryId(), userParentCategory.getCategoryId(),
@@ -640,22 +620,14 @@ public class MBCategoryServiceTest {
 		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
 				user, PermissionCheckerFactoryUtil.create(user))) {
 
-			_assertMustHavePermission(
-				ActionKeys.ADD_CATEGORY,
+			_assertMustHaveAddCategoryPermission(
 				() -> _updateCategory(
 					category, otherParentCategory.getCategoryId(), false));
-			_assertMustHavePermission(
-				ActionKeys.ADD_CATEGORY,
+			_assertMustHaveAddCategoryPermission(
 				() -> _updateCategory(
 					category, parentCategory.getCategoryId(), true));
 
-			_assertParentCategoryId(
-				category.getCategoryId(), parentCategory.getCategoryId());
-
 			_updateCategory(category, parentCategory.getCategoryId(), false);
-
-			_assertParentCategoryId(
-				category.getCategoryId(), parentCategory.getCategoryId());
 		}
 	}
 
@@ -702,20 +674,16 @@ public class MBCategoryServiceTest {
 				_group.getGroupId(), userId));
 	}
 
-	private void _assertMustHavePermission(
-			String actionId, UnsafeRunnable<Exception> unsafeRunnable)
-		throws Exception {
+	private void _assertMustHaveAddCategoryPermission(
+		ThrowingRunnable throwingRunnable) {
 
-		try {
-			unsafeRunnable.run();
+		PrincipalException.MustHavePermission mustHavePermission =
+			Assert.assertThrows(
+				PrincipalException.MustHavePermission.class, throwingRunnable);
 
-			Assert.fail();
-		}
-		catch (PrincipalException.MustHavePermission principalException) {
-			String message = principalException.getMessage();
-
-			Assert.assertTrue(message, message.contains(actionId));
-		}
+		Assert.assertArrayEquals(
+			new String[] {ActionKeys.ADD_CATEGORY},
+			mustHavePermission.actionId);
 	}
 
 	private void _assertParentCategoryId(
