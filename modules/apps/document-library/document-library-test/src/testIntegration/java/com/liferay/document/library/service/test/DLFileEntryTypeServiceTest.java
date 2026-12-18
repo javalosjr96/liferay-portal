@@ -17,24 +17,36 @@ import com.liferay.document.library.kernel.service.DLAppService;
 import com.liferay.document.library.kernel.service.DLFileEntryTypeLocalService;
 import com.liferay.document.library.kernel.service.DLFileEntryTypeService;
 import com.liferay.document.library.util.DLFileEntryTypeUtil;
+import com.liferay.dynamic.data.mapping.constants.DDMStructureConstants;
 import com.liferay.dynamic.data.mapping.io.DDMFormDeserializer;
 import com.liferay.dynamic.data.mapping.io.DDMFormDeserializerDeserializeRequest;
 import com.liferay.dynamic.data.mapping.io.DDMFormDeserializerDeserializeResponse;
 import com.liferay.dynamic.data.mapping.model.DDMForm;
 import com.liferay.dynamic.data.mapping.model.DDMFormField;
 import com.liferay.dynamic.data.mapping.model.DDMStructure;
+import com.liferay.dynamic.data.mapping.security.permission.DDMPermissionSupport;
 import com.liferay.dynamic.data.mapping.service.DDMStructureLocalService;
+import com.liferay.dynamic.data.mapping.storage.StorageType;
 import com.liferay.dynamic.data.mapping.test.util.DDMStructureTestUtil;
+import com.liferay.dynamic.data.mapping.util.DDMUtil;
+import com.liferay.petra.string.StringBundler;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.kernel.dao.orm.QueryUtil;
 import com.liferay.portal.kernel.exception.PortalException;
 import com.liferay.portal.kernel.model.Group;
+import com.liferay.portal.kernel.model.GroupConstants;
+import com.liferay.portal.kernel.model.ResourceConstants;
+import com.liferay.portal.kernel.model.Role;
 import com.liferay.portal.kernel.model.User;
+import com.liferay.portal.kernel.model.role.RoleConstants;
 import com.liferay.portal.kernel.repository.model.FileEntry;
 import com.liferay.portal.kernel.repository.model.Folder;
 import com.liferay.portal.kernel.search.Indexer;
 import com.liferay.portal.kernel.search.SearchContext;
+import com.liferay.portal.kernel.security.auth.PrincipalException;
+import com.liferay.portal.kernel.security.permission.ActionKeys;
 import com.liferay.portal.kernel.security.permission.PermissionCheckerFactoryUtil;
+import com.liferay.portal.kernel.service.ResourcePermissionLocalService;
 import com.liferay.portal.kernel.service.ServiceContext;
 import com.liferay.portal.kernel.test.AssertUtils;
 import com.liferay.portal.kernel.test.TestInfo;
@@ -43,6 +55,7 @@ import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.rule.DeleteAfterTestRun;
 import com.liferay.portal.kernel.test.util.GroupTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
+import com.liferay.portal.kernel.test.util.RoleTestUtil;
 import com.liferay.portal.kernel.test.util.SearchContextTestUtil;
 import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
@@ -52,10 +65,12 @@ import com.liferay.portal.kernel.util.ContentTypes;
 import com.liferay.portal.kernel.util.File;
 import com.liferay.portal.kernel.util.LocaleThreadLocal;
 import com.liferay.portal.kernel.util.LocaleUtil;
+import com.liferay.portal.kernel.util.PortalUtil;
 import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.test.rule.Inject;
 import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
 import com.liferay.portal.test.rule.PermissionCheckerMethodTestRule;
+import com.liferay.portlet.documentlibrary.constants.DLConstants;
 
 import java.util.Collections;
 import java.util.List;
@@ -109,6 +124,124 @@ public class DLFileEntryTypeServiceTest {
 		Assert.assertNotNull(
 			_ddmStructureLocalService.fetchStructure(
 				ddmStructure.getStructureId()));
+	}
+
+	@Test
+	@TestInfo("LPD-121106")
+	public void testAddFileEntryTypeWithDataDefinitionFromAnotherUser()
+		throws Exception {
+
+		Role role = _addRole();
+
+		User user = UserTestUtil.addGroupUser(_group, role.getName());
+
+		DDMStructure ddmStructure = DDMStructureTestUtil.addStructure(
+			_group.getGroupId(), DLFileEntryMetadata.class.getName());
+
+		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
+				user, PermissionCheckerFactoryUtil.create(user))) {
+
+			AssertUtils.assertFailure(
+				PrincipalException.MustHavePermission.class,
+				StringBundler.concat(
+					"User ", user.getUserId(),
+					" must have DELETE permission for ",
+					_ddmPermissionSupport.getStructureModelResourceName(
+						DLFileEntryMetadata.class.getName()),
+					StringPool.SPACE, ddmStructure.getStructureId()),
+				() -> _dlFileEntryTypeService.addFileEntryType(
+					null, _group.getGroupId(), ddmStructure.getStructureId(),
+					null,
+					Collections.singletonMap(
+						LocaleUtil.US, RandomTestUtil.randomString()),
+					Collections.singletonMap(
+						LocaleUtil.US, RandomTestUtil.randomString()),
+					ServiceContextTestUtil.getServiceContext(
+						_group, user.getUserId())));
+		}
+	}
+
+	@Test
+	@TestInfo("LPD-121106")
+	public void testAddFileEntryTypeWithDataDefinitionFromSameUser()
+		throws Exception {
+
+		Role role = _addRole();
+
+		User user = UserTestUtil.addGroupUser(_group, role.getName());
+
+		DDMForm ddmForm = DDMStructureTestUtil.getSampleDDMForm();
+
+		DDMStructure ddmStructure = _ddmStructureLocalService.addStructure(
+			null, user.getUserId(), _group.getGroupId(), 0,
+			PortalUtil.getClassNameId(DLFileEntryMetadata.class), null,
+			Collections.singletonMap(
+				LocaleUtil.US, RandomTestUtil.randomString()),
+			null, ddmForm, DDMUtil.getDefaultDDMFormLayout(ddmForm),
+			StorageType.DEFAULT.toString(), DDMStructureConstants.TYPE_DEFAULT,
+			ServiceContextTestUtil.getServiceContext(_group, user.getUserId()));
+
+		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
+				user, PermissionCheckerFactoryUtil.create(user))) {
+
+			DLFileEntryType dlFileEntryType =
+				_dlFileEntryTypeService.addFileEntryType(
+					null, _group.getGroupId(), ddmStructure.getStructureId(),
+					null,
+					Collections.singletonMap(
+						LocaleUtil.US, RandomTestUtil.randomString()),
+					Collections.singletonMap(
+						LocaleUtil.US, RandomTestUtil.randomString()),
+					ServiceContextTestUtil.getServiceContext(
+						_group, user.getUserId()));
+
+			Assert.assertEquals(
+				ddmStructure.getStructureId(),
+				dlFileEntryType.getDataDefinitionId());
+		}
+	}
+
+	@Test
+	@TestInfo("LPD-121106")
+	public void testAddFileEntryTypeWithDataDefinitionWithoutUpdatePermission()
+		throws Exception {
+
+		DDMStructure ddmStructure = DDMStructureTestUtil.addStructure(
+			_group.getGroupId(), DLFileEntryMetadata.class.getName());
+
+		Role role = _addRole();
+
+		_resourcePermissionLocalService.setResourcePermissions(
+			_group.getCompanyId(),
+			_ddmPermissionSupport.getStructureModelResourceName(
+				DLFileEntryMetadata.class.getName()),
+			ResourceConstants.SCOPE_INDIVIDUAL,
+			String.valueOf(ddmStructure.getStructureId()), role.getRoleId(),
+			new String[] {ActionKeys.DELETE});
+
+		User user = UserTestUtil.addGroupUser(_group, role.getName());
+
+		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
+				user, PermissionCheckerFactoryUtil.create(user))) {
+
+			AssertUtils.assertFailure(
+				PrincipalException.MustHavePermission.class,
+				StringBundler.concat(
+					"User ", user.getUserId(),
+					" must have UPDATE permission for ",
+					_ddmPermissionSupport.getStructureModelResourceName(
+						DLFileEntryMetadata.class.getName()),
+					StringPool.SPACE, ddmStructure.getStructureId()),
+				() -> _dlFileEntryTypeService.addFileEntryType(
+					null, _group.getGroupId(), ddmStructure.getStructureId(),
+					null,
+					Collections.singletonMap(
+						LocaleUtil.US, RandomTestUtil.randomString()),
+					Collections.singletonMap(
+						LocaleUtil.US, RandomTestUtil.randomString()),
+					ServiceContextTestUtil.getServiceContext(
+						_group, user.getUserId())));
+		}
 	}
 
 	@Test
@@ -526,6 +659,18 @@ public class DLFileEntryTypeServiceTest {
 				_group, TestPropsValues.getUserId()));
 	}
 
+	private Role _addRole() throws Exception {
+		Role role = RoleTestUtil.addRole(RoleConstants.TYPE_SITE);
+
+		RoleTestUtil.addResourcePermission(
+			role, DLConstants.RESOURCE_NAME,
+			ResourceConstants.SCOPE_GROUP_TEMPLATE,
+			String.valueOf(GroupConstants.DEFAULT_PARENT_GROUP_ID),
+			ActionKeys.ADD_DOCUMENT_TYPE);
+
+		return role;
+	}
+
 	private ServiceContext _getFolderServiceContext(
 			DLFileEntryType... dlFileEntryTypes)
 		throws Exception {
@@ -558,6 +703,9 @@ public class DLFileEntryTypeServiceTest {
 	private DDMFormDeserializer _ddmFormDeserializer;
 
 	@Inject
+	private DDMPermissionSupport _ddmPermissionSupport;
+
+	@Inject
 	private DDMStructureLocalService _ddmStructureLocalService;
 
 	@Inject
@@ -585,5 +733,8 @@ public class DLFileEntryTypeServiceTest {
 
 	@DeleteAfterTestRun
 	private Group _otherGroup;
+
+	@Inject
+	private ResourcePermissionLocalService _resourcePermissionLocalService;
 
 }
