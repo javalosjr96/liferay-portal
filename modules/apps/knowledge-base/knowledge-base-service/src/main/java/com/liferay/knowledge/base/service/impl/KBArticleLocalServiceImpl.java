@@ -33,6 +33,7 @@ import com.liferay.knowledge.base.exception.KBArticleTitleException;
 import com.liferay.knowledge.base.exception.KBArticleUrlTitleException;
 import com.liferay.knowledge.base.exception.LockedKBArticleException;
 import com.liferay.knowledge.base.exception.NoSuchArticleException;
+import com.liferay.knowledge.base.exception.NoSuchFolderException;
 import com.liferay.knowledge.base.internal.configuration.KBServiceConfiguration;
 import com.liferay.knowledge.base.internal.importer.KBArticleImporter;
 import com.liferay.knowledge.base.internal.util.AdminSubscriptionSenderFactory;
@@ -217,7 +218,8 @@ public class KBArticleLocalServiceImpl extends KBArticleLocalServiceBaseImpl {
 
 		_validate(
 			title, content, sourceURL, displayDate, expirationDate, reviewDate);
-		_validateParent(parentResourceClassNameId, parentResourcePrimKey);
+		_validateParent(
+			groupId, parentResourceClassNameId, parentResourcePrimKey);
 
 		long kbFolderId = KnowledgeBaseUtil.getKBFolderId(
 			parentResourceClassNameId, parentResourcePrimKey);
@@ -2957,7 +2959,9 @@ public class KBArticleLocalServiceImpl extends KBArticleLocalServiceBaseImpl {
 			long parentResourcePrimKey)
 		throws PortalException {
 
-		_validateParent(parentResourceClassNameId, parentResourcePrimKey);
+		_validateParent(
+			kbArticle.getGroupId(), parentResourceClassNameId,
+			parentResourcePrimKey);
 
 		long kbArticleClassNameId = _classNameLocalService.getClassNameId(
 			KBArticleConstants.getClassName());
@@ -2982,7 +2986,8 @@ public class KBArticleLocalServiceImpl extends KBArticleLocalServiceBaseImpl {
 		}
 	}
 
-	private void _validateParent(long resourceClassNameId, long resourcePrimKey)
+	private void _validateParent(
+			long groupId, long resourceClassNameId, long resourcePrimKey)
 		throws PortalException {
 
 		long kbArticleClassNameId = _classNameLocalService.getClassNameId(
@@ -2998,6 +3003,32 @@ public class KBArticleLocalServiceImpl extends KBArticleLocalServiceBaseImpl {
 					"Invalid parent with resource class name ID %s and " +
 						"resource primary key %s",
 					resourceClassNameId, resourcePrimKey));
+		}
+
+		if (resourceClassNameId == kbArticleClassNameId) {
+			if (fetchLatestKBArticle(resourcePrimKey, groupId) == null) {
+				throw new NoSuchArticleException(
+					String.format(
+						"No KB article was found with resource primary key " +
+							"%s in group %s",
+						resourcePrimKey, groupId));
+			}
+
+			return;
+		}
+
+		if (resourcePrimKey == KBFolderConstants.DEFAULT_PARENT_FOLDER_ID) {
+			return;
+		}
+
+		KBFolder kbFolder = _kbFolderPersistence.fetchByPrimaryKey(
+			resourcePrimKey);
+
+		if ((kbFolder == null) || (kbFolder.getGroupId() != groupId)) {
+			throw new NoSuchFolderException(
+				String.format(
+					"No KB folder was found with KB folder ID %s in group %s",
+					resourcePrimKey, groupId));
 		}
 	}
 
