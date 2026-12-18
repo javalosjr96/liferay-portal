@@ -7,17 +7,24 @@ package com.liferay.message.boards.service.test;
 
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
 import com.liferay.message.boards.constants.MBCategoryConstants;
+import com.liferay.message.boards.constants.MBMessageConstants;
+import com.liferay.message.boards.constants.MBThreadConstants;
 import com.liferay.message.boards.model.MBCategory;
 import com.liferay.message.boards.model.MBMessage;
 import com.liferay.message.boards.model.MBThread;
 import com.liferay.message.boards.service.MBCategoryLocalServiceUtil;
+import com.liferay.message.boards.service.MBMessageLocalServiceUtil;
+import com.liferay.message.boards.service.MBThreadLocalServiceUtil;
 import com.liferay.message.boards.service.MBThreadServiceUtil;
 import com.liferay.message.boards.test.util.MBTestUtil;
+import com.liferay.petra.function.UnsafeRunnable;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.kernel.dao.orm.QueryDefinition;
 import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.model.role.RoleConstants;
+import com.liferay.portal.kernel.security.auth.PrincipalException;
+import com.liferay.portal.kernel.security.permission.ActionKeys;
 import com.liferay.portal.kernel.security.permission.PermissionChecker;
 import com.liferay.portal.kernel.security.permission.PermissionCheckerFactoryUtil;
 import com.liferay.portal.kernel.service.ServiceContext;
@@ -30,11 +37,15 @@ import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
 import com.liferay.portal.kernel.test.util.UserTestUtil;
 import com.liferay.portal.kernel.util.Constants;
+import com.liferay.portal.kernel.util.ObjectValuePair;
 import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.kernel.workflow.WorkflowConstants;
 import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
 import com.liferay.portal.test.rule.PermissionCheckerMethodTestRule;
 
+import java.io.InputStream;
+
+import java.util.Collections;
 import java.util.List;
 
 import org.junit.Assert;
@@ -382,6 +393,81 @@ public class MBThreadServiceTest {
 		Assert.assertEquals(draftMessage.getThread(), threads.get(0));
 
 		Assert.assertEquals(threads.toString(), 1, threads.size());
+	}
+
+	@Test
+	public void testMoveThreadFromTrashWithoutMoveThreadPermission()
+		throws Exception {
+
+		User user = UserTestUtil.addUser();
+
+		ServiceContext serviceContext =
+			ServiceContextTestUtil.getServiceContext(
+				_group.getGroupId(), user.getUserId());
+
+		MBCategory category = MBCategoryLocalServiceUtil.addCategory(
+			null, user.getUserId(),
+			MBCategoryConstants.DEFAULT_PARENT_CATEGORY_ID,
+			RandomTestUtil.randomString(), StringPool.BLANK, serviceContext);
+
+		List<ObjectValuePair<String, InputStream>> inputStreamOVPs =
+			Collections.emptyList();
+
+		MBMessage message = MBMessageLocalServiceUtil.addMessage(
+			user.getUserId(), RandomTestUtil.randomString(),
+			_group.getGroupId(), category.getCategoryId(),
+			RandomTestUtil.randomString(), RandomTestUtil.randomString(),
+			MBMessageConstants.DEFAULT_FORMAT, inputStreamOVPs, false,
+			MBThreadConstants.PRIORITY_NOT_GIVEN, false, serviceContext);
+
+		MBThreadLocalServiceUtil.moveThreadToTrash(
+			user.getUserId(), message.getThreadId());
+
+		MBCategory userCategory = MBCategoryLocalServiceUtil.addCategory(
+			null, user.getUserId(),
+			MBCategoryConstants.DEFAULT_PARENT_CATEGORY_ID,
+			RandomTestUtil.randomString(), StringPool.BLANK, serviceContext);
+
+		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
+				user, PermissionCheckerFactoryUtil.create(user))) {
+
+			_assertMustHavePermission(
+				ActionKeys.MOVE_THREAD,
+				() -> MBThreadServiceUtil.moveThreadFromTrash(
+					_category.getCategoryId(), message.getThreadId()));
+
+			_assertCategoryId(message.getThreadId(), category.getCategoryId());
+
+			MBThreadServiceUtil.moveThreadFromTrash(
+				userCategory.getCategoryId(), message.getThreadId());
+
+			_assertCategoryId(
+				message.getThreadId(), userCategory.getCategoryId());
+		}
+	}
+
+	private void _assertCategoryId(long threadId, long expectedCategoryId)
+		throws Exception {
+
+		MBThread thread = MBThreadLocalServiceUtil.getThread(threadId);
+
+		Assert.assertEquals(expectedCategoryId, thread.getCategoryId());
+	}
+
+	private void _assertMustHavePermission(
+			String actionId, UnsafeRunnable<Exception> unsafeRunnable)
+		throws Exception {
+
+		try {
+			unsafeRunnable.run();
+
+			Assert.fail();
+		}
+		catch (PrincipalException.MustHavePermission principalException) {
+			String message = principalException.getMessage();
+
+			Assert.assertTrue(message, message.contains(actionId));
+		}
 	}
 
 	private MBCategory _category;
