@@ -50,6 +50,7 @@ import com.liferay.wiki.web.internal.util.WikiPageAttachmentsUtil;
 import jakarta.portlet.PortletRequest;
 import jakarta.portlet.PortletURL;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -477,34 +478,32 @@ public class WikiPageTrashHandler extends BaseWikiTrashHandler {
 			Set<Long> resourcePrimKeys)
 		throws PortalException {
 
+		List<WikiPage> dependentPages = new ArrayList<>();
+
 		for (boolean head : new boolean[] {false, true}) {
-			for (int status :
-					new int[] {
-						WorkflowConstants.STATUS_APPROVED,
-						WorkflowConstants.STATUS_IN_TRASH
-					}) {
+			dependentPages.addAll(
+				_wikiPageLocalService.getDependentPages(
+					page.getNodeId(), head, page.getTitle(),
+					WorkflowConstants.STATUS_APPROVED));
+			dependentPages.addAll(
+				_wikiPageLocalService.getDependentPages(
+					page.getNodeId(), head, page.getTitle(),
+					WorkflowConstants.STATUS_IN_TRASH));
+		}
 
-				for (WikiPage dependentPage :
-						_wikiPageLocalService.getDependentPages(
-							page.getNodeId(), head, page.getTitle(), status)) {
+		for (WikiPage dependentPage : dependentPages) {
+			if (isInTrashExplicitly(dependentPage) ||
+				!resourcePrimKeys.add(dependentPage.getResourcePrimKey())) {
 
-					if (isInTrashExplicitly(dependentPage) ||
-						!resourcePrimKeys.add(
-							dependentPage.getResourcePrimKey())) {
+				continue;
+			}
 
-						continue;
-					}
+			if (!_wikiPageModelResourcePermission.contains(
+					permissionChecker, dependentPage, ActionKeys.DELETE) ||
+				!_hasDeletePermission(
+					permissionChecker, dependentPage, resourcePrimKeys)) {
 
-					if (!_wikiPageModelResourcePermission.contains(
-							permissionChecker, dependentPage,
-							ActionKeys.DELETE) ||
-						!_hasDeletePermission(
-							permissionChecker, dependentPage,
-							resourcePrimKeys)) {
-
-						return false;
-					}
-				}
+				return false;
 			}
 		}
 
