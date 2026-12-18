@@ -1,0 +1,2 @@
+<<TableOfContents title="<script>x</script>">>
+= Heading =

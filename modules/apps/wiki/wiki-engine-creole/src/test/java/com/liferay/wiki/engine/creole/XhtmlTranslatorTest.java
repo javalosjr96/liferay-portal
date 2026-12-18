@@ -55,7 +55,7 @@ public class XhtmlTranslatorTest {
 	}
 
 	@Test
-	@TestInfo("LPD-107145")
+	@TestInfo({"LPD-107145", "LPD-121125"})
 	public void testEscapeTableOfContentsText() {
 		WikiPage wikiPage = Mockito.mock(WikiPage.class);
 
@@ -76,6 +76,17 @@ public class XhtmlTranslatorTest {
 		Assert.assertFalse(translation.contains("<script>x</script>"));
 		Assert.assertTrue(
 			translation.contains("&lt;script&gt;x&lt;/script&gt;"));
+
+		// Title
+
+		translation = xhtmlTranslator.translate(
+			wikiPage, null, null, null,
+			CreoleTestUtil.getWikiPageNode(
+				"tableofcontents-4.creole", getClass()));
+
+		Assert.assertTrue(
+			translation.contains(
+				"<div class=\"h4\">&lt;script&gt;x&lt;/script&gt;&nbsp;"));
 	}
 
 	@Test

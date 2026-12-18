@@ -6,8 +6,10 @@
 package com.liferay.wiki.engine.creole.internal.test;
 
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
+import com.liferay.petra.string.StringBundler;
 import com.liferay.portal.configuration.test.util.GroupConfigurationTemporarySwapper;
 import com.liferay.portal.kernel.model.Group;
+import com.liferay.portal.kernel.test.TestInfo;
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.rule.DeleteAfterTestRun;
 import com.liferay.portal.kernel.test.util.GroupTestUtil;
@@ -48,6 +50,7 @@ public class CreoleWikiEngineTest {
 	}
 
 	@Test
+	@TestInfo("LPD-121125")
 	public void testConvert() throws Exception {
 		WikiNode wikiNode = WikiTestUtil.addNode(_group.getGroupId());
 
@@ -68,6 +71,26 @@ public class CreoleWikiEngineTest {
 
 			Assert.assertTrue(_hasNewWikiPageClass(wikiPage));
 		}
+
+		// Table of contents title
+
+		String title = RandomTestUtil.randomString();
+
+		wikiPage = WikiTestUtil.addPage(
+			TestPropsValues.getUserId(), wikiNode.getNodeId(),
+			RandomTestUtil.randomString(),
+			StringBundler.concat(
+				"<<TableOfContents title=\"<script>", title,
+				"</script>\">>\n= ", RandomTestUtil.randomString(), " ="),
+			true,
+			ServiceContextTestUtil.getServiceContext(_group.getGroupId()));
+
+		String content = _wikiEngine.convert(wikiPage, null, null, null);
+
+		Assert.assertTrue(
+			content.contains(
+				"<div class=\"h4\">&lt;script&gt;" + title +
+					"&lt;/script&gt;&nbsp;"));
 	}
 
 	@Test
