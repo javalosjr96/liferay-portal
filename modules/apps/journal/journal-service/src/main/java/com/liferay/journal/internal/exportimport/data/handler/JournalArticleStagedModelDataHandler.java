@@ -1486,7 +1486,12 @@ public class JournalArticleStagedModelDataHandler
 				_assetDisplayPageEntryLocalService.fetchAssetDisplayPageEntry(
 					assetDisplayPageEntryId);
 
-			if (existingAssetDisplayPageEntry == null) {
+			if ((existingAssetDisplayPageEntry == null) ||
+				(existingAssetDisplayPageEntry.getGroupId() !=
+					portletDataContext.getScopeGroupId()) ||
+				(existingAssetDisplayPageEntry.getClassNameId() !=
+					_portal.getClassNameId(JournalArticle.class))) {
+
 				continue;
 			}
 
@@ -1535,7 +1540,12 @@ public class JournalArticleStagedModelDataHandler
 				_friendlyURLEntryLocalService.fetchFriendlyURLEntry(
 					friendlyURLEntryId);
 
-			if (existingFriendlyURLEntry == null) {
+			if ((existingFriendlyURLEntry == null) ||
+				(existingFriendlyURLEntry.getGroupId() !=
+					portletDataContext.getScopeGroupId()) ||
+				(existingFriendlyURLEntry.getClassNameId() !=
+					_portal.getClassNameId(JournalArticle.class))) {
+
 				continue;
 			}
 
