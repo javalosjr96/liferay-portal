@@ -7,6 +7,7 @@ package com.liferay.journal.exportimport.data.handler.test;
 
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
 import com.liferay.asset.display.page.constants.AssetDisplayPageConstants;
+import com.liferay.asset.display.page.model.AssetDisplayPageEntry;
 import com.liferay.asset.display.page.service.AssetDisplayPageEntryLocalService;
 import com.liferay.document.library.kernel.model.DLFileEntry;
 import com.liferay.document.library.kernel.model.DLFolder;
@@ -22,6 +23,7 @@ import com.liferay.dynamic.data.mapping.service.DDMStructureLocalService;
 import com.liferay.dynamic.data.mapping.service.DDMTemplateLocalServiceUtil;
 import com.liferay.dynamic.data.mapping.test.util.DDMStructureTestUtil;
 import com.liferay.dynamic.data.mapping.test.util.DDMTemplateTestUtil;
+import com.liferay.exportimport.kernel.lar.ExportImportPathUtil;
 import com.liferay.exportimport.kernel.lar.ExportImportThreadLocal;
 import com.liferay.exportimport.kernel.lar.PortletDataHandlerKeys;
 import com.liferay.exportimport.kernel.lar.StagedModelDataHandlerUtil;
@@ -69,6 +71,8 @@ import com.liferay.portal.kernel.service.ServiceContext;
 import com.liferay.portal.kernel.service.UserLocalServiceUtil;
 import com.liferay.portal.kernel.test.TestInfo;
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
+import com.liferay.portal.kernel.test.rule.DeleteAfterTestRun;
+import com.liferay.portal.kernel.test.util.GroupTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
@@ -81,6 +85,8 @@ import com.liferay.portal.kernel.util.PortletKeys;
 import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.kernel.util.TempFileEntryUtil;
 import com.liferay.portal.kernel.workflow.WorkflowConstants;
+import com.liferay.portal.kernel.xml.Element;
+import com.liferay.portal.kernel.xml.Node;
 import com.liferay.portal.test.rule.Inject;
 import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
 import com.liferay.segments.service.SegmentsExperienceLocalService;
@@ -282,6 +288,7 @@ public class JournalArticleStagedModelDataHandlerTest
 	}
 
 	@Test
+	@TestInfo("LPD-121271")
 	public void testArticleWithAssetDisplayPageEntry() throws Exception {
 		initExport();
 
@@ -414,6 +421,34 @@ public class JournalArticleStagedModelDataHandlerTest
 					_portal.getClassNameId(JournalArticle.class.getName()),
 					importedJournalArticle.getResourcePrimKey()));
 		}
+
+		_testArticleWithAssetDisplayPageEntryWithAnotherClassName();
+		_testArticleWithAssetDisplayPageEntryWithAnotherGroup();
+	}
+
+	@Test
+	@TestInfo("LPD-121271")
+	public void testArticleWithFriendlyURLEntries() throws Exception {
+		JournalArticle journalArticle = JournalTestUtil.addArticle(
+			stagingGroup.getGroupId(),
+			JournalFolderConstants.DEFAULT_PARENT_FOLDER_ID);
+
+		_publishArticle(journalArticle);
+
+		JournalArticle importedJournalArticle =
+			JournalArticleLocalServiceUtil.fetchJournalArticleByUuidAndGroupId(
+				journalArticle.getUuid(), liveGroup.getGroupId());
+
+		FriendlyURLEntry friendlyURLEntry =
+			_friendlyURLEntryLocalService.getMainFriendlyURLEntry(
+				_portal.getClassNameId(JournalArticle.class),
+				importedJournalArticle.getResourcePrimKey());
+
+		Assert.assertEquals(
+			journalArticle.getUrlTitle(), friendlyURLEntry.getUrlTitle());
+
+		_testArticleWithFriendlyURLEntriesWithAnotherClassName();
+		_testArticleWithFriendlyURLEntriesWithAnotherGroup();
 	}
 
 	@Test
@@ -1347,12 +1382,45 @@ public class JournalArticleStagedModelDataHandlerTest
 			article.getSmallImageURL(), importedArticle.getSmallImageURL());
 	}
 
-	private void _publishArticle(JournalArticle article) throws Exception {
+	private JournalArticle _exportArticle() throws Exception {
 		initExport();
+
+		JournalArticle article = JournalTestUtil.addArticle(
+			stagingGroup.getGroupId(),
+			JournalFolderConstants.DEFAULT_PARENT_FOLDER_ID);
 
 		StagedModelDataHandlerUtil.exportStagedModel(
 			portletDataContext, article);
 
+		return article;
+	}
+
+	private JournalArticle _exportArticleWithAssetDisplayPageEntry()
+		throws Exception {
+
+		initExport();
+
+		JournalArticle article = JournalTestUtil.addArticle(
+			stagingGroup.getGroupId(),
+			JournalFolderConstants.DEFAULT_PARENT_FOLDER_ID);
+
+		_assetDisplayPageEntryLocalService.addAssetDisplayPageEntry(
+			article.getUserId(), stagingGroup.getGroupId(),
+			_portal.getClassNameId(JournalArticle.class),
+			article.getResourcePrimKey(), 0,
+			AssetDisplayPageConstants.TYPE_DEFAULT,
+			ServiceContextTestUtil.getServiceContext(
+				stagingGroup.getGroupId()));
+
+		portletDataContext.setPortletId(JournalPortletKeys.JOURNAL);
+
+		StagedModelDataHandlerUtil.exportStagedModel(
+			portletDataContext, article);
+
+		return article;
+	}
+
+	private void _importArticle(JournalArticle article) throws Exception {
 		boolean portletImportInProcess =
 			ExportImportThreadLocal.isPortletImportInProcess();
 
@@ -1366,6 +1434,202 @@ public class JournalArticleStagedModelDataHandlerTest
 			ExportImportThreadLocal.setPortletImportInProcess(
 				portletImportInProcess);
 		}
+	}
+
+	private void _publishArticle(JournalArticle article) throws Exception {
+		initExport();
+
+		StagedModelDataHandlerUtil.exportStagedModel(
+			portletDataContext, article);
+
+		_importArticle(article);
+	}
+
+	private void _replaceAssetDisplayPageEntry(
+			JournalArticle article, long assetDisplayPageEntryId)
+		throws Exception {
+
+		AssetDisplayPageEntry assetDisplayPageEntry =
+			_assetDisplayPageEntryLocalService.fetchAssetDisplayPageEntry(
+				stagingGroup.getGroupId(),
+				_portal.getClassNameId(JournalArticle.class),
+				article.getResourcePrimKey());
+
+		AssetDisplayPageEntry exportedAssetDisplayPageEntry =
+			(AssetDisplayPageEntry)assetDisplayPageEntry.clone();
+
+		exportedAssetDisplayPageEntry.setCtCollectionId(
+			RandomTestUtil.randomLong());
+		exportedAssetDisplayPageEntry.setAssetDisplayPageEntryId(
+			assetDisplayPageEntryId);
+
+		_replaceZipEntry(exportedAssetDisplayPageEntry, assetDisplayPageEntry);
+	}
+
+	private void _replaceFriendlyURLEntry(
+			JournalArticle article, long friendlyURLEntryId)
+		throws Exception {
+
+		FriendlyURLEntry friendlyURLEntry =
+			_friendlyURLEntryLocalService.getMainFriendlyURLEntry(
+				_portal.getClassNameId(JournalArticle.class),
+				article.getResourcePrimKey());
+
+		FriendlyURLEntry exportedFriendlyURLEntry =
+			(FriendlyURLEntry)friendlyURLEntry.clone();
+
+		exportedFriendlyURLEntry.setFriendlyURLEntryId(friendlyURLEntryId);
+		exportedFriendlyURLEntry.setClassPK(RandomTestUtil.randomLong());
+
+		_replaceZipEntry(exportedFriendlyURLEntry, friendlyURLEntry);
+	}
+
+	private void _replaceZipEntry(
+			StagedModel exportedStagedModel, StagedModel stagedModel)
+		throws Exception {
+
+		String path = ExportImportPathUtil.getModelPath(exportedStagedModel);
+
+		for (Node node :
+				rootElement.selectNodes(
+					StringBundler.concat(
+						".//*[@path='",
+						ExportImportPathUtil.getModelPath(stagedModel),
+						"']"))) {
+
+			Element element = (Element)node;
+
+			element.addAttribute("path", path);
+		}
+
+		zipWriter.addEntry(path, portletDataContext.toXML(exportedStagedModel));
+	}
+
+	private void _testArticleWithAssetDisplayPageEntryWithAnotherClassName()
+		throws Exception {
+
+		DLFolder dlFolder = DLTestUtil.addDLFolder(liveGroup.getGroupId());
+
+		DLFileEntry dlFileEntry = DLTestUtil.addDLFileEntry(
+			dlFolder.getFolderId());
+
+		AssetDisplayPageEntry assetDisplayPageEntry =
+			_assetDisplayPageEntryLocalService.addAssetDisplayPageEntry(
+				dlFileEntry.getUserId(), liveGroup.getGroupId(),
+				_portal.getClassNameId(FileEntry.class),
+				dlFileEntry.getFileEntryId(), 0,
+				AssetDisplayPageConstants.TYPE_DEFAULT,
+				ServiceContextTestUtil.getServiceContext(
+					liveGroup.getGroupId()));
+
+		JournalArticle article = _exportArticleWithAssetDisplayPageEntry();
+
+		_replaceAssetDisplayPageEntry(
+			article, assetDisplayPageEntry.getAssetDisplayPageEntryId());
+
+		_importArticle(article);
+
+		assetDisplayPageEntry =
+			_assetDisplayPageEntryLocalService.getAssetDisplayPageEntry(
+				assetDisplayPageEntry.getAssetDisplayPageEntryId());
+
+		Assert.assertEquals(
+			dlFileEntry.getFileEntryId(), assetDisplayPageEntry.getClassPK());
+	}
+
+	private void _testArticleWithAssetDisplayPageEntryWithAnotherGroup()
+		throws Exception {
+
+		_group = GroupTestUtil.addGroup();
+
+		JournalArticle groupArticle = JournalTestUtil.addArticle(
+			_group.getGroupId(),
+			JournalFolderConstants.DEFAULT_PARENT_FOLDER_ID);
+
+		AssetDisplayPageEntry assetDisplayPageEntry =
+			_assetDisplayPageEntryLocalService.addAssetDisplayPageEntry(
+				groupArticle.getUserId(), _group.getGroupId(),
+				_portal.getClassNameId(JournalArticle.class),
+				groupArticle.getResourcePrimKey(), 0,
+				AssetDisplayPageConstants.TYPE_DEFAULT,
+				ServiceContextTestUtil.getServiceContext(_group.getGroupId()));
+
+		JournalArticle article = _exportArticleWithAssetDisplayPageEntry();
+
+		_replaceAssetDisplayPageEntry(
+			article, assetDisplayPageEntry.getAssetDisplayPageEntryId());
+
+		_importArticle(article);
+
+		assetDisplayPageEntry =
+			_assetDisplayPageEntryLocalService.getAssetDisplayPageEntry(
+				assetDisplayPageEntry.getAssetDisplayPageEntryId());
+
+		Assert.assertEquals(
+			groupArticle.getResourcePrimKey(),
+			assetDisplayPageEntry.getClassPK());
+	}
+
+	private void _testArticleWithFriendlyURLEntriesWithAnotherClassName()
+		throws Exception {
+
+		DLFolder dlFolder = DLTestUtil.addDLFolder(liveGroup.getGroupId());
+
+		DLFileEntry dlFileEntry = DLTestUtil.addDLFileEntry(
+			dlFolder.getFolderId());
+
+		_dlFileEntryLocalService.updateStatus(
+			TestPropsValues.getUserId(), dlFileEntry,
+			dlFileEntry.getLatestFileVersion(true),
+			WorkflowConstants.STATUS_APPROVED,
+			ServiceContextTestUtil.getServiceContext(dlFolder.getGroupId()),
+			new HashMap<>());
+
+		FriendlyURLEntry friendlyURLEntry =
+			_friendlyURLEntryLocalService.getMainFriendlyURLEntry(
+				_portal.getClassNameId(FileEntry.class),
+				dlFileEntry.getFileEntryId());
+
+		JournalArticle article = _exportArticle();
+
+		_replaceFriendlyURLEntry(
+			article, friendlyURLEntry.getFriendlyURLEntryId());
+
+		_importArticle(article);
+
+		friendlyURLEntry = _friendlyURLEntryLocalService.getFriendlyURLEntry(
+			friendlyURLEntry.getFriendlyURLEntryId());
+
+		Assert.assertEquals(
+			dlFileEntry.getFileEntryId(), friendlyURLEntry.getClassPK());
+	}
+
+	private void _testArticleWithFriendlyURLEntriesWithAnotherGroup()
+		throws Exception {
+
+		_group = GroupTestUtil.addGroup();
+
+		JournalArticle groupArticle = JournalTestUtil.addArticle(
+			_group.getGroupId(),
+			JournalFolderConstants.DEFAULT_PARENT_FOLDER_ID);
+
+		FriendlyURLEntry friendlyURLEntry =
+			_friendlyURLEntryLocalService.getMainFriendlyURLEntry(
+				_portal.getClassNameId(JournalArticle.class),
+				groupArticle.getResourcePrimKey());
+
+		JournalArticle article = _exportArticle();
+
+		_replaceFriendlyURLEntry(
+			article, friendlyURLEntry.getFriendlyURLEntryId());
+
+		_importArticle(article);
+
+		friendlyURLEntry = _friendlyURLEntryLocalService.getFriendlyURLEntry(
+			friendlyURLEntry.getFriendlyURLEntryId());
+
+		Assert.assertEquals(
+			groupArticle.getResourcePrimKey(), friendlyURLEntry.getClassPK());
 	}
 
 	private void _validateDDMStructureId(
@@ -1411,6 +1675,9 @@ public class JournalArticleStagedModelDataHandlerTest
 
 	@Inject
 	private FriendlyURLEntryLocalService _friendlyURLEntryLocalService;
+
+	@DeleteAfterTestRun
+	private Group _group;
 
 	@Inject
 	private JournalArticleLocalService _journalArticleLocalService;
